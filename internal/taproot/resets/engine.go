@@ -126,13 +126,13 @@ type Input struct {
 	InFlight bool
 	// PausedUntil follows a claim whose outcome stayed unknown.
 	PausedUntil time.Time
-	// LastFire is the latest claim sent or simulated, manual ones included.
+	// LastFire is the latest claim sent or failed before sending, manual
+	// ones included.
 	LastFire time.Time
 	// DefaultFires counts automatic uses of resets on their default choice
 	// in the last 24 hours, which DailyCap bounds.
 	DefaultFires int
-	// Recent lists grants simulated in the last day, so a dry run reports a
-	// reset once rather than every gap.
+	// Recent lists grants spent in the last day, which a read may not show yet.
 	Recent map[string]bool
 	// Refused lists grants Anthropic refused in the last few hours.
 	Refused map[string]bool

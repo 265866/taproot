@@ -905,7 +905,7 @@ func (s *Service) announceExpiredChoices(ctx context.Context, now time.Time) {
 	}
 }
 
-// grantUsed reports whether a grant was spent or simulated, or has no
+// grantUsed reports whether a grant was spent, or may have been, or has no
 // resets left, so an ended choice for it was not "unneeded".
 func (s *Service) grantUsed(authIndex, grantID string, claims []claimRecord) bool {
 	for _, c := range claims {
