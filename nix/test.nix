@@ -240,7 +240,9 @@ in
         assert merged["routing"]["strategy"] == "round-robin", merged["routing"]
         assert merged["routing"]["session-affinity"] is True, merged["routing"]
         # The listener stays settings', which the assertion and the firewall read.
-        assert merged["server"] == {"host": "100.64.0.1", "port": 8317}, merged["server"]
+        # Taproot adds its generated server-id at the first start.
+        server_settings = {k: v for k, v in merged["server"].items() if k != "server-id"}
+        assert server_settings == {"host": "100.64.0.1", "port": 8317}, merged["server"]
         pre_start = server.succeed(
             "systemctl show -p ExecStartPre --value taproot.service | grep -o '/nix/store/[^ ;]*-pre-start' | head -1"
         ).strip()
