@@ -8,8 +8,8 @@ import (
 
 	"github.com/MoeForge/moego/base64"
 
+	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 )
 
 func parseSSEEvent(t *testing.T, chunk []byte) (string, ojson.Result) {

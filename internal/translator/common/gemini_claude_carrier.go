@@ -3,8 +3,8 @@ package common
 import (
 	"strings"
 
+	"github.com/265866/taproot/internal/signature"
 	"github.com/MoeForge/moego/base64"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
 )
 
 // Gemini Claude carriers encode direction and semantic target on the client-facing wire.

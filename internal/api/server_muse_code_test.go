@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
+	proxyconfig "github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/home"
+	"github.com/265866/taproot/internal/registry"
+	"github.com/265866/taproot/internal/runtime/executor"
+	"github.com/265866/taproot/sdk/cliproxy/auth"
+	sdkconfig "github.com/265866/taproot/sdk/config"
+	"github.com/265866/taproot/sdk/pluginapi"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
-	proxyconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	sdkconfig "github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
 func registeredRouteEngine(t *testing.T, server *Server, method, path string) *gin.Engine {

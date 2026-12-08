@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/265866/taproot/internal/registry"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 )
 
 func TestCodexClientModelsResponse_InputModalitiesFromRegistry(t *testing.T) {

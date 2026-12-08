@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	management "github.com/265866/taproot/internal/api/handlers/management"
 	"github.com/MoeForge/moego/json"
-	management "github.com/router-for-me/CLIProxyAPI/v8/internal/api/handlers/management"
 )
 
 func TestDevinOAuthRoutes(t *testing.T) {

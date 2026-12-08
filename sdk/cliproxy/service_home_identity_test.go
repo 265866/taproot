@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
+	"github.com/265866/taproot/sdk/config"
 )
 
 func TestHomeOverlayKeepsLocalServerID(t *testing.T) {

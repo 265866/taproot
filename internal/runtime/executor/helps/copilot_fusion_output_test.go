@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
+	"github.com/265866/taproot/sdk/translator"
 )
 
 func TestFusionPromptLineEndings(t *testing.T) {

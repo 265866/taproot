@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/httpwire"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	tls "github.com/refraction-networking/utls"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/httpwire"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 type utlsClientRoundTripFunc func(*http.Request) (*http.Response, error)

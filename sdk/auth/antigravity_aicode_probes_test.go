@@ -10,8 +10,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/265866/taproot/internal/auth/antigravity"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 )
 
 type aicodeProbeRoundTripper func(*http.Request) (*http.Response, error)

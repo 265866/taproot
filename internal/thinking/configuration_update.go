@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/265866/taproot/internal/registry"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 )
 
 func isResponsesFormat(format string) bool {

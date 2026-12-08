@@ -10,10 +10,10 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/265866/taproot/internal/clienterror"
+	"github.com/265866/taproot/internal/kvstore"
+	cliproxysession "github.com/265866/taproot/sdk/cliproxy/session"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
-	cliproxysession "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
 	log "github.com/sirupsen/logrus"
 )
 

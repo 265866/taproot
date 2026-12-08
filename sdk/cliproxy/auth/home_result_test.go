@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	coreusage "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
+	coreusage "github.com/265866/taproot/sdk/cliproxy/usage"
 )
 
 type homeResultCapture func(coreusage.Record)

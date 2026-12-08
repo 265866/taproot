@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/antigravity"
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/kvstore"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
 )
 
 func TestAntigravityModelEnumSnapshotMissingWithoutActiveKV(t *testing.T) {

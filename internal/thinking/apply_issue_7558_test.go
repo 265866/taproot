@@ -3,12 +3,12 @@ package thinking_test
 import (
 	"testing"
 
+	"github.com/265866/taproot/internal/registry"
+	"github.com/265866/taproot/internal/thinking"
+	_ "github.com/265866/taproot/internal/thinking/provider/antigravity"
+	_ "github.com/265866/taproot/internal/thinking/provider/claude"
+	_ "github.com/265866/taproot/internal/thinking/provider/gemini"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
-	_ "github.com/router-for-me/CLIProxyAPI/v8/internal/thinking/provider/antigravity"
-	_ "github.com/router-for-me/CLIProxyAPI/v8/internal/thinking/provider/claude"
-	_ "github.com/router-for-me/CLIProxyAPI/v8/internal/thinking/provider/gemini"
 )
 
 func TestApplyThinking_UserDefinedNativeGeminiPreservesThinkingLevel(t *testing.T) {

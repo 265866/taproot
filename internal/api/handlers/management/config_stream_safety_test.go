@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/base64"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	textunicode "golang.org/x/text/encoding/unicode"
 )
 

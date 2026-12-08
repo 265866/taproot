@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	cliproxysession "github.com/265866/taproot/sdk/cliproxy/session"
 	"github.com/gin-gonic/gin"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	cliproxysession "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
 )
 
 // Handler serves v8-only management operations.

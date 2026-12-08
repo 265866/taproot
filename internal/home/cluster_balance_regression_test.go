@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	log "github.com/sirupsen/logrus"
 )
 

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
+	internalconfig "github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/registry"
 )
 
 func TestClearDisabledCooldownStates_AppliesRegistryProjectionsForNonDevinAuths_Issue8876(t *testing.T) {

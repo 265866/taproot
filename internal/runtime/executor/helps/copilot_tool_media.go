@@ -3,9 +3,9 @@ package helps
 import (
 	"strings"
 
+	"github.com/265866/taproot/internal/translator/common"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/translator/common"
 )
 
 // RelayChatToolMedia only rewrites media inside actual tool results. In

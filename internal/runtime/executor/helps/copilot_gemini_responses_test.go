@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/265866/taproot/internal/translator/openai/gemini"
+	"github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
-	_ "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/openai/gemini"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 func TestCopilotGeminiTranslatorIsolation(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 )

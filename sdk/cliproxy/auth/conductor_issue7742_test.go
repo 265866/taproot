@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 )
 
 func TestMergeRequestHeaders_DeletesExistingKeysCaseInsensitively_Issue7742(t *testing.T) {

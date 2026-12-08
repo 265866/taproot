@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
+	devinauth "github.com/265866/taproot/internal/auth/devin"
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/json"
-	devinauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/devin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 )
 
 func TestDevinAuthenticatorProviderAndRefreshLead(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/cache"
-	homekv "github.com/router-for-me/CLIProxyAPI/v8/internal/home"
+	"github.com/265866/taproot/internal/cache"
+	homekv "github.com/265866/taproot/internal/home"
 )
 
 type antigravityUseCreditsContextKey struct{}

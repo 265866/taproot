@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/265866/taproot/internal/auth/codex"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
 )
 
 // IsCodexAuthRecord reports whether auth represents a Codex credential record.

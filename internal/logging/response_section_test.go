@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
+	"github.com/265866/taproot/internal/interfaces"
 )
 
 func TestResponseSectionLayout(t *testing.T) {

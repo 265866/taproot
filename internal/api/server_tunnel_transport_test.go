@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/wstunnel"
 	"github.com/gorilla/websocket"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/wstunnel"
 )
 
 // tunnelTLSIngressConn tracks deadlines beneath TLS and deterministically stalls writes.

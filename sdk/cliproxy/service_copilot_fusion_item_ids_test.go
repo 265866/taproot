@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/copilot"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
 )
 
 // Copilot returns function_call item IDs of several hundred characters.

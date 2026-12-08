@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	proxyconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
-	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	proxyconfig "github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/pluginhost"
+	"github.com/265866/taproot/sdk/api/handlers"
+	coreexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 type recordingInterceptorHost struct {

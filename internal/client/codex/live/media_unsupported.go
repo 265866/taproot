@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/265866/taproot/internal/config"
 )
 
 // The solaris build tag also covers illumos. Pion requires SO_REUSEPORT, which is unavailable on these targets.

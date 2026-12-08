@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/config"
 	"github.com/fsnotify/fsnotify"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 )
 
 func testConfigYAML(port int, authDir string) string {

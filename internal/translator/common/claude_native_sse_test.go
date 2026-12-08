@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 )
 
 func TestClaudeMessagesJSONToSSEPassthrough(t *testing.T) {

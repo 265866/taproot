@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	cliproxysession "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
+	cliproxysession "github.com/265866/taproot/sdk/cliproxy/session"
 )
 
 const (

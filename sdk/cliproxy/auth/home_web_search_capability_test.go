@@ -3,8 +3,8 @@ package auth
 import (
 	"testing"
 
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/MoeForge/moego/json"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 func TestHomeDispatchWebSearchCapability(t *testing.T) {

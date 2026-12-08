@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/json"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 var _ cliproxyauth.CooldownStateStoreProvider = (*PostgresStore)(nil)

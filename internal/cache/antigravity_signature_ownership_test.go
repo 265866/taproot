@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	homekv "github.com/router-for-me/CLIProxyAPI/v8/internal/home"
-	internalsignature "github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/signature/signaturetest"
+	homekv "github.com/265866/taproot/internal/home"
+	internalsignature "github.com/265866/taproot/internal/signature"
+	"github.com/265866/taproot/internal/signature/signaturetest"
 )
 
 func TestAntigravityCredentialSignatureOwnershipIsolation(t *testing.T) {

@@ -9,8 +9,8 @@ import (
 	"os/exec"
 	"testing"
 
+	"github.com/265866/taproot/internal/config"
 	"github.com/go-git/go-git/v6"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 
 	"golang.org/x/sys/unix"
 )

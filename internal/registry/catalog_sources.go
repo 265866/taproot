@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/sdk/proxyutil"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/proxyutil"
 	log "github.com/sirupsen/logrus"
 )
 

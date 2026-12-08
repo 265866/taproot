@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/copilot"
+	internalconfig "github.com/265866/taproot/internal/config"
 	"github.com/google/uuid"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
-	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	log "github.com/sirupsen/logrus"
 )
 

@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/discovery"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/discovery"
 	"gopkg.in/yaml.v3"
 )
 

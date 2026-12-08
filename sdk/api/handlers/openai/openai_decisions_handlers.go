@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/265866/taproot/internal/clienterror"
+	"github.com/265866/taproot/sdk/api/handlers"
+	"github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 // Decisions forwards a non-streaming structured decision request.
