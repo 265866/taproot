@@ -274,6 +274,24 @@
   }
 }
 
+// Anthropic's grant labels can be long ("New model launch: one Fable reset for Max, …"),
+// and table cells don't wrap by default, so the choice control would scroll out of view.
+.grants {
+  td:first-child,
+  td:nth-child(5) {
+    white-space: normal;
+  }
+
+  td:first-child {
+    min-width: 12rem;
+  }
+
+  td:nth-child(5) {
+    min-width: 9rem;
+    max-width: 18rem;
+  }
+}
+
 // On phones each grant is a stacked card, so its choice control is not off-screen to the side.
 @media (max-width: $breakpoint-mobile) {
   .grants {
@@ -295,6 +313,8 @@
 
     // `:nth-child(n)` outranks the table's own numeric alignment.
     tbody tr td:nth-child(n) {
+      min-width: 0;
+      max-width: none;
       padding: 0;
       border-top: 0;
       text-align: left;
