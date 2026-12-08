@@ -54,7 +54,7 @@ COPY internal/taproot/reqlog/codec/native/src ./src
 RUN cargo build --release --locked --offline \
 	&& objcopy --remove-section=.llvmbc --remove-section=.llvmcmd target/release/libtaproot_codec.a
 
-FROM docker.io/library/golang:${GO_VERSION}-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0 AS build
+FROM docker.io/library/golang:${GO_VERSION}-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
 ARG GO_VERSION
 RUN v="$(go env GOVERSION)"; [ "$v" = "go${GO_VERSION}" ] \
 	|| { echo "the golang digest has $v, not GO_VERSION=${GO_VERSION}" >&2; exit 1; }
@@ -78,7 +78,7 @@ RUN set -eu; \
 	CGO_ENABLED=1 GOOS=linux go build -buildvcs=false -tags taproot_codecs -ldflags="${ldflags}" -o /out/taproot ./cmd/server; \
 	chmod 0755 /out/*
 
-FROM docker.io/library/debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /taproot/
 COPY config.example.yaml LICENSE THIRD_PARTY_NOTICES.md /taproot/
