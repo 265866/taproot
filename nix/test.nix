@@ -190,6 +190,7 @@ in
 
   testScript = ''
     import json
+    import re
 
     base = "http://100.64.0.1:8317"
 
@@ -274,6 +275,8 @@ in
         server.succeed("systemctl show -p IPAddressDeny taproot.service | grep -F 127.0.0.0/8")
 
     with subtest("config.yaml is rewritten on start and taproot.yaml is kept"):
+        server_id = server.succeed("yq '.server[\"server-id\"]' /var/lib/taproot/config.yaml").strip()
+        assert re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", server_id), server_id
         server.succeed("echo '# edited' >> /var/lib/taproot/config.yaml")
         server.succeed("echo '# edited' >> /var/lib/taproot/taproot.yaml")
         server.succeed("test ! -L /var/lib/taproot/config.yaml && test ! -L /var/lib/taproot/taproot.yaml")
@@ -282,6 +285,9 @@ in
         server.fail("grep -F '# edited' /var/lib/taproot/config.yaml")
         server.succeed("grep -F '# edited' /var/lib/taproot/taproot.yaml")
         server.succeed("stat -c %a /var/lib/taproot/config.yaml | grep -x 600")
+        # Upstream wrote the server's identity into config.yaml; the rewrite keeps it.
+        kept = server.succeed("yq '.server[\"server-id\"]' /var/lib/taproot/config.yaml").strip()
+        assert kept == server_id, (kept, server_id)
         status, _ = get(client, "100.64.0.2", "/taproot/api/v1/me")
         assert status == 200, status
   '';

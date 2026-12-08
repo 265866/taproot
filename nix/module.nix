@@ -336,6 +336,13 @@ in
       // lib.optionalAttrs (cfg.timeZone != null) { TZ = cfg.timeZone; };
 
       preStart = ''
+        # Upstream generates server.server-id and writes it into config.yaml on its
+        # first start. Carry it over the rewrite below, so the server keeps one
+        # identity across restarts. A value in settings wins.
+        server_id=""
+        if [ -e ${cfg.dataDir}/config.yaml ]; then
+          server_id=$(${yq} '.server["server-id"] // ""' ${cfg.dataDir}/config.yaml) || server_id=""
+        fi
         ${
           if cfg.settingsFiles == [ ] then
             ''
@@ -354,6 +361,11 @@ in
               mv ${cfg.dataDir}/config.yaml.new ${cfg.dataDir}/config.yaml
             ''
         }
+        if [ -n "$server_id" ]; then
+          SERVER_ID=$server_id ${yq} '.server["server-id"] = (.server["server-id"] // strenv(SERVER_ID))' \
+            ${cfg.dataDir}/config.yaml >${cfg.dataDir}/config.yaml.new
+          mv ${cfg.dataDir}/config.yaml.new ${cfg.dataDir}/config.yaml
+        fi
         if [ ! -e ${cfg.dataDir}/taproot.yaml ]; then
           install -m 0600 ${taprootFile} ${cfg.dataDir}/taproot.yaml.new
         ${lib.optionalString (cfg.discordWebhookFile != null) ''
