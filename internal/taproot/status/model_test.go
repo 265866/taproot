@@ -593,15 +593,15 @@ func TestLoginReasonInPlainEnglish(t *testing.T) {
 }
 
 // claudeRefreshExpired is a Claude credential as upstream leaves it after
-// Anthropic refused its refresh token failures times in a row: upstream
-// treats invalid_grant as terminal for Codex only, so it never sets
-// RequiresSignIn and keeps retrying.
+// Anthropic refused its refresh token failures times in a row, with an
+// invalid_grant description upstream does not treat as final, so it never
+// sets RequiresSignIn and keeps retrying.
 func claudeRefreshExpired(failures int) func(*coreauth.Auth) {
 	return func(a *coreauth.Auth) {
 		a.RefreshFailures = failures
 		a.RefreshError = &coreauth.Error{
 			Code:       "invalid_grant",
-			Message:    `token refresh failed with status 400: {"error": "invalid_grant", "error_description": "Refresh token expired"}`,
+			Message:    `token refresh failed with status 400: {"error": "invalid_grant", "error_description": "Invalid refresh token"}`,
 			HTTPStatus: 400, Retryable: true,
 		}
 	}
@@ -628,7 +628,7 @@ func TestRetryingRefreshFailureSignsOut(t *testing.T) {
 		t.Errorf("verdict = %q %q, want down", st.State, st.Headline)
 	}
 	it, ok := findItem(att, "account_signed_out")
-	if !ok || it.Severity != SeverityBlocking || it.Title != "Claude: bob@example.org is signed out" || !strings.HasPrefix(it.Detail, "The login expired. ") {
+	if !ok || it.Severity != SeverityBlocking || it.Title != "Claude: bob@example.org is signed out" || !strings.HasPrefix(it.Detail, "The provider no longer accepts this login. ") {
 		t.Errorf("signed-out item = %+v (found %t) in %+v", it, ok, att.Items)
 	}
 }
