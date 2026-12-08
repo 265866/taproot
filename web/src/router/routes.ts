@@ -2,6 +2,7 @@
 export const ROUTES = {
   dashboard: '/',
   accounts: '/accounts',
+  resets: '/resets',
   usage: '/usage',
   requestLogs: '/request-logs',
   routing: '/routing',

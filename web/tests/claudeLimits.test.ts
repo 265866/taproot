@@ -22,6 +22,8 @@ import {
   usageFromRecorded,
 } from '@/features/taproot-quota/model/claudeResets';
 import { createResetGrantOperations } from '@/features/taproot-quota/live/providers/claude/resetGrantOperations';
+import { refusalMessageKey } from '@/features/taproot-quota/live/providers/claude/ClaudeResetGrants';
+import { createTaprootClient } from '@/services/api/taproot';
 import {
   ClaudeLimits,
   ClaudeLimitNotice,
@@ -403,52 +405,56 @@ function renderResets(block: Json, usage: ClaudeUsageLimits) {
 }
 
 describe('claims', () => {
-  const answer = (statusCode: number, body: unknown) => async () => ({
-    statusCode,
-    body,
-    bodyText: '',
-    header: {},
-  });
+  /** A taproot server that answers the claim with each reply in turn, recording the bodies. */
+  const server = (replies: [number, unknown][], sent: Json[] = []) =>
+    createTaprootClient('/taproot/api/v1', async (_input, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      const [statusCode, body] = replies[Math.min(sent.length, replies.length) - 1];
+      return Response.json(body, { status: statusCode });
+    });
+  const error = (code: string) => ({ error: { code, message: code } });
 
-  test('only a 2xx with a known result settles; a reason never does on its own', async () => {
+  test('only a 200 with a known code settles; a reason never does on its own', async () => {
     for (const [statusCode, body] of [
-      [400, { reason: 'not_next_grant' }],
-      [409, { reason: 'unavailable' }],
-      [409, { result: 'unavailable', reason: 'unavailable' }],
-      [422, { result: 'not_limited' }],
+      [502, error('unknown_outcome')],
+      [409, { code: 'unavailable', reason: 'unavailable' }],
       [200, { reason: 'not_next_grant' }],
-      [200, { result: 'nope', reason: 'not_next_grant' }],
-      [200, { result: 'reset', reason: 'reset_unconfirmed' }],
-      [200, { result: 'unavailable', reason: 'stamp_indeterminate' }],
+      [200, { code: 'nope', reason: 'not_next_grant' }],
+      [200, { code: 'reset', reason: 'reset_unconfirmed' }],
+      [200, { code: 'unavailable', reason: 'stamp_indeterminate' }],
     ] as const) {
-      apiCallApi.request = answer(statusCode, body);
       await expect(
-        claimClaudeResetGrant('a', organization, 'launch-2610-fable', 'r')
+        claimClaudeResetGrant('a', 'launch-2610-fable', 'r', server([[statusCode, body]]))
       ).rejects.toBeInstanceOf(AnthropicResetGrantUnknownOutcome);
     }
-    apiCallApi.request = answer(200, { result: 'unavailable', reason: 'not_next_grant' });
-    expect(await claimClaudeResetGrant('a', organization, 'launch-2610-fable', 'r')).toEqual({
-      code: 'unavailable',
-      reason: 'not_next_grant',
-    });
-    apiCallApi.request = answer(200, { result: 'unavailable', reason: 'made_up' });
-    expect(await claimClaudeResetGrant('a', organization, 'launch-2610-fable', 'r')).toEqual({
-      code: 'unavailable',
-      reason: null,
-    });
+    expect(
+      await claimClaudeResetGrant(
+        'a',
+        'launch-2610-fable',
+        'r',
+        server([[200, { code: 'unavailable', reason: 'not_next_grant' }]])
+      )
+    ).toEqual({ code: 'unavailable', reason: 'not_next_grant' });
+    expect(
+      await claimClaudeResetGrant(
+        'a',
+        'launch-2610-fable',
+        'r',
+        server([[200, { code: 'unavailable', reason: 'made_up' }]])
+      )
+    ).toEqual({ code: 'unavailable', reason: null });
   });
 
-  test('an error answer with a reason stays unknown, and the retry reuses the request ID', async () => {
+  test('an unknown outcome stays unknown, and the retry reuses the request ID', async () => {
     const sent: Json[] = [];
-    const replies = [
-      answer(400, { reason: 'not_next_grant' }),
-      answer(409, { reason: 'unavailable' }),
-      answer(200, { result: 'reset' }),
-    ];
-    apiCallApi.request = async (request) => {
-      sent.push(JSON.parse(String(request.data)));
-      return replies[sent.length - 1]();
-    };
+    const client = server(
+      [
+        [502, error('unknown_outcome')],
+        [500, error('internal')],
+        [200, { code: 'reset', reason: null }],
+      ],
+      sent
+    );
     let ids = 0;
     const operations = createResetGrantOperations({
       revision: () => 1,
@@ -461,7 +467,8 @@ describe('claims', () => {
         auth_index: authIndex,
         models: [],
       }),
-      claim: claimClaudeResetGrant,
+      claim: (authIndex: string, grantId: string, requestId: string) =>
+        claimClaudeResetGrant(authIndex, grantId, requestId, client),
     });
     const first = operations.run('k', 'a', 'launch-2610-fable');
     await expect(operations.run('k', 'a', 'launch-2610-fable')).rejects.toThrow('busy');
@@ -477,11 +484,59 @@ describe('claims', () => {
       unresolved: false,
     });
     expect(ids).toBe(1);
-    expect(sent.map((body) => `${body.grant_id}/${body.request_id}`)).toEqual([
-      'launch-2610-fable/request-1',
-      'launch-2610-fable/request-1',
-      'launch-2610-fable/request-1',
-    ]);
+    expect(sent).toEqual(
+      Array(3).fill({ authIndex: 'a', grantId: 'launch-2610-fable', requestId: 'request-1' })
+    );
+  });
+
+  test('a claim taproot never sent spent nothing, unless it retries an unknown one', async () => {
+    const inFlight =
+      'Taproot is redeeming a reset on this account right now; try again in a minute.';
+    const notSent = "Taproot couldn't send this reset; nothing was spent. Try again.";
+    for (const [statusCode, code, reason, message] of [
+      [409, 'claim_in_flight', 'claim_in_flight', inFlight],
+      [502, 'upstream_failed', 'not_sent', notSent],
+      [503, 'not_ready', 'not_sent', notSent],
+      [404, 'not_found', 'not_sent', notSent],
+      [400, 'invalid_body', 'not_sent', notSent],
+    ] as const) {
+      const refused = server([[statusCode, error(code)]]);
+      let ids = 0;
+      const deps = {
+        revision: () => 1,
+        now: () => NOW,
+        requestId: () => `request-${++ids}`,
+        readOrganization: async () => organization,
+        readStatus: async () => status(cedar()),
+        resetCooldown: async (authIndex: string) => ({
+          status: 'ok' as const,
+          auth_index: authIndex,
+          models: [],
+        }),
+        claim: (authIndex: string, grantId: string, requestId: string) =>
+          claimClaudeResetGrant(authIndex, grantId, requestId, refused),
+      };
+      const fresh = createResetGrantOperations(deps);
+      const answer = await fresh.run('k', 'a', 'launch-2610-fable');
+      expect(answer).toEqual({ code: 'unavailable', reason, unresolved: false });
+      expect(fresh.inspect('k')?.code).toBe('unavailable');
+      expect(i18n.t(refusalMessageKey(answer.code, answer.reason))).toBe(message);
+
+      // After a claim whose outcome is unknown, the refusal cannot show the first one spent nothing.
+      const lost = server([[502, error('unknown_outcome')]]);
+      let answered = false;
+      const retried = createResetGrantOperations({
+        ...deps,
+        claim: (authIndex, grantId, requestId) =>
+          claimClaudeResetGrant(authIndex, grantId, requestId, answered ? refused : lost),
+      });
+      await expect(retried.run('k', 'a', 'full-reset-2611')).rejects.toBeInstanceOf(
+        AnthropicResetGrantUnknownOutcome
+      );
+      answered = true;
+      expect(await retried.run('k', 'a', 'full-reset-2611')).toMatchObject({ unresolved: true });
+      expect(retried.inspect('k')?.code).toBeUndefined();
+    }
   });
 
   test('a settled refusal lets the next claim start fresh', async () => {
@@ -498,7 +553,7 @@ describe('claims', () => {
         auth_index: authIndex,
         models: [],
       }),
-      claim: async (_a: string, _o: string, grantId: string, requestId: string) => {
+      claim: async (_a: string, grantId: string, requestId: string) => {
         sent.push(`${grantId}/${requestId}`);
         return { code: 'unavailable' as const, reason: 'not_next_grant' };
       },

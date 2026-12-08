@@ -29,6 +29,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 
 const DashboardPage = page(pageImports.dashboard, 'DashboardPage');
 const AccountsPage = page(pageImports.accounts, 'AccountsPage');
+const ResetsPage = page(pageImports.resets, 'ResetsPage');
 const AuthFilesOAuthExcludedEditPage = page(
   pageImports.oauthExcluded,
   'AuthFilesOAuthExcludedEditPage'
@@ -59,6 +60,7 @@ const createMainRoutes = (supportsPlugin: boolean) => [
   { path: ROUTES.dashboard, element: <DashboardPage /> },
   { path: '/dashboard', element: <Navigate to={ROUTES.dashboard} replace /> },
   { path: ROUTES.accounts, element: <AccountsPage /> },
+  { path: ROUTES.resets, element: <ResetsPage /> },
   { path: ROUTES.usage, element: <TaprootUsagePage /> },
   { path: ROUTES.requestLogs, element: <TaprootLogsPage /> },
   { path: ROUTES.routing, element: <RoutingPage /> },
