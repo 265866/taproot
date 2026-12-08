@@ -403,11 +403,22 @@ func TestAllSignedOutSaysSo(t *testing.T) {
 	}
 }
 
+// The idle line names the next reset by its kind, not Anthropic's long label.
+func TestIdleLineNamesTheNextResetByKind(t *testing.T) {
+	g := weekly("g", 50)
+	g.Label = "One full limit reset (November 2026), a label long enough to wrap"
+	p := Decide(baseInput(account("a", 0.3, 100, 50, g)))
+	mustNotFire(t, p, "idle")
+	if !strings.Contains(p.Line, "taproot uses its weekly reset on a first") || strings.Contains(p.Line, g.Label) {
+		t.Fatalf("line: %s", p.Line)
+	}
+}
+
 func TestBlockedResetsAreNotCalledUnset(t *testing.T) {
 	a := account("a", 0.3, 100, 50, weekly("g", 50))
 	a.Status.CooldownUntil = t0.Add(time.Hour)
 	p := Decide(baseInput(a))
-	if strings.Contains(p.Line, "No reset is set") || !strings.Contains(p.Line, "can't be used right now") {
+	if strings.Contains(p.Line, "No reset is set") || !strings.Contains(p.Line, "can be used right now") {
 		t.Fatalf("line: %s", p.Line)
 	}
 }

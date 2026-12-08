@@ -5,11 +5,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import '@/i18n';
 import { en } from '@/i18n/resources';
 import { ClaudeResetsTab } from '@/features/resets/components/ClaudeResetsTab';
+import { HowItWorks } from '@/features/resets/components/HowItWorks';
+import { MemoryRouter } from 'react-router-dom';
 import {
-  fileForAccount,
   selectedProvider,
   settingsDraft,
   settingsUpdate,
+  shownGrants,
+  shownProviderGrants,
 } from '@/features/resets/model';
 import { withChoice, type ResetsData } from '@/features/resets/useResetsData';
 import { pageImports } from '@/router/pageImports';
@@ -17,7 +20,6 @@ import { ROUTES } from '@/router/routes';
 import { normalizeResetsOverview, untilFromChoice } from '@/services/api/resets';
 import { createTaprootClient } from '@/services/api/taproot';
 import { usePrivacyStore } from '@/stores/usePrivacyStore';
-import type { AuthFileItem } from '@/types';
 
 afterEach(() => {
   usePrivacyStore.setState({ showEmails: false });
@@ -340,13 +342,63 @@ describe('page model', () => {
     expect(selectedProvider([], 'claude')).toBeNull();
   });
 
-  test('finds the credential file by auth index', () => {
-    const files = [
-      { name: 'a.json', type: 'claude', auth_index: 'a0' },
-      { name: 'b.json', type: 'claude', authIndex: 'a1' },
-    ] as AuthFileItem[];
-    expect(fileForAccount(files, 'a1')?.name).toBe('b.json');
-    expect(fileForAccount(files, 'a9')).toBeNull();
+  test('shows only grants that can still be used, the next one counting those behind it', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const account = normalizeResetsOverview({
+      providers: [
+        {
+          provider: 'claude',
+          accounts: [
+            {
+              authIndex: 'a1',
+              grants: [
+                { ...grant, id: 'spent', resetsLeft: 0, next: false },
+                { ...grant, id: 'expired', endsAt: '2026-12-08T11:00:00Z', next: false },
+                { ...grant, id: 'next', next: true },
+                { ...grant, id: 'behind-1', next: false },
+                { ...grant, id: 'behind-2', next: false },
+              ],
+            },
+          ],
+        },
+      ],
+    }).providers[0].accounts[0];
+    expect(shownGrants(account, now).map((s) => [s.grant.id, s.queued])).toEqual([['next', 2]]);
+
+    // With no next grant named, every live grant shows: the server says why each is blocked.
+    const unnamed = {
+      ...account,
+      grants: account.grants.map((g) => ({ ...g, next: false })),
+    };
+    expect(shownGrants(unnamed, now).map((s) => [s.grant.id, s.queued])).toEqual([
+      ['next', 0],
+      ['behind-1', 0],
+      ['behind-2', 0],
+    ]);
+    // A spent account shows nothing.
+    expect(
+      shownGrants({ ...account, grants: account.grants.filter((g) => g.id === 'spent') }, now)
+    ).toEqual([]);
+  });
+
+  test("lists the plan's candidate first, then the soonest to expire", () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const provider = normalizeResetsOverview({
+      providers: [
+        {
+          provider: 'claude',
+          accounts: [
+            { authIndex: 'a1', grants: [{ ...grant, id: 'late', endsAt: '2027-03-01T00:00:00Z' }] },
+            { authIndex: 'a2', grants: [{ ...grant, id: 'soon', endsAt: '2026-12-10T00:00:00Z' }] },
+            { authIndex: 'a3', grants: [{ ...grant, id: 'never', endsAt: null }] },
+          ],
+        },
+      ],
+    }).providers[0];
+    const ids = (candidate: { authIndex: string; grantId: string } | null) =>
+      shownProviderGrants(provider, candidate, now).map((s) => s.grant.id);
+    expect(ids(null)).toEqual(['soon', 'late', 'never']);
+    expect(ids({ authIndex: 'a1', grantId: 'late' })).toEqual(['late', 'soon', 'never']);
   });
 
   test('a saved choice replaces only its grant', () => {
@@ -417,7 +469,6 @@ describe('the taproot client', () => {
 describe('the Claude tab', () => {
   const overview = normalizeResetsOverview(body);
   const data = {
-    files: null,
     load: async () => null,
     refreshGrants: async () => undefined,
     saveSettings: async () => overview.settings,
@@ -425,44 +476,118 @@ describe('the Claude tab', () => {
   } as unknown as ResetsData;
   const render = () =>
     renderToStaticMarkup(
-      createElement(ClaudeResetsTab, { overview, provider: overview.providers[0], data })
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ClaudeResetsTab, { overview, provider: overview.providers[0], data })
+      )
     );
 
-  test('shows the plan, the account, its grants, and the history with emails masked', () => {
+  test('shows how taproot decides, the usable resets, and the history with emails masked', () => {
     const html = render();
     expect(html).not.toContain('alice@example.com');
     const modes = [...html.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]);
     expect(modes.slice(0, 2)).toEqual(['Off', 'Live']);
-    expect(html).toContain(
-      'Taproot spends resets set to Use when out when every account runs out.'
-    );
-    expect(html).not.toContain('only reports what it would have spent');
+    // The plan's state and the server's sentence, masked.
+    expect(html).toContain('Waiting');
+    expect(html).toContain('Waiting: a•••e@e•••.com still has 12% of its week.');
+    expect(html).toContain('How it works');
+    expect(html).toContain('Next up');
+    // Weekly limits and the manual redeem rows are gone.
+    expect(html).not.toContain('Weekly 88% used');
+    expect(html).not.toContain('Redeem');
+    // The planned reset leads, with its refill, the reset queued behind it, and a link to use it.
+    expect(html).toContain('42% of a week');
+    expect(html).toContain('1 more after this one');
+    expect(html).toContain('href="/accounts?provider=claude&amp;manage=a1"');
+    expect(html).toContain('Use now in Accounts');
+    // The Fable grant waits behind a1's full reset, so it doesn't show.
+    expect(html).not.toContain('aria-label="Fable reset on');
+    // A signed-out account's reset says why taproot can't use it.
+    expect(html).toContain('This account is signed out, so taproot can&#x27;t use its resets.');
+    // A server blocker shows even when Anthropic says the grant is usable now.
+    expect(html).toContain('Usable once a•••e@e•••.com reaches a limit it refills.');
+    expect(html).toContain('Couldn&#x27;t check work-claude&#x27;s resets: HTTP 429');
+    expect(html).toContain('aria-label="Automatic use of Full reset on a•••e@e•••.com"');
+    expect(html).not.toContain('(default)');
     // A history row written by 0.10.x keeps its Dry run tag and Simulated state.
     expect(html).toContain('Dry run');
-    expect(html).toContain('Waiting');
-    expect(html).toContain('Weekly 88% used');
-    expect(html).toContain('42% of a week');
-    expect(html).toContain('Use when out (default)');
-    expect(html).toContain('Manual only');
-    expect(html).toContain('Planned');
-    expect(html).toContain('Fable reset');
     expect(html).toContain('Simulated');
-    expect(html).toContain('Advanced');
-    expect(html).toMatch(/<h2[^>]*>a•••e@e•••\.com<\/h2>/);
-    expect(html).toContain('aria-label="Automatic use of Full reset on a•••e@e•••.com"');
-    expect(html).toContain('work-claude');
-    expect(html).toContain('Last grant read failed: HTTP 429');
     expect(html).toContain('Not sent');
-    // A server blocker shows even when Anthropic says the grant is usable now.
-    expect(html).toContain('The daily cap for default choices is used up.');
-    expect(html).toContain(
-      'Hold: Taproot spends it only if the expiry backstop would otherwise let it expire.'
-    );
-    expect(html).not.toMatch(/<p[^>]*aria-label/);
+    expect(html).toContain('Advanced');
     usePrivacyStore.setState({ showEmails: true });
     const shown = render();
     expect(shown).toContain('alice@example.com');
     expect(shown).toContain('aria-label="Automatic use of Full reset on alice@example.com"');
+  });
+
+  const renderOverview = (shown: typeof overview) =>
+    renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ClaudeResetsTab, { overview: shown, provider: shown.providers[0], data })
+      )
+    );
+
+  test("shows the server's line in every state, and Next up only in Live", () => {
+    // Idle also covers every account signed out, or nothing on Use when out: the server says so.
+    const idle = {
+      ...overview,
+      plan: {
+        ...overview.plan,
+        state: 'idle' as const,
+        line: 'Claude is serving. No reset is set to Use when out, so taproot won’t spend one when Claude runs out.',
+      },
+    };
+    const html = renderOverview(idle);
+    expect(html).toContain('Watching');
+    expect(html).toContain('No reset is set to Use when out');
+    expect(html).toContain('Next up');
+    const off = {
+      ...idle,
+      settings: { ...idle.settings, mode: 'off' as const },
+      plan: { ...idle.plan, state: 'off' as const, line: 'Automatic use is off.' },
+    };
+    const offHtml = renderOverview(off);
+    expect(offHtml).toContain('Automatic use is off.');
+    // The server still names the reset it would use, but Off spends none.
+    expect(offHtml).not.toContain('Next up');
+  });
+
+  test("a signed-out account's reset has no Use now link", () => {
+    const html = renderOverview(overview);
+    expect(html).toContain('manage=a1');
+    expect(html).not.toContain('manage=a2');
+  });
+});
+
+describe('How it works', () => {
+  test("explains the policy with the server's thresholds", () => {
+    const settings = normalizeResetsOverview(body).settings;
+    const html = renderToStaticMarkup(createElement(HowItWorks, { settings }));
+    expect(html).toContain('none comes back on its own within 10 min (the wait margin)');
+    expect(html).toContain(
+      'less left than the pool uses in 1 h at the pace of the last 20 minutes'
+    );
+    expect(html).toContain('Never for a usable refill under 25% of a week');
+    expect(html).toContain('At most 2 a day for resets left on their default choice');
+    // Settings the server didn't send fall back to the server's defaults.
+    const bare = renderToStaticMarkup(
+      createElement(HowItWorks, {
+        settings: {
+          ...settings,
+          marginMinutes: null,
+          leadMinutes: null,
+          minRefill: null,
+          dailyCap: null,
+        },
+      })
+    );
+    expect(bare).toContain('within 1 h (the wait margin)');
+    expect(bare).toContain('the pool uses in 3 min');
+    expect(bare).toContain('under 20% of a week');
+    expect(bare).toContain('At most 1 a day');
   });
 });
 

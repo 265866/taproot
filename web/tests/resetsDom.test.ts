@@ -1,7 +1,8 @@
 /**
  * Drives the Resets page's mode control in a DOM (happy-dom): Live asks first and saves only once
  * confirmed, Off saves at once, there is no dry run, and a save in flight holds the mode control
- * and Save.
+ * and Save. A reset row saves the picked choice as the user's own, and it links to Accounts to
+ * use the reset by hand.
  */
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -15,9 +16,11 @@ const { en } = await import('@/i18n/resources');
 const { ClaudeResetsTab } = await import('@/features/resets/components/ClaudeResetsTab');
 const { normalizeResetsOverview } = await import('@/services/api/resets');
 const { useNotificationStore } = await import('@/stores');
+const { MemoryRouter } = await import('react-router-dom');
 
 type ResetsData = import('@/features/resets/useResetsData').ResetsData;
 type ResetSettingsUpdate = import('@/services/api/resets').ResetSettingsUpdate;
+type ResetChoiceUpdate = import('@/services/api/resets').ResetChoiceUpdate;
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,7 +57,6 @@ function mount(
   shown: typeof overview = overview
 ) {
   const data = {
-    files: [],
     load: async () => null,
     refreshGrants: async () => undefined,
     saveSettings,
@@ -169,5 +171,93 @@ describe('the mode control', () => {
     expect(fieldset.disabled).toBe(false);
     expect(save.disabled).toBe(false);
     page.unmount();
+  });
+});
+
+describe('a reset row', () => {
+  const withGrant = (choice: { mode: string; until: string | null; default: boolean }) =>
+    normalizeResetsOverview({
+      settings: { mode: 'live', backstop: true },
+      plan: { state: 'idle', line: '', candidate: null },
+      providers: [
+        {
+          provider: 'claude',
+          accounts: [
+            {
+              authIndex: 'a1',
+              label: 'alice@example.com',
+              grants: [
+                {
+                  id: 'full-reset-2611',
+                  label: 'One full limit reset',
+                  kind: 'full',
+                  automatable: true,
+                  resetsLeft: 1,
+                  endsAt: '2099-01-01T00:00:00Z',
+                  next: true,
+                  refill: 0.5,
+                  choice,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      history: [],
+    });
+
+  function mountRow(shown: ReturnType<typeof withGrant>) {
+    const sent: ResetChoiceUpdate[] = [];
+    const data = {
+      load: async () => null,
+      refreshGrants: async () => undefined,
+      saveSettings: async () => shown.settings,
+      saveChoice: async (update: ResetChoiceUpdate) => {
+        sent.push(update);
+      },
+    } as unknown as ResetsData;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() =>
+      root.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(ClaudeResetsTab, { overview: shown, provider: shown.providers[0], data })
+        )
+      )
+    );
+    const radio = (name: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>('li [role="radio"]')].find(
+        (button) => button.textContent === name
+      )!;
+    return { container, radio, sent, unmount: () => act(() => root.unmount()) };
+  }
+
+  test("a pick saves the mode as the user's own choice, so the daily cap does not apply", async () => {
+    const onDefault = mountRow(withGrant({ mode: 'use_when_out', until: null, default: true }));
+    await act(async () => onDefault.radio('Hold').click());
+    expect(onDefault.sent).toEqual([
+      { authIndex: 'a1', grantId: 'full-reset-2611', mode: 'hold', until: null },
+    ]);
+    onDefault.unmount();
+
+    // Use when out picked by hand, even on a kind that defaults to it, stays uncapped.
+    const held = mountRow(withGrant({ mode: 'hold', until: null, default: false }));
+    await act(async () => held.radio('Use when out').click());
+    expect(held.sent).toEqual([
+      { authIndex: 'a1', grantId: 'full-reset-2611', mode: 'use_when_out', until: null },
+    ]);
+    held.unmount();
+  });
+
+  test('links to the account in Accounts instead of redeeming here', () => {
+    const row = mountRow(withGrant({ mode: 'use_when_out', until: null, default: true }));
+    const link = row.container.querySelector<HTMLAnchorElement>('li a')!;
+    expect(link.textContent).toContain('Use now in Accounts');
+    expect(link.getAttribute('href')).toBe('/accounts?provider=claude&manage=a1');
+    expect(row.container.textContent).not.toContain('Redeem');
+    row.unmount();
   });
 });

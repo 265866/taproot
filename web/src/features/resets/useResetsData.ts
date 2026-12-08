@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { outcomeFromError, REFRESH_CANCELLED } from '@/hooks/useHeaderRefresh';
-import { authFilesApi } from '@/services/api/authFiles';
 import type {
   ResetChoice,
   ResetChoiceUpdate,
@@ -10,7 +9,6 @@ import type {
 } from '@/services/api/resets';
 import { taprootApi } from '@/services/api/taproot';
 import { useAuthStore } from '@/stores';
-import type { AuthFileItem } from '@/types';
 import { getErrorMessage } from '@/utils/helpers';
 import { pollWhileVisible } from '@/utils/pollWhileVisible';
 
@@ -47,16 +45,14 @@ export function withChoice(
 
 /**
  * The Resets page's data: `GET /resets` every 30 s while the tab is visible, keeping the last good
- * answer through a failed read, and the credential files the manual redeem rows need.
+ * answer through a failed read.
  */
 export function useResetsData(api: ResetsApi = taprootApi) {
   const connected = useAuthStore((state) => state.connectionStatus === 'connected');
   const [data, setData] = useState<ResetsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [files, setFiles] = useState<AuthFileItem[] | null>(null);
   const loadSeq = useRef(0);
-  const filesSeq = useRef(0);
 
   const accept = useCallback((next: ResetsOverview) => {
     loadSeq.current += 1;
@@ -84,34 +80,16 @@ export function useResetsData(api: ResetsApi = taprootApi) {
     }
   }, [api, connected]);
 
-  const loadFiles = useCallback(async (): Promise<string | null> => {
-    if (!connected) return null;
-    const seq = ++filesSeq.current;
-    try {
-      const list = await authFilesApi.list();
-      if (seq === filesSeq.current) setFiles(list?.files ?? []);
-      return null;
-    } catch (err: unknown) {
-      if (seq === filesSeq.current) setFiles((previous) => previous ?? []);
-      return getErrorMessage(err, 'Request failed');
-    }
-  }, [connected]);
-
   useEffect(() => {
     if (!connected) return;
     return pollWhileVisible(load);
   }, [connected, load]);
 
-  useEffect(() => {
-    void loadFiles();
-  }, [loadFiles]);
-
-  /** Refresh All: the overview and the credential files. */
+  /** Refresh All. */
   const refresh = useCallback(async () => {
     if (!connected) return REFRESH_CANCELLED;
-    const [pageError, filesError] = await Promise.all([load(), loadFiles()]);
-    return outcomeFromError(pageError ?? filesError);
-  }, [connected, load, loadFiles]);
+    return outcomeFromError(await load());
+  }, [connected, load]);
 
   /** Reads every account's grants now; the server's answer replaces the overview. */
   const refreshGrants = useCallback(async () => {
@@ -147,7 +125,6 @@ export function useResetsData(api: ResetsApi = taprootApi) {
     data,
     error,
     updatedAt,
-    files,
     load,
     refresh,
     refreshGrants,

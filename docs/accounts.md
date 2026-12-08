@@ -32,7 +32,7 @@ The **Resets** page spends a reset for you when every Claude account has run out
 
 Each reset has one setting:
 
-- **Hold**: taproot spends it only if the expiry backstop would otherwise let it expire. Its Redeem button still works.
+- **Hold**: taproot spends it only if the expiry backstop would otherwise let it expire.
 - **Use when out**: taproot spends it when no Claude account can serve and none comes back on its own within the hour. **Until** limits this to the next 6 hours, 24 hours, or 3 days; after that the reset goes back to Hold, and Discord says it wasn't needed.
 
 Full and weekly resets start on **Use when out**, and Fable resets on **Hold**, because a Fable reset gives back only Fable's share of the week and lasts for months. When only the Fable limit is reached and clients ask for Fable, taproot uses a Fable reset set to Use when out, never a full one. Taproot waits while no client has sent a request in the last 10 minutes, spends at most one reset on its default setting a day, and never spends one that would give back less than the minimum refill (a fifth of a week by default), as when the week resets within the hour anyway. It may use a reset a few minutes before the last account runs out, at the current pace, so no request fails, when Anthropic allows that reset before the limit. Before it spends one, it reads every account's resets again, and it spends nothing while that read fails.
@@ -41,7 +41,9 @@ When several resets could go, taproot first uses one that would otherwise expire
 
 The **expiry backstop** spends a reset, whatever its setting, in the hour before it expires, when using it still gives back at least a fifth of a week before the week resets. A reset kept past its expiry is lost.
 
-**Automatic use** is **Live** unless you turn it **Off**, which stops taproot from spending any reset on its own; Redeem still works. The page's plan line says what taproot would do if Claude ran out now, and **History** lists every reset used or refused, including the ones you redeemed.
+The page lists only the resets that can still be used: a spent or expired reset, and one waiting behind the reset Anthropic wants used first, are left out. To use a reset yourself, select **Use now in Accounts** beside it, which opens that account's **Manage** sheet, and select **Redeem** there.
+
+**Automatic use** is **Live** unless you turn it **Off**, which stops taproot from spending any reset on its own; Redeem still works. The line beside it says what taproot is doing now, **How it works** at the bottom of the page explains the whole policy with your settings, and **History** lists every reset used or refused, including the ones you redeemed.
 
 ## Upload an existing credential
 
