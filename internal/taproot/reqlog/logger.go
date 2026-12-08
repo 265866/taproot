@@ -573,7 +573,7 @@ func (c *capture) build() (*recordMeta, []byte, error) {
 	if !c.finishedAt.IsZero() {
 		meta.DurationMs = max(c.finishedAt.Sub(c.requestTime).Milliseconds(), 0)
 	}
-	apiErrors, _ := splitDiagnostics(c.apiErrors)
+	apiErrors, _ := logging.SplitResponseDiagnostics(c.apiErrors)
 	for _, apiErr := range apiErrors {
 		view := apiErrorView{Status: apiErr.StatusCode}
 		if apiErr.Error != nil {

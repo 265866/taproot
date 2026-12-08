@@ -174,7 +174,7 @@ func renderText(c *capture) ([]byte, map[string]span) {
 	apiSection(t, secAPIWSTimeline, "=== API WEBSOCKET TIMELINE ===\n", "=== API WEBSOCKET TIMELINE", c.apiWSTimeline, time.Time{}, true)
 	apiSection(t, secAPIRequest, "=== API REQUEST ===\n", "=== API REQUEST", c.apiRequest, time.Time{}, true)
 
-	apiErrors, diagnostics := splitDiagnostics(c.apiErrors)
+	apiErrors, diagnostics := logging.SplitResponseDiagnostics(c.apiErrors)
 	start := t.pos()
 	for _, apiErr := range apiErrors {
 		if apiErr == nil {
@@ -474,23 +474,6 @@ func (w *budgetWriter) Write(p []byte) (int, error) {
 	}
 	w.held += int64(len(p))
 	return w.buf.Write(p)
-}
-
-// splitDiagnostics separates the log-only local failures the middleware
-// passes with the API errors (see logging.IsResponseDiagnostic), as upstream's
-// logger does: they are not upstream responses.
-func splitDiagnostics(entries []*interfaces.ErrorMessage) (apiErrors []*interfaces.ErrorMessage, diagnostics []string) {
-	for _, entry := range entries {
-		if entry == nil {
-			continue
-		}
-		if entry.Error != nil && logging.IsResponseDiagnostic(entry.Error) {
-			diagnostics = append(diagnostics, entry.Error.Error())
-			continue
-		}
-		apiErrors = append(apiErrors, entry)
-	}
-	return apiErrors, diagnostics
 }
 
 func writeDiagnostics(t *textBuilder, diagnostics []string) {
