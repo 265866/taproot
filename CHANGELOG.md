@@ -17,6 +17,23 @@ Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on
 - `github.com/gorilla/websocket` moves from v1.5.3 to the commit that fixes GO-2026-6278 (websocket mask keys drawn from a weak random source).
 - `taproot-update` now also rolls back a release that crashes, or stops answering `/healthz`, in the minute after it first answers. Set `TAPROOT_HEALTH_SETTLE` in `taproot-update.env` to change the minute, or to 0 to turn the check off.
 
+## [0.9.0](https://github.com/265866/taproot/compare/taproot-v0.8.0...taproot-v0.9.0) (2026-12-08)
+
+### Added
+
+* **taproot:** roll back an update that fails after it first answers ([2d10ee2](https://github.com/265866/taproot/commit/2d10ee24279d46502a06a96f5b90572625f78bbb))
+
+### Fixed
+
+* **taproot:** match upstream's request log layout and split local errors ([ab09337](https://github.com/265866/taproot/commit/ab09337670c3977f170657c8c0c8757e525eeef2))
+* **nix:** keep server.server-id across the config.yaml rewrite ([f211404](https://github.com/265866/taproot/commit/f21140400045b7d1c4c0c1d1536006a83d89e805))
+* **taproot:** require the gorilla/websocket fix for GO-2026-6278 ([d0712f4](https://github.com/265866/taproot/commit/d0712f408a11c8831a894864fb34f20cf0df2a1b))
+* **taproot:** show local request errors on the request log detail ([c8c4856](https://github.com/265866/taproot/commit/c8c485638953601f6f2a1a66e8a22982d1218e23))
+
+### Upstream
+
+* Merges [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) up to [4b6f627dd](https://github.com/router-for-me/CLIProxyAPI/commit/4b6f627dd4bd86c76248fd5f3e1fbbc01545bdc2).
+
 ## [0.8.0](https://github.com/265866/taproot/compare/taproot-v0.7.2...taproot-v0.8.0) (2026-11-21)
 
 ### Added
