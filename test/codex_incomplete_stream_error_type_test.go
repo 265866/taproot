@@ -2,7 +2,6 @@ package test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +15,7 @@ import (
 	"github.com/265866/taproot/sdk/api/handlers"
 	openaihandlers "github.com/265866/taproot/sdk/api/handlers/openai"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

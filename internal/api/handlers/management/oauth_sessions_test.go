@@ -1,7 +1,6 @@
 package management
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

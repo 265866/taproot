@@ -2,7 +2,6 @@ package helps
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"github.com/265866/taproot/internal/home"
 	"github.com/265866/taproot/internal/logging"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 )
 
 type homeStatusErr struct {

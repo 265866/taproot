@@ -2,7 +2,6 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,6 +16,7 @@ import (
 	sdkauth "github.com/265866/taproot/sdk/auth"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 )
 

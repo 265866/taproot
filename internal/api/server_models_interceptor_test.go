@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/internal/runtime/executor"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

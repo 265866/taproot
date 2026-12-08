@@ -1,12 +1,12 @@
 package management
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/265866/taproot/internal/redisqueue"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

@@ -2,7 +2,6 @@ package xai
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/base64"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/singleflight"
 )

@@ -49,6 +49,10 @@ func TestRawTextMatchesUpstreamLayout(t *testing.T) {
 	apiReq := []byte("=== API REQUEST 1 ===\nTimestamp: 2026-11-02T11:26:52Z\nUpstream URL: https://api.anthropic.com/v1/messages\n\nHeaders:\nContent-Type: application/json\n\nBody:\n" + string(body) + "\n\n")
 	apiResp := []byte("=== API RESPONSE 1 ===\nTimestamp: 2026-11-02T11:26:53Z\n\nStatus: 200\nHeaders:\nContent-Type: application/json\n\nBody:\n{\"id\":\"msg\"}\n")
 	errs := []*interfaces.ErrorMessage{{StatusCode: 529, Error: errors.New("overloaded")}}
+	// A local failure the middleware passes along with the upstream errors.
+	local := logging.NewDeferredAPICapture()
+	local.RecordResponseError(errors.New("read tcp 192.0.2.1:443: connection reset by peer"))
+	withDiagnostic := append(local.ResponseDiagnostics(), errs...)
 
 	cases := []struct {
 		name      string
@@ -69,6 +73,28 @@ func TestRawTextMatchesUpstreamLayout(t *testing.T) {
 				if err := h.logs.logger.LogRequest("/v1/messages?beta=true", "POST", reqHeaders, body, 200, respHeaders, []byte(`{"id":"msg"}`), nil, apiReq, apiResp, nil, errs, "0190a0b0-0000-7000-8000-00000000c0a1", ts, ts.Add(time.Second)); err != nil {
 					t.Fatal(err)
 				}
+			},
+		},
+		{
+			name: "non-streaming with local diagnostic",
+			id:   "0190a0b0-0000-7000-8000-00000000c0a6",
+			upstream: func(l *logging.FileRequestLogger) {
+				_ = l.LogRequest("/v1/messages", "POST", reqHeaders, body, 502, nil, nil, nil, apiReq, nil, nil, withDiagnostic, "0190a0b0-0000-7000-8000-00000000c0a6", ts, time.Time{})
+			},
+			taproot: func() {
+				_ = h.logs.logger.LogRequest("/v1/messages", "POST", reqHeaders, body, 502, nil, nil, nil, apiReq, nil, nil, withDiagnostic, "0190a0b0-0000-7000-8000-00000000c0a6", ts, time.Time{})
+			},
+		},
+		{
+			name: "websocket transcript with local diagnostic",
+			id:   "0190a0b0-0000-7000-8000-00000000c0a7",
+			upstream: func(l *logging.FileRequestLogger) {
+				_ = l.LogRequest("/v1/responses", "GET", map[string][]string{"Upgrade": {"websocket"}}, nil, 101, respHeaders, nil,
+					[]byte("> {\"type\":\"response.create\"}\n"), nil, nil, nil, local.ResponseDiagnostics(), "0190a0b0-0000-7000-8000-00000000c0a7", ts, time.Time{})
+			},
+			taproot: func() {
+				_ = h.logs.logger.LogRequest("/v1/responses", "GET", map[string][]string{"Upgrade": {"websocket"}}, nil, 101, respHeaders, nil,
+					[]byte("> {\"type\":\"response.create\"}\n"), nil, nil, nil, local.ResponseDiagnostics(), "0190a0b0-0000-7000-8000-00000000c0a7", ts, time.Time{})
 			},
 		},
 		{
@@ -264,5 +290,30 @@ func TestHTTPRoutes(t *testing.T) {
 		if status != want || json.Unmarshal(raw, &body) != nil || body.Error.Code == "" {
 			t.Fatalf("%s: %d %s", path, status, raw)
 		}
+	}
+}
+
+// A local failure the middleware passes with the upstream errors reaches the
+// detail view as a response error, not as an upstream error response.
+func TestDetailSeparatesLocalErrors(t *testing.T) {
+	h := newHarness(t, Config{})
+	ts := time.Date(2026, 11, 2, 11, 26, 52, 0, time.UTC)
+	local := logging.NewDeferredAPICapture()
+	local.RecordResponseError(errors.New("read tcp 192.0.2.1:443: connection reset by peer"))
+	errs := append(local.ResponseDiagnostics(), &interfaces.ErrorMessage{StatusCode: 529, Error: errors.New("overloaded")})
+	const id = "0190a0b0-0000-7000-8000-00000000c0b1"
+	if err := h.logs.logger.LogRequest("/v1/messages", "POST", map[string][]string{"Content-Type": {"application/json"}}, []byte(`{}`), 502, nil, nil, nil, []byte("=== API REQUEST 1 ===\n"), nil, nil, errs, id, ts, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	h.flush()
+	d, err := h.logs.Get(context.Background(), id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Response.Errors) != 1 || !strings.Contains(d.Response.Errors[0], "connection reset by peer") {
+		t.Fatalf("response errors = %q, want the local failure", d.Response.Errors)
+	}
+	if len(d.Upstream.Errors) != 1 || d.Upstream.Errors[0].Status != 529 {
+		t.Fatalf("upstream errors = %+v, want only the 529", d.Upstream.Errors)
 	}
 }

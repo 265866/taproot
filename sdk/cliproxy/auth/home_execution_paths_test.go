@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"sync"
@@ -16,6 +15,7 @@ import (
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	coreusage "github.com/265866/taproot/sdk/cliproxy/usage"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 )

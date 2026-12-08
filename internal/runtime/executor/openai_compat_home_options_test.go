@@ -2,7 +2,6 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	cpaexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/265866/taproot/sdk/pluginapi"
 	"github.com/265866/taproot/sdk/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 

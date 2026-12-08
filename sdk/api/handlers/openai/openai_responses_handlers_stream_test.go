@@ -2,7 +2,6 @@ package openai
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,7 @@ import (
 	"github.com/265866/taproot/internal/interfaces"
 	"github.com/265866/taproot/sdk/api/handlers"
 	sdkconfig "github.com/265866/taproot/sdk/config"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 )

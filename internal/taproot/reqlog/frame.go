@@ -70,6 +70,9 @@ type recordMeta struct {
 	ResponseHeaders map[string][]string `json:"responseHeaders,omitempty"`
 	Sections        map[string]span     `json:"sections,omitempty"`
 	APIErrors       []apiErrorView      `json:"apiErrors,omitempty"`
+	// Diagnostics are local failures, such as a dropped connection to the
+	// provider, that upstream's logger writes in the RESPONSE section.
+	Diagnostics []string `json:"diagnostics,omitempty"`
 }
 
 type apiErrorView struct {

@@ -2,7 +2,6 @@ package management
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +21,7 @@ import (
 	sdkAuth "github.com/265866/taproot/sdk/auth"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	sdkconfig "github.com/265866/taproot/sdk/config"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

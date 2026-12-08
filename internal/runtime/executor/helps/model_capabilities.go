@@ -8,6 +8,7 @@ import (
 	"github.com/265866/taproot/internal/thinking"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
 )
 
@@ -78,7 +79,7 @@ func ApplyRequestThinkingWithModelInfoDoc(doc *ojson.Doc, req cliproxyexecutor.R
 	if len(source) == 0 {
 		source = opts.OriginalRequest
 	}
-	summaryConfig := translatedRequestSummaryConfigDoc(doc, req.Payload, originalSource, req.Model, fromFormat, toFormat)
+	summaryConfig := translatedRequestSummaryConfigDoc(sdktranslator.Default(), doc, req.Payload, originalSource, req.Model, fromFormat, toFormat)
 	var err error
 	if modelInfo, ok := cliproxyauth.ResolvedModelInfo(req); ok {
 		err = thinking.ApplyThinkingWithModelInfoAndSummaryDoc(doc, source, req.Model, fromFormat, toFormat, provider, modelInfo, summaryConfig, normalizedUpdatesChanged...)

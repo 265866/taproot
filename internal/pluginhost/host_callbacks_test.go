@@ -3,7 +3,6 @@ package pluginhost
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +18,7 @@ import (
 	"github.com/265866/taproot/sdk/api/handlers"
 	"github.com/265866/taproot/sdk/pluginabi"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 )

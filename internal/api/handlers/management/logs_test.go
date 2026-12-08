@@ -1,8 +1,6 @@
 package management
 
 import (
-	"encoding/json"
-	"github.com/MoeForge/moego/base64"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MoeForge/moego/base64"
+	"github.com/MoeForge/moego/json"
 
 	"github.com/265866/taproot/internal/config"
 	"github.com/gin-gonic/gin"

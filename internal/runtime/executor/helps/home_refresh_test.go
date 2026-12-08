@@ -3,7 +3,6 @@ package helps
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/265866/taproot/internal/config"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestStatusFromHomeErrorCodeMapsAuthenticationErrorToUnauthorized(t *testing.T) {

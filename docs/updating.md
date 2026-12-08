@@ -53,7 +53,7 @@ The usage history, quota history, request logs, and backups of 0.1.0 stay in the
 
 ## Turn on automatic updates
 
-With the [Podman quadlet](install.md#podman-quadlet), [`scripts/taproot/taproot-update`](../scripts/taproot/taproot-update) can install patch releases for you every night at about 04:00. It follows one minor version, set by `TAPROOT_TRACK`, so patch releases install and a new minor version never does. It installs a release only when cosign verifies that this repository's release workflow signed it for a tag on that line. It pulls before it restarts taproot, which leaves taproot unavailable for about half a second (measured), and it goes back to the previous image when the new release does not answer `/healthz` within two minutes.
+With the [Podman quadlet](install.md#podman-quadlet), [`scripts/taproot/taproot-update`](../scripts/taproot/taproot-update) can install patch releases for you every night at about 04:00. It follows one minor version, set by `TAPROOT_TRACK`, so patch releases install and a new minor version never does. It installs a release only when cosign verifies that this repository's release workflow signed it for a tag on that line. It pulls before it restarts taproot, which leaves taproot unavailable for about half a second (measured), and it goes back to the previous image when the new release does not answer `/healthz` within two minutes, or crashes or stops answering in the minute after it first answers (`TAPROOT_HEALTH_SETTLE`).
 
 The updater does not pull the quadlet's `ghcr.io` tag. It moves a local tag, `localhost/taproot:current`, so the quadlet must run that tag.
 

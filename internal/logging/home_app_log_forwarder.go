@@ -2,7 +2,6 @@ package logging
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/265866/taproot/internal/home"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 )
 

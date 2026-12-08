@@ -2,13 +2,13 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
 
 	internalconfig "github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/redisqueue"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestManagerMarkResultPublishesErrorEventAfterAuthStateUpdate(t *testing.T) {

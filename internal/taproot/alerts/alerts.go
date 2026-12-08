@@ -522,9 +522,10 @@ var refusedStatus = regexp.MustCompile(`\bstatus (400|401|403)\b`)
 // login RequiresSignIn only for refresh failures it deems terminal; it
 // retries the rest, so two more cases count here:
 //   - The provider refused the refresh grant (invalid_grant) twice in a row.
-//     Upstream treats invalid_grant as terminal for Codex only, so Claude's
-//     "Refresh token expired" never sets RequiresSignIn. One refusal can be a
-//     refresh-token rotation race, which the next attempt settles.
+//     Upstream treats only some invalid_grant descriptions as terminal (for
+//     Claude, "Refresh token expired" and account holds). One refusal with
+//     another description can be a refresh-token rotation race, which the next
+//     attempt settles.
 //   - The provider refused a refresh (400, 401, or 403) and the access token
 //     has expired, so upstream holds the credential back until a refresh
 //     succeeds. A network or server failure does not count: upstream retries

@@ -1,7 +1,6 @@
 package common
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	applypatch "github.com/265866/taproot/internal/client/codex/apply-patch"
+	"github.com/MoeForge/moego/json"
 )
 
 type applyPatchJSONPhase uint8

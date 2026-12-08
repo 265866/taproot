@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +15,7 @@ import (
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
+	"github.com/MoeForge/moego/regexp"
 )
 
 func TestIssue6478_DevinReservedPrefixStatelessFragmentedRoundTrip(t *testing.T) {

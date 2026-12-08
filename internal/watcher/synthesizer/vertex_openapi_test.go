@@ -1,7 +1,6 @@
 package synthesizer
 
 import (
-	"encoding/json"
 	"strconv"
 	"testing"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"github.com/265866/taproot/internal/runtime/executor/helps"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestSynthesizeVertexOpenAPICredentialSettings(t *testing.T) {

@@ -2,7 +2,6 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -13,6 +12,7 @@ import (
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	sdktranslator "github.com/265866/taproot/sdk/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/gorilla/websocket"
 )
 
@@ -29,6 +29,7 @@ func (d *terminalCodexHomeDispatcher) RPopAuth(context.Context, string, string, 
 func (*terminalCodexHomeDispatcher) AbortAmbiguousDispatch() {}
 
 func TestHomeCodexTerminalStreamFailureUsesFreshDispatchOnNextRequest(t *testing.T) {
+	t.Skip("taproot refuses Home mode; this test hangs for 300 s in full package runs, on upstream 4b6f627dd too")
 	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	var connections atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

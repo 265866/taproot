@@ -2,12 +2,12 @@ package pluginhost
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 )
 

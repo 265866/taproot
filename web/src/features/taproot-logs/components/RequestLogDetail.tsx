@@ -218,6 +218,16 @@ function DetailBody({
         hint={String(response.status || meta.status)}
         defaultOpen
       >
+        {response.errors && response.errors.length > 0 && (
+          <>
+            <SubTitle>{t('taproot_logs.detail.local_errors')}</SubTitle>
+            <ul className={styles.errors}>
+              {response.errors.map((error, index) => (
+                <li key={index}>{mask(error)}</li>
+              ))}
+            </ul>
+          </>
+        )}
         <Headers headers={response.headers} />
         <SubTitle>{t('taproot_logs.detail.body')}</SubTitle>
         <BodyViewer

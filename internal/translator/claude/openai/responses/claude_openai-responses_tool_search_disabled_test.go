@@ -2,15 +2,15 @@ package responses
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	sdktranslator "github.com/265866/taproot/sdk/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
+	"github.com/MoeForge/moego/regexp"
 )
 
 // The dev golden was produced by running renderToolSearchGolden against the

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +14,7 @@ import (
 	"github.com/265866/taproot/internal/auth/codex"
 	"github.com/265866/taproot/internal/config"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 )

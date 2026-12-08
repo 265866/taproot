@@ -3,7 +3,6 @@ package executor
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -17,6 +16,7 @@ import (
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	coreusage "github.com/265866/taproot/sdk/cliproxy/usage"
 	sdktranslator "github.com/265866/taproot/sdk/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 

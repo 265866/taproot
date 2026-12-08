@@ -15,6 +15,7 @@ import (
 
 	"github.com/265866/taproot/internal/buildinfo"
 	"github.com/265866/taproot/internal/interfaces"
+	"github.com/265866/taproot/internal/logging"
 	"github.com/andybalholm/brotli"
 	"github.com/klauspost/compress/zstd"
 )
@@ -173,8 +174,9 @@ func renderText(c *capture) ([]byte, map[string]span) {
 	apiSection(t, secAPIWSTimeline, "=== API WEBSOCKET TIMELINE ===\n", "=== API WEBSOCKET TIMELINE", c.apiWSTimeline, time.Time{}, true)
 	apiSection(t, secAPIRequest, "=== API REQUEST ===\n", "=== API REQUEST", c.apiRequest, time.Time{}, true)
 
+	apiErrors, diagnostics := logging.SplitResponseDiagnostics(c.apiErrors)
 	start := t.pos()
-	for _, apiErr := range c.apiErrors {
+	for _, apiErr := range apiErrors {
 		if apiErr == nil {
 			continue
 		}
@@ -195,16 +197,26 @@ func renderText(c *capture) ([]byte, map[string]span) {
 	apiSection(t, secAPIResponse, "=== API RESPONSE ===\n", "=== API RESPONSE", c.apiResponse, c.apiResponseTime, true)
 
 	if wsTranscript && !c.streaming {
+		// The session exchange is in the timelines; only local diagnostics get a
+		// RESPONSE section.
+		if len(diagnostics) > 0 {
+			t.str("=== RESPONSE ===\n")
+			writeDiagnostics(t, diagnostics)
+			t.str("\n")
+		}
 		return t.buf.Bytes(), t.sections
 	}
 	t.str("=== RESPONSE ===\n")
 	if c.statusWritten {
 		t.str(fmt.Sprintf("Status: %d\n", c.status))
 	}
-	writeHeaderLines(t, c.responseHeaders)
-	if !bytes.HasPrefix(c.responseBody, []byte("\n")) && !bytes.HasPrefix(c.responseBody, []byte("\r\n")) {
-		t.str("\n")
+	writeDiagnostics(t, diagnostics)
+	t.str("\nHeaders:\n")
+	if len(c.responseHeaders) == 0 {
+		t.str("<none>\n")
 	}
+	writeHeaderLines(t, c.responseHeaders)
+	t.str("\nBody:\n")
 	start = t.pos()
 	t.raw(c.responseBody)
 	t.mark(secResponseBody, start)
@@ -462,4 +474,10 @@ func (w *budgetWriter) Write(p []byte) (int, error) {
 	}
 	w.held += int64(len(p))
 	return w.buf.Write(p)
+}
+
+func writeDiagnostics(t *textBuilder, diagnostics []string) {
+	for _, diagnostic := range diagnostics {
+		t.str("Error: " + diagnostic + "\n")
+	}
 }

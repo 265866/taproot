@@ -34,13 +34,13 @@ extern void cliproxyPluginShutdown(void);
 import "C"
 
 import (
-	"encoding/json"
 	"strings"
 	"sync/atomic"
 	"unsafe"
 
 	"github.com/265866/taproot/sdk/pluginabi"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"gopkg.in/yaml.v3"
 )

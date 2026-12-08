@@ -1,13 +1,13 @@
 package management
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/265866/taproot/internal/redisqueue"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

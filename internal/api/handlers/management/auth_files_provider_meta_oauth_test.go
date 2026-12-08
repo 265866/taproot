@@ -2,12 +2,12 @@ package management
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"testing"
 
 	metaauth "github.com/265866/taproot/internal/auth/meta"
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestBuildMetaAuthRecord_PreservesSubscriptionMetadata_Issue6117(t *testing.T) {

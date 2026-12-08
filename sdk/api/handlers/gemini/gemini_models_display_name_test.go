@@ -1,12 +1,12 @@
 package gemini
 
 import (
-	"encoding/json"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/sdk/api/handlers"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

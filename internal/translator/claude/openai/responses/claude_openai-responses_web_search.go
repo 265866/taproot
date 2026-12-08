@@ -2,12 +2,12 @@ package responses
 
 import (
 	"context"
-	"regexp"
 	"strings"
 
 	translatorcommon "github.com/265866/taproot/internal/translator/common"
 	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"
+	"github.com/MoeForge/moego/regexp"
 )
 
 // Claude reports server-side web search as a pair of assistant content blocks: a

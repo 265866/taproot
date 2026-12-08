@@ -6,7 +6,6 @@ package cmd
 import (
 	"context"
 	"errors"
-	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -26,12 +25,13 @@ import (
 //   - cfg: The application configuration
 //   - configPath: The path to the configuration file
 //   - localPassword: Optional password accepted for local management requests
-func StartService(cfg *config.Config, configPath string, localPassword string) {
-	StartServiceWithPluginHost(cfg, configPath, localPassword, nil)
+func StartService(cfg *config.Config, configPath string, localPassword string) error {
+	return StartServiceWithPluginHost(cfg, configPath, localPassword, nil)
 }
 
 // StartServiceWithPluginHost builds and runs the proxy service with a shared plugin host.
-func StartServiceWithPluginHost(cfg *config.Config, configPath string, localPassword string, host *pluginhost.Host, serverOptions ...api.ServerOption) {
+// Startup and runtime failures are returned after cleanup; cancellation is a normal shutdown.
+func StartServiceWithPluginHost(cfg *config.Config, configPath string, localPassword string, host *pluginhost.Host, serverOptions ...api.ServerOption) error {
 	builder := cliproxy.NewBuilder().
 		WithConfig(cfg).
 		WithConfigPath(configPath).
@@ -59,14 +59,15 @@ func StartServiceWithPluginHost(cfg *config.Config, configPath string, localPass
 	service, err := builder.Build()
 	if err != nil {
 		log.Errorf("failed to build proxy service: %v", err)
-		os.Exit(1)
+		return err
 	}
 
 	err = service.Run(runCtx)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Errorf("proxy service exited with error: %v", err)
-		os.Exit(1)
+		return err
 	}
+	return nil
 }
 
 // StartServiceBackground starts the proxy service in a background goroutine

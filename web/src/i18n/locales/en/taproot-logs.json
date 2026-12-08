@@ -96,6 +96,7 @@
       "upstream_request": "Upstream request",
       "upstream_response": "Upstream response",
       "upstream_errors": "Upstream errors",
+      "local_errors": "Local errors",
       "websocket_timeline": "WebSocket timeline",
       "api_websocket_timeline": "Upstream WebSocket timeline"
     },

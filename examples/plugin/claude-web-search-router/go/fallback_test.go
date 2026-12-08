@@ -1,11 +1,11 @@
 package main
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 )
 
 func claudeWebSearchRouteBody(t *testing.T) []byte {

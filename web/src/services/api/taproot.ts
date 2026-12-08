@@ -351,7 +351,13 @@ export type HeaderMap = Record<string, string[]>;
 export interface RequestLogDetail {
   meta: RequestLogMeta;
   request: { method: string; url: string; headers: HeaderMap; body: string };
-  response: { status: number; headers: HeaderMap; body: string };
+  response: {
+    status: number;
+    headers: HeaderMap;
+    body: string;
+    /** Local failures, such as a dropped connection to the provider. */
+    errors?: string[];
+  };
   /** Executor-formatted sections, verbatim; each can hold several attempts. */
   upstream: {
     request?: string;

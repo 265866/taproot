@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"encoding/json"
 	"maps"
 	"strings"
 
@@ -10,6 +9,7 @@ import (
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/internal/thinking"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 const (

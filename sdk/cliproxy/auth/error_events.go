@@ -1,11 +1,11 @@
 package auth
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/265866/taproot/internal/redisqueue"
+	"github.com/MoeForge/moego/json"
 )
 
 type errorEvent struct {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +21,7 @@ import (
 	"github.com/265866/taproot/internal/httpfetch"
 	"github.com/265866/taproot/internal/util"
 	sdkconfig "github.com/265866/taproot/sdk/config"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/sync/singleflight"
 )

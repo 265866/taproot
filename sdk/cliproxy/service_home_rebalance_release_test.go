@@ -2,7 +2,6 @@ package cliproxy
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
@@ -15,6 +14,7 @@ import (
 	"github.com/265866/taproot/internal/homeplugins"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	"github.com/265866/taproot/sdk/config"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestServiceRebalanceReleaseOwnershipAcrossCancellation(t *testing.T) {

@@ -1,13 +1,13 @@
 package claude
 
 import (
-	"encoding/json"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/sdk/api/handlers"
 	sdkconfig "github.com/265866/taproot/sdk/config"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 )

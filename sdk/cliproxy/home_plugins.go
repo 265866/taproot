@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -15,6 +14,7 @@ import (
 	"github.com/265866/taproot/internal/home"
 	"github.com/265866/taproot/internal/homeplugins"
 	sdkpluginstore "github.com/265866/taproot/sdk/pluginstore"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )

@@ -1,11 +1,11 @@
 package claude
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	translatorcommon "github.com/265866/taproot/internal/translator/common"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 

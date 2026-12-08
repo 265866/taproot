@@ -2,12 +2,12 @@ package home
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/265866/taproot/internal/homeplugins"
+	"github.com/MoeForge/moego/json"
 )
 
 const pluginStatusReportTimeout = 10 * time.Second

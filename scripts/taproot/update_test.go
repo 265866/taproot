@@ -28,6 +28,9 @@ import (
 //	               state above, as it does while a stop or crash cleans up
 //	healthy/<id>   present when the container answers health checks on <id>
 //	hang/<id>      present when health checks on <id> hang until curl times out
+//	crash/<id>     clock time at which the unit restarts a crashed <id> (NRestarts 1)
+//	unhealthy-after/<id>  clock time from which health checks on <id> fail
+//	nrestarts-fail  number of NRestarts reads that fail before reads succeed
 //	stuck          present when a restart fails and leaves the container as is
 //	kill           present when the next restart kills taproot-update first
 //	calls          one line per state-changing call, in order
@@ -79,7 +82,13 @@ podman)
 systemctl)
 	case $2 in
 	show)
-		if [[ -f $s/deactivating && $(cat "$s/deactivating") -gt 0 ]]; then
+		if [[ $* == *NRestarts* && -f $s/nrestarts-fail && $(cat "$s/nrestarts-fail") -gt 0 ]]; then
+			echo $(($(cat "$s/nrestarts-fail") - 1)) >"$s/nrestarts-fail"
+			exit 1
+		elif [[ $* == *NRestarts* ]]; then
+			crash=$s/crash/$(cat "$s/running" 2>/dev/null)
+			if [[ -f $crash && $(cat "$s/clock") -ge $(cat "$crash") ]]; then echo 1; else echo 0; fi
+		elif [[ -f $s/deactivating && $(cat "$s/deactivating") -gt 0 ]]; then
 			echo $(($(cat "$s/deactivating") - 1)) >"$s/deactivating"
 			echo deactivating
 		elif [[ -f $s/active ]]; then echo active
@@ -124,6 +133,8 @@ curl)
 			exit 28
 		fi
 		[[ -f $s/running && -f $s/healthy/$(cat "$s/running") ]] || exit 7
+		after=$s/unhealthy-after/$(cat "$s/running")
+		if [[ -f $after && $(cat "$s/clock") -ge $(cat "$after") ]]; then exit 7; fi
 	elif [[ $url == https://github.com/sigstore/cosign/* ]]; then
 		call "download $url"
 		echo 'not cosign' >"$out"
@@ -604,6 +615,7 @@ func TestUpdateRejectsBadSettings(t *testing.T) {
 		"untagged local":  "TAPROOT_LOCAL_TAG=localhost/taproot\n",
 		"short image":     "TAPROOT_IMAGE=265866/taproot\n",
 		"bad timeout":     "TAPROOT_HEALTH_TIMEOUT=soon\n",
+		"bad settle":      "TAPROOT_HEALTH_SETTLE=-1\n",
 		"not key value":   "just words\n",
 		"digest as track": "TAPROOT_TRACK=sha256:abc\n",
 	} {
@@ -689,6 +701,67 @@ func TestUpdateHealthTimeoutIsADeadline(t *testing.T) {
 	// check after the deadline may add a sleep and a curl timeout.
 	if waited := atoi(t, h.read("state/clock")) - 1000; waited < 10 || waited > 14 {
 		t.Fatalf("waited %d s for health with a 10 s timeout", waited)
+	}
+}
+
+// A release that answers and then crashes, so the unit restarts it, is rolled
+// back, even though it answers again after the restart.
+func TestUpdateRollsBackAReleaseThatCrashesAfterItAnswers(t *testing.T) {
+	h := newUpdateHost(t)
+	h.write("state/crash/"+idNew, "1030")
+	out, code, _ := h.run()
+	if code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, out)
+	}
+	wantOutput(t, out, "did not stay healthy for 60 s", "rolled back taproot-update-test.service to "+idOld)
+	if got := h.read("state/running"); got != idOld {
+		t.Fatalf("running %s after rollback, want %s", got, idOld)
+	}
+}
+
+// A release that stops answering within the settle time is rolled back; one
+// failed check is not enough.
+func TestUpdateRollsBackAReleaseThatStopsAnswering(t *testing.T) {
+	h := newUpdateHost(t)
+	h.write("state/unhealthy-after/"+idNew, "1010")
+	out, code, _ := h.run()
+	if code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, out)
+	}
+	wantOutput(t, out, "rolled back")
+}
+
+// A failed NRestarts read is not a restart, and a crash after a failed first
+// read is still caught.
+func TestUpdateSettleToleratesAFailedRestartCount(t *testing.T) {
+	h := newUpdateHost(t)
+	h.write("state/nrestarts-fail", "1")
+	out, code, _ := h.run()
+	if code != 0 {
+		t.Fatalf("healthy release with one failed read: exit %d, want 0:\n%s", code, out)
+	}
+
+	h = newUpdateHost(t)
+	h.write("state/nrestarts-fail", "1")
+	h.write("state/crash/"+idNew, "1030")
+	out, code, _ = h.run()
+	if code != 1 {
+		t.Fatalf("crash after a failed first read: exit %d, want 1:\n%s", code, out)
+	}
+	wantOutput(t, out, "rolled back")
+}
+
+// TAPROOT_HEALTH_SETTLE=0 finishes as soon as the release answers.
+func TestUpdateSettleZeroFinishesAtOnce(t *testing.T) {
+	h := newUpdateHost(t)
+	h.setConfig("COSIGN=cosign\nTAPROOT_HEALTH_SETTLE=0\n")
+	h.write("state/crash/"+idNew, "1001")
+	out, code, _ := h.run()
+	if code != 0 {
+		t.Fatalf("exit %d, want 0:\n%s", code, out)
+	}
+	if waited := atoi(t, h.read("state/clock")) - 1000; waited > 2 {
+		t.Fatalf("waited %d s with no settle time", waited)
 	}
 }
 

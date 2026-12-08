@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"html"
 	"io"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/pluginstore"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

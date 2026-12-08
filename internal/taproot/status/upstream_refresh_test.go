@@ -25,6 +25,9 @@ func (c refusingClaude) Refresh(context.Context, *coreauth.Auth) (*coreauth.Auth
 
 const (
 	expiredGrant = `400: {"error": "invalid_grant", "error_description": "Refresh token expired"}`
+	// Upstream does not treat this description as final, so taproot's own
+	// two-refusal rule decides.
+	invalidGrant = `400: {"error": "invalid_grant", "error_description": "Invalid refresh token"}`
 	forbidden    = `403: {"type": "error", "error": {"type": "permission_error", "message": "OAuth access is disabled for this organization"}}`
 	rateLimited  = `429: {"type": "error", "error": {"type": "rate_limit_error", "message": "Rate limited"}}`
 )
@@ -42,8 +45,12 @@ func TestUpstreamClaudeRefreshRefusal(t *testing.T) {
 		failing   bool
 		reason    string
 	}{
-		{"token valid, refused once", expiredGrant, 4 * time.Hour, 1, StateServing, false, ""},
+		// Upstream treats Anthropic's "Refresh token expired" as final, so one
+		// refusal already needs a sign-in; the account serves until its token expires.
+		{"token valid, refused once", expiredGrant, 4 * time.Hour, 1, StateServing, true, "The login expired"},
 		{"token valid, refused twice", expiredGrant, 4 * time.Hour, 2, StateServing, true, "The login expired"},
+		{"token valid, other invalid_grant once", invalidGrant, 4 * time.Hour, 1, StateServing, false, ""},
+		{"token valid, other invalid_grant twice", invalidGrant, 4 * time.Hour, 2, StateServing, true, "The provider no longer accepts this login"},
 		{"token expired, refused twice", expiredGrant, -time.Hour, 2, StateSignedOut, false, "The login expired"},
 		{"token expired, forbidden once", forbidden, -time.Hour, 1, StateSignedOut, false, ""},
 		// Upstream retries a rate limit in minutes; a new sign-in would not help.
@@ -70,8 +77,11 @@ func TestUpstreamClaudeRefreshRefusal(t *testing.T) {
 				}
 			}
 			auths := m.List()
-			if len(auths) != 1 || auths[0].RequiresSignIn {
-				t.Fatalf("upstream now marks the credential RequiresSignIn, so LoginBroken's extra cases may be unneeded: %+v", auths)
+			if len(auths) != 1 {
+				t.Fatalf("auths = %+v", auths)
+			}
+			if c.reply == invalidGrant && auths[0].RequiresSignIn {
+				t.Fatalf("upstream now marks the credential RequiresSignIn for every invalid_grant, so LoginBroken's two-refusal rule may be unneeded: %+v", auths[0])
 			}
 			accounts := accountsFrom(auths, nil, time.Now())
 			if len(accounts) != 1 {
