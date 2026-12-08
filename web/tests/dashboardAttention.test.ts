@@ -12,6 +12,7 @@ import { itemAction, itemCategoryKey } from '@/features/dashboard/model/attentio
 import {
   accessLink,
   accountsLink,
+  manageAccountLink,
   failedLogsLink,
   requestLogLink,
   settingsLink,
@@ -204,12 +205,24 @@ describe('the links into other pages', () => {
     expect(readAccountsLink(query(signInLink('codex')))).toEqual({
       provider: 'codex',
       signIn: 'codex',
+      manage: null,
     });
     expect(readAccountsLink(query(accountsLink('claude')))).toEqual({
       provider: 'claude',
       signIn: null,
+      manage: null,
     });
-    expect(readAccountsLink(query(accountsLink()))).toEqual({ provider: null, signIn: null });
+    expect(readAccountsLink(query(accountsLink()))).toEqual({
+      provider: null,
+      signIn: null,
+      manage: null,
+    });
+    // The Resets page opens one account's Manage sheet on its provider's tab.
+    expect(readAccountsLink(query(manageAccountLink('claude', 'a1')))).toEqual({
+      provider: 'claude',
+      signIn: null,
+      manage: 'a1',
+    });
     // The sign-in starts on the card Add account would use.
     expect(startCard('claude', OAUTH_PROVIDERS)?.id).toBe('anthropic');
     expect(startCard('codex', OAUTH_PROVIDERS)?.id).toBe('codex');
@@ -217,10 +230,10 @@ describe('the links into other pages', () => {
   });
 
   test('once Accounts acts on the link, a reload does not start the sign-in again', () => {
-    const params = new URLSearchParams('signIn=codex&provider=codex&q=alice');
+    const params = new URLSearchParams('signIn=codex&provider=codex&manage=a1&q=alice');
     const cleared = withoutAccountsLink(params);
     expect(cleared.toString()).toBe('q=alice');
-    expect(readAccountsLink(cleared)).toEqual({ provider: null, signIn: null });
+    expect(readAccountsLink(cleared)).toEqual({ provider: null, signIn: null, manage: null });
     // The page's own parameters are left as they were.
     expect(params.get('signIn')).toBe('codex');
   });

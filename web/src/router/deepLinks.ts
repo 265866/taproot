@@ -3,13 +3,17 @@
  * (`features/dashboard/model/links.ts`). Each page reads its own here.
  */
 
-/** Accounts: `?provider=codex` opens that provider's tab; `?signIn=codex` also starts its sign-in. */
+/**
+ * Accounts: `?provider=codex` opens that provider's tab; `?signIn=codex` also starts its sign-in;
+ * `?manage=<auth index>` opens that account's Manage sheet.
+ */
 export function readAccountsLink(params: URLSearchParams): {
   provider: string | null;
   signIn: string | null;
+  manage: string | null;
 } {
   const signIn = params.get('signIn');
-  return { provider: params.get('provider') ?? signIn, signIn };
+  return { provider: params.get('provider') ?? signIn, signIn, manage: params.get('manage') };
 }
 
 /**
@@ -20,6 +24,7 @@ export function withoutAccountsLink(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params);
   next.delete('signIn');
   next.delete('provider');
+  next.delete('manage');
   return next;
 }
 
