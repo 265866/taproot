@@ -2,11 +2,11 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
-## Unreleased
+## [0.9.0](https://github.com/265866/taproot/compare/taproot-v0.8.0...taproot-v0.9.0) (2026-12-08)
 
 ### Upgrading from 0.8
 
-- This release merges upstream CLIProxyAPI up to [4b6f627dd](https://github.com/router-for-me/CLIProxyAPI/commit/4b6f627dd) (688 upstream commits, past v8.1.18). Most of it is Antigravity, Copilot, and Devin work, which taproot's dashboard does not show. For Claude, requests match Claude Code 2.1.334: the TLS handshake offers the post-quantum X25519MLKEM768 key exchange first, requests carry `x-claude-code-prompt-id` and related headers, and `anthropic-beta` gains the betas Claude Code sends, such as `tool-provenance-2026-10-26`. 429 replies from Anthropic now pass on its `anthropic-ratelimit-*` headers. For Codex, a "subscription sharing usage limit" error counts as the account's quota.
+- This release merges upstream CLIProxyAPI up to [4b6f627dd](https://github.com/router-for-me/CLIProxyAPI/commit/4b6f627dd) (688 upstream commits, through v8.1.18). Most of it is Antigravity, Copilot, and Devin work, which taproot's dashboard does not show. For Claude, requests match Claude Code 2.1.334: the TLS handshake offers the post-quantum X25519MLKEM768 key exchange first, requests carry `x-claude-code-prompt-id` and related headers, and `anthropic-beta` gains the betas Claude Code sends, such as `tool-provenance-2026-10-26`. 429 replies from Anthropic now pass on its `anthropic-ratelimit-*` headers. For Codex, a "subscription sharing usage limit" error counts as the account's quota.
 - At its first start, the server writes a generated `server.server-id` into `config.yaml`. Upstream's config writer saves the file with two-space indentation, so a file indented differently is re-indented; comments and values are kept. A read-only `config.yaml` gets a new ID at each start instead, and nothing else changes. The NixOS module keeps the ID across the `config.yaml` it writes at each start. 0.8.0 starts on the rewritten file, so going back to 0.8.0 needs no config change.
 - The server now locks `config.yaml` (`flock`) while it reads or writes it, and writes it in place. A save no longer leaves a moment in which a reload reads an empty file.
 - A Claude account whose refresh Anthropic refuses with "Refresh token expired" needs a new sign-in after the first refusal, not the second. It keeps serving until its access token expires, and the dashboard shows its refresh failing.
@@ -16,8 +16,6 @@ Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on
 - Upstream replaced Copilot's Auto model with Fusion tiers. Taproot's dashboard does not manage Copilot accounts.
 - `github.com/gorilla/websocket` moves from v1.5.3 to the commit that fixes GO-2026-6278 (websocket mask keys drawn from a weak random source).
 - `taproot-update` now also rolls back a release that crashes, or stops answering `/healthz`, in the minute after it first answers. Set `TAPROOT_HEALTH_SETTLE` in `taproot-update.env` to change the minute, or to 0 to turn the check off.
-
-## [0.9.0](https://github.com/265866/taproot/compare/taproot-v0.8.0...taproot-v0.9.0) (2026-12-08)
 
 ### Added
 
