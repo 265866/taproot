@@ -31,6 +31,9 @@
 #   TAPROOT_HEALTH_URL      URL that answers 2xx once taproot serves, such as
 #                           http://100.64.0.1:8317/healthz. Required.
 #   TAPROOT_HEALTH_TIMEOUT  Seconds to wait for health after a restart (120).
+#   TAPROOT_HEALTH_SETTLE   Seconds the new release must then keep running and
+#                           answering, without the unit restarting it, before
+#                           the update counts as done (60; 0 turns it off).
 #   COSIGN                  A cosign binary to use instead of the pinned
 #                           release this script downloads.
 #
@@ -84,6 +87,7 @@ container=taproot
 local_tag=localhost/taproot:current
 health_url=""
 health_timeout=120
+health_settle=60
 cosign=""
 
 [[ -r $config ]] || die "cannot read settings file $config"
@@ -104,6 +108,7 @@ while IFS= read -r line || [[ -n $line ]]; do
 	TAPROOT_LOCAL_TAG) local_tag=$value ;;
 	TAPROOT_HEALTH_URL) health_url=$value ;;
 	TAPROOT_HEALTH_TIMEOUT) health_timeout=$value ;;
+	TAPROOT_HEALTH_SETTLE) health_settle=$value ;;
 	COSIGN) cosign=$value ;;
 	*) die "$config: unknown setting $key" ;;
 	esac
@@ -116,6 +121,7 @@ previous_tag="${local_tag%:*}:previous"
 [[ $previous_tag != "$local_tag" ]] || die "TAPROOT_LOCAL_TAG cannot end in :previous, which holds the image it replaces"
 [[ -n $health_url ]] || die "TAPROOT_HEALTH_URL is not set"
 [[ $health_timeout =~ ^[1-9][0-9]*$ ]] || die "TAPROOT_HEALTH_TIMEOUT must be a number of seconds: $health_timeout"
+[[ $health_settle =~ ^(0|[1-9][0-9]*)$ ]] || die "TAPROOT_HEALTH_SETTLE must be a number of seconds: $health_settle"
 [[ -n $unit && -n $container ]] || die "TAPROOT_UNIT and TAPROOT_CONTAINER must not be empty"
 
 # The signature must name the release line the track follows, so a track tag
@@ -249,6 +255,30 @@ wait_healthy() {
 	done
 }
 
+# restarts prints how many times systemd has restarted the unit on its own,
+# as Restart= does after a crash.
+restarts() { systemctl --user show -p NRestarts --value "$unit" 2>/dev/null || true; }
+
+# stays_healthy watches a release that just answered for the settle time. It
+# fails when the unit restarts it, as after a crash, when the container stops
+# or runs another image, or when the health URL fails three checks in a row.
+stays_healthy() {
+	local want=$1 before deadline state failures=0
+	before=$(restarts)
+	deadline=$(($(date +%s) + health_settle))
+	while (($(date +%s) < deadline)); do
+		sleep "$HEALTH_INTERVAL"
+		[[ $(restarts) == "$before" ]] || return 1
+		state=$(podman container inspect --format '{{.State.Running}} {{.Image}}' "$container" 2>/dev/null || true)
+		[[ $state == "true $want" ]] || return 1
+		if curl -fsS -o /dev/null --max-time "$HEALTH_INTERVAL" "$health_url" 2>/dev/null; then
+			failures=0
+		elif ((++failures >= 3)); then
+			return 1
+		fi
+	done
+}
+
 restart() {
 	systemctl --user restart "$unit" || log "systemctl --user restart $unit failed"
 }
@@ -275,15 +305,15 @@ remove_unused() {
 }
 
 # finish_update waits for the unit, restarted at $started, to be healthy on
-# the new image, and rolls back when it is not.
+# the new image and to stay healthy, and rolls back when it is not.
 finish_update() {
-	if wait_healthy "$new_id"; then
+	if wait_healthy "$new_id" && stays_healthy "$new_id"; then
 		rm -f -- "$failed_file" "$pending_file"
 		remove_unused "$old_previous_id"
 		log "updated $unit to $target ($image:$track); healthy within $((SECONDS - started)) s of the restart"
 		exit 0
 	fi
-	log "$unit did not become healthy on $target within ${health_timeout} s"
+	log "$unit did not become healthy on $target within ${health_timeout} s, or did not stay healthy for ${health_settle} s after"
 	roll_back
 }
 
