@@ -15,19 +15,15 @@
       "off": "Off",
       "live": "Live"
     },
-    "mode_hint": {
-      "off": "Taproot never spends a reset on its own; Redeem spends one by hand.",
-      "live": "Taproot spends resets set to Use when out when every account runs out."
-    },
     "mode_unknown": "The server reports a mode this dashboard doesn't know.",
     "live_confirm_title": "Turn on automatic resets?",
     "live_confirm": "Taproot will spend resets on its own when every account runs out, and spend any reset in its last hour if that still refills something. A spent reset can't be undone.",
     "live_confirm_button": "Turn on Live",
     "backstop": "Expiry backstop",
-    "backstop_hint": "In Live, the backstop also spends a reset shortly before it expires, if that still refills something useful.",
-    "refresh": "Refresh grants",
-    "refreshing": "Refreshing…",
-    "refreshed": "Reset grants read again.",
+    "backstop_hint": "Uses a reset in its last hour, even on Hold, so it doesn't expire unused.",
+    "refresh": "Check now",
+    "refreshing": "Checking…",
+    "refreshed": "Resets checked with Anthropic.",
     "refresh_rate_limited": "Grants were read moments ago. Try again in {{seconds}} s.",
     "refresh_rate_limited_bare": "Grants were read moments ago. Try again shortly.",
     "refresh_failed": "Grants could not be read: {{message}}",
@@ -40,47 +36,18 @@
     "plan_label": "Plan",
     "plan_state": {
       "off": "Off",
-      "idle": "Idle",
+      "idle": "Watching",
       "waiting": "Waiting",
       "ready": "Ready",
       "in_flight": "Redeeming",
       "paused": "Paused"
     },
     "plan_empty": "No plan yet.",
-    "burn": "Pool burn {{value}} accounts an hour",
     "account": {
-      "state": {
-        "serving": "Serving",
-        "cooling": "Cooling down",
-        "signed_out": "Signed out",
-        "disabled": "Disabled",
-        "unknown": "Unknown"
-      },
-      "weekly": "Weekly {{percent}} used",
-      "weekly_resets": "resets {{relative}} ({{absolute}})",
-      "weekly_unknown": "Weekly use not known",
-      "fill": "Last full week filled in {{hours}} h",
-      "read_at": "Grants read {{relative}}",
-      "read_never": "Grants not read yet",
-      "read_error": "Last grant read failed: {{message}}",
-      "cooldown": "Resets available again {{relative}} ({{absolute}})",
-      "no_grants": "No reset grants.",
-      "unnamed": "Account {{authIndex}}"
-    },
-    "columns": {
-      "reset": "Reset",
-      "kind": "Kind",
-      "refill": "Refills",
-      "expires": "Expires",
-      "now": "Now",
-      "choice": "Automatic use"
-    },
-    "kind": {
-      "full": "Full",
-      "weekly": "Weekly",
-      "fable": "Fable",
-      "session": "5-hour",
-      "other": "Other"
+      "read_error": "Couldn't check {{account}}'s resets: {{message}}",
+      "unnamed": "Account {{authIndex}}",
+      "signed_out": "This account is signed out, so taproot can't use its resets. Sign it in again in Accounts.",
+      "disabled": "This account is disabled, so taproot doesn't use its resets."
     },
     "kind_name": {
       "full": "Full reset",
@@ -90,20 +57,13 @@
       "other": "Other reset"
     },
     "refill_value": "{{percent}} of a week",
-    "left": "{{count}} left",
-    "next": "Next",
-    "planned": "Planned",
     "no_expiry": "No expiry",
-    "usable": "Usable",
-    "not_usable": "Not usable",
-    "manual_only": "Manual only",
+    "manual_only": "Taproot can't use this kind on its own.",
     "choice": {
       "label": "Automatic use of {{name}} on {{account}}",
       "hold": "Hold",
       "use_when_out": "Use when out",
-      "default_suffix": "(default)",
       "unknown": "Unknown",
-      "reset": "Reset to default",
       "until_label": "Until, for {{name}} on {{account}}",
       "until": {
         "none": "No end",
@@ -113,11 +73,6 @@
         "current": "Until {{absolute}}"
       },
       "until_passed": "Ended {{absolute}}; acts as Hold"
-    },
-    "manual": {
-      "title": "Redeem by hand",
-      "no_file": "This account's credential file wasn't found, so it can't be redeemed by hand here.",
-      "files_loading": "Loading the credential file…"
     },
     "settings": {
       "title": "Advanced",
@@ -143,14 +98,6 @@
     "history": {
       "title": "History",
       "empty": "No resets used yet.",
-      "columns": {
-        "time": "Time",
-        "account": "Account",
-        "reset": "Reset",
-        "trigger": "Trigger",
-        "result": "Result",
-        "detail": "Detail"
-      },
       "trigger": {
         "auto": "Automatic",
         "backstop": "Backstop",
@@ -165,8 +112,65 @@
         "abandoned": "Abandoned",
         "simulated": "Simulated",
         "failed": "Not sent"
+      },
+      "what": "{{reset}} on {{account}}"
+    },
+    "how": {
+      "title": "How it works",
+      "hint": "When taproot uses a reset, and which one",
+      "when": {
+        "title": "When taproot uses a reset",
+        "out": "No Claude account can serve: every one that isn't signed out or disabled is cooling down at a limit, and none comes back on its own within {{wait}} (the wait margin). Only a reset on an account at its weekly limit qualifies, and when that account is also at its 5-hour limit, only one that clears it.",
+        "projected": "Or the accounts still serving have, together, less left than the pool uses in {{lead}} at the pace of the last 20 minutes. Then a reset on a serving account that has used 90% of its week or more may go early, so no request has to fail first, if Anthropic allows it before the limit and the account's week doesn't reset within the wait margin.",
+        "fable": "Or every serving account is at its Fable limit while clients ask for Fable. Then only a Fable reset is used, never a full or weekly one.",
+        "demand": "In each of these cases, a client must have sent a request in the last 10 minutes, and taproot waits instead when an account comes back on its own within {{wait}}. With nobody waiting, nothing is spent."
+      },
+      "pick": {
+        "title": "Which reset it picks",
+        "eligible": "Only resets set to Use when out, before the end you set for that, that Anthropic names as the next one for their account (or, when it names none, the account's only reset with uses left).",
+        "refill": "Refill: how much of a week the reset gives back. A full or weekly reset gives back what the account has used of its week; a Fable reset gives back Fable's share.",
+        "usable": "Usable refill: the refill, capped at what the pool can use before that account's week resets anyway (the pool's burn per hour times the hours left). A reset refills the limit but keeps the weekly reset day.",
+        "risk": "At risk: the reset expires before the account's week resets plus the time the account took to fill a week last time, so keeping it would likely waste it. A reset that expires counts as at risk while taproot doesn't know those times yet.",
+        "first": "First choice: a reset at risk, the one that expires soonest.",
+        "second": "Then: a reset whose whole refill can be used before its week resets. Among those, the smallest that lasts until an account comes back on its own, keeping bigger ones for later; if none lasts that long, the biggest. A tie goes to the account whose week resets later.",
+        "third": "Otherwise: the reset that wastes the least of its refill."
+      },
+      "limits": {
+        "title": "Limits",
+        "floor": "Never for a usable refill under {{percent}} of a week (the minimum refill).",
+        "cap": "At most {{count}} a day for resets left on their default choice (the daily cap). A choice you set yourself isn't capped, and neither is the backstop.",
+        "gap": "At least 30 minutes between two uses, counting ones you redeem by hand. The backstop doesn't wait for this.",
+        "refused": "A reset Anthropic refuses isn't tried again for 6 hours."
+      },
+      "claim": {
+        "title": "Before and after a claim",
+        "fresh": "Right before a claim, taproot reads every account's resets again. The chosen account's read must have succeeded within the last 2 minutes. Each other account that isn't signed out or disabled needs the same, or a reading of its week under 20 minutes old and newer than its last read of resets. Otherwise nothing is spent.",
+        "journal": "Each claim is written to History before it is sent. If the answer is lost, taproot sends it again with the same request ID for up to 9 minutes, so Anthropic applies it at most once.",
+        "unknown": "If the outcome is still unknown after that, taproot stops using resets on its own for 6 hours and says so on Discord."
+      },
+      "backstop": {
+        "title": "Expiry backstop",
+        "rule": "In a reset's last hour, taproot uses it whatever its choice, even Hold, if its usable refill is still at least {{percent}} of a week. It doesn't need a waiting client. Turn the backstop off to make Hold mean never."
+      },
+      "reads": {
+        "title": "How fresh this page is",
+        "interval": "Taproot reads each account's resets every 3 hours, and every 20 minutes while the account has used 85% of its week or more or holds a reset that expires within 2 hours.",
+        "check": "Check now reads every account's resets at once."
       }
     },
-    "choice_legend": "Use when out: spent when every Claude account has run out. Hold: Taproot spends it only if the expiry backstop would otherwise let it expire."
+    "list": {
+      "title": "Resets you can use",
+      "checked": "checked with Anthropic {{relative}}",
+      "unchecked": "not checked yet",
+      "empty": "No resets to use right now. New ones show up here when Anthropic grants them."
+    },
+    "card_label": "{{name}} on {{account}}",
+    "next_up": "Next up",
+    "at_risk": "Expires before it's needed",
+    "gives_back": "Gives back",
+    "expires": "Expires",
+    "use_now": "Use now in Accounts",
+    "queued_one": "1 more after this one",
+    "queued_other": "{{count}} more after this one"
   }
 }

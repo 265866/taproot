@@ -39,6 +39,9 @@ const (
 )
 
 const (
+	// The dashboard's "How it works" (resets.json, resets.how) states these
+	// limits in words; change it with them.
+
 	// backstopWithin is how long before a reset expires the backstop may use it.
 	backstopWithin = time.Hour
 	// fireGap is the shortest time between two automatic uses, so one
@@ -691,7 +694,7 @@ func nextIfOut(in Input, views map[string]GrantView) *Candidate {
 
 func idleLine(next *Candidate, byIndex map[string]Account, now time.Time, active bool) string {
 	if next == nil && active {
-		return "Claude is serving. The resets set to Use when out can't be used right now; each one says why."
+		return "Claude is serving. No reset set to Use when out can be used right now."
 	}
 	if next == nil {
 		return "Claude is serving. No reset is set to Use when out, so taproot won't spend one when Claude runs out."
@@ -701,7 +704,7 @@ func idleLine(next *Candidate, byIndex map[string]Account, now time.Time, active
 	if g == nil {
 		return "Claude is serving."
 	}
-	line := fmt.Sprintf("Claude is serving. If every account runs out, taproot uses %s on %s first", grantName(*g), a.Label)
+	line := fmt.Sprintf("Claude is serving. If every account runs out, taproot uses %s on %s first", kindPhrase(KindOf(*g)), a.Label)
 	if !g.EndsAt.IsZero() {
 		line += fmt.Sprintf(" (it expires in %s)", roughDuration(g.EndsAt.Sub(now)))
 	}
@@ -726,6 +729,20 @@ func whyLine(a Account, g Grant, c scored, situation string) (why, reason string
 	why = fmt.Sprintf("%s, so taproot uses %s on %s, because %s. It gives back about %d%% of a week.", what, grantName(g), a.Label, because, pct(c.usable))
 	reason = fmt.Sprintf("%s. It was chosen because %s, and it gives back about %d%% of a week.", what, because, pct(c.usable))
 	return why, reason
+}
+
+// kindPhrase names a reset by its kind, for the page's one status line,
+// where Anthropic's labels run long.
+func kindPhrase(kind string) string {
+	switch kind {
+	case kindFull:
+		return "its full reset"
+	case kindWeekly:
+		return "its weekly reset"
+	case kindFable:
+		return "its Fable reset"
+	}
+	return "a reset"
 }
 
 func grantName(g Grant) string {

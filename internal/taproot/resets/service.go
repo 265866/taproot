@@ -25,6 +25,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+// The dashboard's "How it works" (web/src/i18n/locales/en/resets.json,
+// resets.how) states these times and engine.go's fixed limits in words;
+// change it with them.
 const (
 	tickInterval = 30 * time.Second
 	// readInterval spaces the grant reads of an account; hotReadInterval is

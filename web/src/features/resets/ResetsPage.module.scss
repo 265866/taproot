@@ -51,13 +51,6 @@
   min-width: 0;
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-}
-
 .control {
   display: flex;
   flex-wrap: wrap;
@@ -75,10 +68,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.refresh {
-  margin-left: auto;
 }
 
 .hint {
@@ -128,43 +117,147 @@
   color: var(--status-danger-text);
 }
 
-.accountMeta {
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.summaryHead {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 72ch;
+}
+
+.howSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.howTitle {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.howList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
   color: var(--text-secondary);
   font-size: var(--fs-meta);
-  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-body);
 }
 
-.metaError {
-  color: var(--status-danger-text);
+.backstop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
 }
 
-.empty {
+.cards {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  color: var(--text-tertiary);
-  font-size: var(--fs-meta);
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
 }
 
-.nameCell {
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 260px;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-color);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.cardHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
 
-.sub {
+.cardTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.cardOwner {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Anthropic's labels can be long ("New model launch: one Fable reset for Max, …").
+.cardLabel {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: var(--fs-small);
+  line-height: var(--lh-body);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+
+  div {
+    min-width: 0;
+  }
+
+  dt {
+    color: var(--text-tertiary);
+    font-size: var(--fs-small);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--fs-meta);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.subline {
   display: block;
   color: var(--text-tertiary);
   font-size: var(--fs-small);
 }
 
-.blocked {
+.note {
+  margin: 0;
   color: var(--text-secondary);
+  font-size: var(--fs-meta);
 }
 
 .choice {
@@ -172,6 +265,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+
+  > :first-child {
+    flex: 1 1 200px;
+  }
 }
 
 .untilSelect {
@@ -179,15 +276,35 @@
   min-width: 120px;
 }
 
-.linkButton {
-  padding: 0;
-  border: 0;
-  background: none;
+.cardSide {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cardWho {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cardLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+
+.useNow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--text-secondary);
-  font: inherit;
   font-size: var(--fs-meta);
-  text-decoration: underline;
-  cursor: pointer;
+  text-decoration: none;
 
   &:hover {
     color: var(--text-primary);
@@ -198,31 +315,29 @@
     outline-offset: 2px;
   }
 
-  &:disabled {
-    cursor: default;
-    opacity: 0.5;
-  }
-
   @media (pointer: coarse) {
-    display: inline-flex;
-    align-items: center;
     min-height: 44px;
   }
 }
 
-.manual {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  border-top: 1px solid var(--border-color);
+.queued {
+  color: var(--text-tertiary);
+  font-size: var(--fs-small);
 }
 
-.manualTitle {
+.readError {
   margin: 0;
-  color: var(--text-secondary);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--status-danger-text);
   font-size: var(--fs-meta);
-  font-weight: 600;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-tertiary);
+  font-size: var(--fs-meta);
 }
 
 .settings {
@@ -261,11 +376,52 @@
   font-size: var(--fs-meta);
 }
 
-.historyResult {
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-color);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.historyMain {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
+}
+
+.historyWhat {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.historyMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--text-tertiary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.historyDetail {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -274,64 +430,21 @@
   }
 }
 
-// Anthropic's grant labels can be long ("New model launch: one Fable reset for Max, …"),
-// and table cells don't wrap by default, so the choice control would scroll out of view.
-.grants {
-  td:first-child,
-  td:nth-child(5) {
-    white-space: normal;
-  }
-
-  td:first-child {
-    min-width: 12rem;
-  }
-
-  td:nth-child(5) {
-    min-width: 9rem;
-    max-width: 18rem;
+// A row needs about 720px for its three columns; narrower lists (phones, a landscape phone or a
+// tablet beside the sidebar) stack them.
+@container (width < 720px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
 }
 
-// On phones each grant is a stacked card, so its choice control is not off-screen to the side.
 @media (max-width: $breakpoint-mobile) {
-  .grants {
-    thead {
-      display: none;
-    }
+  .choice > * {
+    flex: 1 1 100%;
+  }
 
-    tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--space-2) var(--space-3);
-      padding: var(--space-3) 14px;
-      border-top: 1px solid var(--border-color);
-    }
-
-    tbody tr:first-child {
-      border-top: 0;
-    }
-
-    // `:nth-child(n)` outranks the table's own numeric alignment.
-    tbody tr td:nth-child(n) {
-      min-width: 0;
-      max-width: none;
-      padding: 0;
-      border-top: 0;
-      text-align: left;
-      white-space: normal;
-
-      &::before {
-        content: attr(data-label);
-        display: block;
-        color: var(--text-tertiary);
-        font-size: var(--fs-small);
-      }
-    }
-
-    td:first-child,
-    td:nth-child(5),
-    td:last-child {
-      grid-column: 1 / -1;
-    }
+  .untilSelect {
+    width: 100%;
   }
 }

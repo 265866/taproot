@@ -26,10 +26,7 @@ interface GrantChoiceControlProps {
 
 const CURRENT = 'current';
 
-/**
- * Hold or Use when out for one grant, with how long Use when out lasts, and a way back to the
- * kind's default.
- */
+/** Hold or Use when out for one grant, with how long Use when out lasts. */
 export function GrantChoiceControl({
   authIndex,
   grant,
@@ -41,21 +38,15 @@ export function GrantChoiceControl({
 }: GrantChoiceControlProps) {
   const { t } = useTranslation();
   const choice = grant.choice;
-  if (!choice) return <span className={styles.blocked}>{t('resets.choice.unknown')}</span>;
+  if (!choice) return <span className={styles.note}>{t('resets.choice.unknown')}</span>;
 
-  const send = (mode: ResetChoiceUpdate['mode'], until: string | null) => {
+  const send = (mode: ResetChoiceMode, until: string | null) => {
     if (!busy) onChoice({ authIndex, grantId: grant.id, mode, until });
   };
-  const options = RESET_CHOICE_MODES.map((mode) => {
-    const label = t(`resets.choice.${mode}`);
-    return {
-      value: mode,
-      label:
-        choice.default && choice.mode === mode
-          ? `${label} ${t('resets.choice.default_suffix')}`
-          : label,
-    };
-  });
+  const options = RESET_CHOICE_MODES.map((mode) => ({
+    value: mode,
+    label: t(`resets.choice.${mode}`),
+  }));
   const until = formatWhen(choice.until, now);
   const passed = untilPassed(choice, now);
   const untilOptions = [
@@ -82,6 +73,7 @@ export function GrantChoiceControl({
         value={choice.mode}
         onChange={(mode) => send(mode, null)}
         ariaLabel={t('resets.choice.label', { name, account: accountName })}
+        fullWidth
       />
       {choice.mode === 'use_when_out' && (
         <Select
@@ -97,16 +89,6 @@ export function GrantChoiceControl({
             if (picked) send('use_when_out', untilFromChoice(picked, Date.now()));
           }}
         />
-      )}
-      {!choice.default && (
-        <button
-          type="button"
-          className={styles.linkButton}
-          disabled={busy}
-          onClick={() => send('default', null)}
-        >
-          {t('resets.choice.reset')}
-        </button>
       )}
     </div>
   );

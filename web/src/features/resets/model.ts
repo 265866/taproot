@@ -1,7 +1,7 @@
-import type { AuthFileItem } from '@/types';
-import { normalizeAuthIndex } from '@/utils/authIndex';
+import type { TFunction } from 'i18next';
 import { formatRelativeInstant } from '@/utils/quota/relativeTime';
 import type {
+  ResetAccount,
   ResetChoice,
   ResetGrant,
   ResetProvider,
@@ -34,12 +34,45 @@ export function selectedProvider(providers: ResetProvider[], chosen: string | nu
   return providers.find((p) => p.provider === chosen) ?? providers[0] ?? null;
 }
 
-/** The account's credential file, matched by auth index as the Accounts page does. */
-export function fileForAccount(files: AuthFileItem[], authIndex: string): AuthFileItem | null {
-  return (
-    files.find((file) => normalizeAuthIndex(file.auth_index ?? file.authIndex) === authIndex) ??
-    null
-  );
+/** A grant the page shows, with how many of the account's other grants wait behind it. */
+export interface ShownGrant {
+  account: ResetAccount;
+  grant: ResetGrant;
+  queued: number;
+}
+
+const expired = (grant: ResetGrant, nowMs: number) =>
+  grant.endsAt !== null && Date.parse(grant.endsAt) <= nowMs;
+
+/**
+ * The grants worth showing: a spent or expired grant can never be used, and while Anthropic names
+ * a next grant, the others wait behind it, so only the next one shows and counts them. Grants that
+ * are blocked for now (a cooldown, the daily cap) still show, with the reason.
+ */
+export function shownGrants(account: ResetAccount, nowMs: number): ShownGrant[] {
+  const live = account.grants.filter((g) => g.resetsLeft !== 0 && !expired(g, nowMs));
+  const next = live.filter((g) => g.next);
+  if (next.length === 0) return live.map((grant) => ({ account, grant, queued: 0 }));
+  return next.map((grant) => ({ account, grant, queued: live.length - next.length }));
+}
+
+/**
+ * Every provider grant worth showing, the plan's candidate first, then the soonest to expire.
+ */
+export function shownProviderGrants(
+  provider: ResetProvider,
+  candidate: { authIndex: string; grantId: string } | null,
+  nowMs: number
+): ShownGrant[] {
+  const isCandidate = (s: ShownGrant) =>
+    candidate !== null &&
+    s.account.authIndex === candidate.authIndex &&
+    s.grant.id === candidate.grantId;
+  const ends = (s: ShownGrant) =>
+    s.grant.endsAt === null ? Number.POSITIVE_INFINITY : Date.parse(s.grant.endsAt);
+  return provider.accounts
+    .flatMap((account) => shownGrants(account, nowMs))
+    .sort((a, b) => Number(isCandidate(b)) - Number(isCandidate(a)) || ends(a) - ends(b));
 }
 
 /** True when the choice's end has passed, so the server treats it as Hold. */
@@ -109,3 +142,10 @@ export function settingsUpdate(
   }
   return { update };
 }
+
+/** The account's name as the page shows it, before masking. */
+export const accountName = (
+  account: Pick<ResetAccount, 'label' | 'email' | 'authIndex'>,
+  t: TFunction
+) =>
+  account.label || account.email || t('resets.account.unnamed', { authIndex: account.authIndex });

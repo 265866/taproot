@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Collapsible } from '@/components/ui/Collapsible';
+import { Section } from '@/components/ui/Section';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { IconRefreshCw } from '@/components/ui/icons';
@@ -12,14 +13,17 @@ import {
   RESET_MODES,
   type ResetChoiceUpdate,
   type ResetMode,
+  type ResetPlan,
   type ResetProvider,
   type ResetsOverview,
 } from '@/services/api/resets';
 import { TaprootApiError } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
+import { accountName, formatWhen, shownProviderGrants } from '../model';
 import type { ResetsData } from '../useResetsData';
-import { AccountResets } from './AccountResets';
+import { HowItWorks } from './HowItWorks';
+import { ResetCard } from './ResetCard';
 import { ResetHistory } from './ResetHistory';
 import { ResetSettingsForm } from './ResetSettingsForm';
 import styles from '../ResetsPage.module.scss';
@@ -30,7 +34,10 @@ interface ClaudeResetsTabProps {
   data: ResetsData;
 }
 
-/** The Claude tab: mode, backstop, and refresh; the plan; each account; settings; history. */
+/**
+ * The Claude tab: the mode and what taproot is doing; how it picks a reset, with the backstop; the
+ * resets that can still be used, each with its choice; Advanced settings; and the history.
+ */
 export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
@@ -40,8 +47,6 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
   const [savingSettings, setSavingSettings] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyChoices, setBusyChoices] = useState<ReadonlySet<string>>(new Set());
-  /** Bumped after Refresh grants, so the manual rows read Anthropic again too. */
-  const [grantReads, setGrantReads] = useState(0);
   const { settings, plan } = overview;
 
   const notifyFailure = (error: unknown) =>
@@ -96,7 +101,6 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
     try {
       await data.refreshGrants();
       for (const account of provider.accounts) ledgerResetGrantSource.invalidate(account.authIndex);
-      setGrantReads((value) => value + 1);
       showNotification(t('resets.refreshed'), 'success');
     } catch (error: unknown) {
       if (error instanceof TaprootApiError && error.status === 429) {
@@ -134,30 +138,39 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
   };
 
   const modeOptions = RESET_MODES.map((mode) => ({ value: mode, label: t(`resets.mode.${mode}`) }));
+  const shown = shownProviderGrants(provider, plan.candidate, now);
+  const readFailures = provider.accounts.filter((account) => account.read.error);
+  const reads = provider.accounts
+    .map((account) => (account.read.at ? Date.parse(account.read.at) : Number.NaN))
+    .filter((ms) => !Number.isNaN(ms));
+  const checked = reads.length ? formatWhen(new Date(Math.min(...reads)).toISOString(), now) : null;
 
   return (
     <>
-      <section className={styles.controls} aria-label={t('resets.controls_label')}>
-        <div className={styles.control}>
-          <span className={styles.controlLabel} id="resets-mode-label">
-            {t('resets.mode_label')}
-          </span>
-          {settings.mode ? (
-            <fieldset className={styles.bareFieldset} disabled={savingSettings}>
-              <SegmentedControl
-                options={modeOptions}
-                value={settings.mode}
-                onChange={(mode) => {
-                  if (!savingSettings) changeMode(mode);
-                }}
-                ariaLabelledBy="resets-mode-label"
-              />
-            </fieldset>
-          ) : (
-            <span className={styles.hint}>{t('resets.mode_unknown')}</span>
-          )}
+      <section className={styles.summary} aria-label={t('resets.controls_label')}>
+        <div className={styles.summaryHead}>
+          <div className={styles.control}>
+            <span className={styles.controlLabel} id="resets-mode-label">
+              {t('resets.mode_label')}
+            </span>
+            {settings.mode ? (
+              <fieldset className={styles.bareFieldset} disabled={savingSettings}>
+                <SegmentedControl
+                  options={modeOptions}
+                  value={settings.mode}
+                  onChange={(mode) => {
+                    if (!savingSettings) changeMode(mode);
+                  }}
+                  ariaLabelledBy="resets-mode-label"
+                />
+              </fieldset>
+            ) : (
+              <span className={styles.hint}>{t('resets.mode_unknown')}</span>
+            )}
+          </div>
+          <PlanStatus plan={plan} />
         </div>
-        <div className={styles.control}>
+        <div className={styles.backstop}>
           <ToggleSwitch
             checked={settings.backstop}
             disabled={savingSettings}
@@ -165,61 +178,66 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
             label={t('resets.backstop')}
             ariaDescribedBy="resets-backstop-hint"
           />
+          <span className={styles.hint} id="resets-backstop-hint">
+            {t('resets.backstop_hint')}
+          </span>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          className={styles.refresh}
-          loading={refreshing}
-          onClick={() => void refreshGrants()}
-        >
-          <IconRefreshCw size={14} /> {refreshing ? t('resets.refreshing') : t('resets.refresh')}
-        </Button>
       </section>
-      <p className={styles.hint}>
-        {settings.mode ? `${t(`resets.mode_hint.${settings.mode}`)} ` : ''}
-        <span id="resets-backstop-hint">{t('resets.backstop_hint')}</span>{' '}
-        {t('resets.choice_legend')}
-      </p>
 
-      <p className={styles.plan}>
-        <span className="visually-hidden">{t('resets.plan_label')}: </span>
-        {plan.state && (
-          <span
-            className={[
-              styles.tag,
-              plan.state === 'ready' || plan.state === 'in_flight' ? styles.tagWarning : '',
-              plan.state === 'paused' ? styles.tagDanger : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
+      <Section
+        title={t('resets.list.title')}
+        caption={
+          checked
+            ? t('resets.list.checked', { relative: checked.relative })
+            : t('resets.list.unchecked')
+        }
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={refreshing}
+            onClick={() => void refreshGrants()}
           >
-            {t(`resets.plan_state.${plan.state}`)}
-          </span>
+            <IconRefreshCw size={14} /> {refreshing ? t('resets.refreshing') : t('resets.refresh')}
+          </Button>
+        }
+      >
+        {readFailures.map((account) => (
+          <p key={account.authIndex} className={styles.readError} role="status">
+            {mask(
+              t('resets.account.read_error', {
+                account: accountName(account, t),
+                message: account.read.error,
+              })
+            )}
+          </p>
+        ))}
+        {shown.length === 0 ? (
+          <p className={styles.empty}>{t('resets.list.empty')}</p>
+        ) : (
+          <ul className={styles.cards}>
+            {shown.map((item) => (
+              <ResetCard
+                key={`${item.account.authIndex}/${item.grant.id}`}
+                provider={provider.provider}
+                shown={item}
+                nextUp={
+                  settings.mode === 'live' &&
+                  plan.candidate?.authIndex === item.account.authIndex &&
+                  plan.candidate.grantId === item.grant.id
+                }
+                busy={busyChoices.has(`${item.account.authIndex}/${item.grant.id}`)}
+                onChoice={(update) => void changeChoice(update)}
+                now={now}
+              />
+            ))}
+          </ul>
         )}
-        <span>{plan.line ? mask(plan.line) : t('resets.plan_empty')}</span>
-        {provider.burnPerHour !== null && (
-          <span className={styles.hint}>
-            {t('resets.burn', { value: provider.burnPerHour.toFixed(2) })}
-          </span>
-        )}
-      </p>
+      </Section>
 
-      {provider.accounts.map((account) => (
-        <AccountResets
-          key={account.authIndex}
-          account={account}
-          files={data.files}
-          candidate={
-            plan.candidate?.authIndex === account.authIndex ? plan.candidate.grantId : null
-          }
-          busyChoices={busyChoices}
-          onChoice={(update) => void changeChoice(update)}
-          onRedeemed={() => void data.load()}
-          grantReads={grantReads}
-          now={now}
-        />
-      ))}
+      <Collapsible label={t('resets.how.title')} hint={t('resets.how.hint')}>
+        <HowItWorks settings={settings} />
+      </Collapsible>
 
       <Collapsible label={t('resets.settings.title')} hint={t('resets.settings.hint')}>
         <ResetSettingsForm settings={settings} onSave={putSettings} busy={savingSettings} />
@@ -227,5 +245,31 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
 
       <ResetHistory history={overview.history} now={now} />
     </>
+  );
+}
+
+/** What taproot is doing now: the plan's state and the server's sentence. */
+function PlanStatus({ plan }: { plan: ResetPlan }) {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  return (
+    <p className={styles.plan} role="status">
+      <span className="visually-hidden">{t('resets.plan_label')}: </span>
+      {plan.state && (
+        <span
+          className={[
+            styles.tag,
+            plan.state === 'idle' ? styles.tagOk : '',
+            plan.state === 'ready' || plan.state === 'in_flight' ? styles.tagWarning : '',
+            plan.state === 'paused' ? styles.tagDanger : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {t(`resets.plan_state.${plan.state}`)}
+        </span>
+      )}
+      <span>{plan.line ? mask(plan.line) : t('resets.plan_empty')}</span>
+    </p>
   );
 }
