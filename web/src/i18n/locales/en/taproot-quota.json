@@ -398,6 +398,8 @@
     "resetting": "Resetting…",
     "refused": "Anthropic refused the reset ({{reason}}). Nothing was spent.",
     "refused_not_next": "Anthropic wants another reset used first. Nothing was spent.",
+    "refused_in_flight": "Taproot is redeeming a reset on this account right now; try again in a minute.",
+    "refused_not_sent": "Taproot couldn't send this reset; nothing was spent. Try again.",
     "kind": {
       "full": {
         "name": "Full reset",

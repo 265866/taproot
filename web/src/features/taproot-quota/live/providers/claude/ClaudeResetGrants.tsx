@@ -6,6 +6,8 @@ import { useNotificationStore } from '@/stores';
 import { apiClient } from '@/services/api/client';
 import {
   AnthropicResetGrantError,
+  CLAIM_IN_FLIGHT_REASON,
+  CLAIM_NOT_SENT_REASON,
   type AnthropicResetGrantStatus,
 } from '@/services/api/claudeResetGrants';
 import type { ClaudeUsageLimits } from '@/services/api/claudeUsageLimits';
@@ -38,6 +40,8 @@ export interface ResetResult {
  */
 export function refusalMessageKey(code: string, reason: string | null) {
   if (reason === 'not_next_grant') return 'claude_reset.refused_not_next';
+  if (reason === CLAIM_IN_FLIGHT_REASON) return 'claude_reset.refused_in_flight';
+  if (reason === CLAIM_NOT_SENT_REASON) return 'claude_reset.refused_not_sent';
   const generic = code === 'unavailable' || code === 'ineligible';
   return reason && generic ? 'claude_reset.refused' : `claude_reset.${code}`;
 }

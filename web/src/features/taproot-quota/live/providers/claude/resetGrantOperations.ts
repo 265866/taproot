@@ -136,12 +136,7 @@ export function createResetGrantOperations(deps = defaultDependencies) {
         if (wasRetry && deps.now() - operation.createdAt >= RETRY_WINDOW_MS) {
           throw new ResetGrantPreflightError('operation', 'expired');
         }
-        const { code, reason } = await deps.claim(
-          authIndex,
-          organization,
-          grantId,
-          operation.requestId
-        );
+        const { code, reason } = await deps.claim(authIndex, grantId, operation.requestId);
         assertSession();
         // A refusal on a retry cannot prove that the earlier ambiguous POST did not spend.
         if (!wasRetry || code === 'reset' || code === 'already_used') operation.code = code;

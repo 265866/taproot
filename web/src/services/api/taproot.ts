@@ -8,6 +8,16 @@
 
 import { reportAccessDenial } from './accessEvents';
 import {
+  normalizeResetChoice,
+  normalizeResetSettings,
+  normalizeResetsOverview,
+  type ResetChoice,
+  type ResetChoiceUpdate,
+  type ResetSettings,
+  type ResetSettingsUpdate,
+  type ResetsOverview,
+} from './resets';
+import {
   normalizeAttention,
   normalizeClientRequests,
   normalizePools,
@@ -770,6 +780,25 @@ export function createTaprootClient(base = TAPROOT_API_BASE, fetchImpl: typeof f
       request<TaprootSettings>('PUT', '/settings', { body: update }),
     /** Posts a test message to the saved Discord webhook. */
     testAlert: () => request<{ sent: true }>('POST', '/alerts/test'),
+
+    /** Automatic reset use: settings, plan, each provider's grants and choices, and history. */
+    resets: async (): Promise<ResetsOverview> =>
+      normalizeResetsOverview(await request<unknown>('GET', '/resets')),
+    /** Reads every account's grants now; refused with 429 `rate_limited` and `retryAfter`. */
+    refreshResets: async (): Promise<ResetsOverview> =>
+      normalizeResetsOverview(await request<unknown>('POST', '/resets/refresh')),
+    putResetSettings: async (update: ResetSettingsUpdate): Promise<ResetSettings> =>
+      normalizeResetSettings(await request<unknown>('PUT', '/resets/settings', { body: update })),
+    putResetChoice: async (update: ResetChoiceUpdate): Promise<ResetChoice | null> =>
+      normalizeResetChoice(
+        record(await request<unknown>('PUT', '/resets/choices', { body: update })).choice
+      ),
+    /**
+     * Redeems one grant through the server, which sends the claim to Anthropic and journals it.
+     * The body is returned as is; `claimClaudeResetGrant` decides what it settles.
+     */
+    claimReset: (body: { authIndex: string; grantId: string; requestId: string }) =>
+      request<unknown>('POST', '/resets/claim', { body }),
   };
 }
 

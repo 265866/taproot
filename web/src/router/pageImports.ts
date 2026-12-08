@@ -4,6 +4,7 @@ import { ROUTES } from './routes';
 export const pageImports = {
   dashboard: () => import('@/features/dashboard/DashboardPage'),
   accounts: () => import('@/features/accounts/AccountsPage'),
+  resets: () => import('@/features/resets/ResetsPage'),
   oauthExcluded: () => import('@/pages/AuthFilesOAuthExcludedEditPage'),
   oauthModelAlias: () => import('@/pages/AuthFilesOAuthModelAliasEditPage'),
   routing: () => import('@/features/routing/RoutingPage'),

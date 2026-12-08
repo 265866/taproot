@@ -1,0 +1,175 @@
+{
+  "resets": {
+    "providers_label": "Provider",
+    "provider": {
+      "claude": "Claude",
+      "codex": "Codex"
+    },
+    "provider_unsupported": "This dashboard can't show {{provider}} resets yet. Update taproot's dashboard to manage them.",
+    "no_providers": "The server reports no providers with resets.",
+    "load_failed": "Resets could not be loaded: {{message}}",
+    "loading": "Loading resets…",
+    "controls_label": "Automatic resets",
+    "mode_label": "Automatic use",
+    "mode": {
+      "off": "Off",
+      "dry_run": "Dry run",
+      "live": "Live"
+    },
+    "mode_hint": {
+      "off": "Taproot never spends a reset on its own.",
+      "dry_run": "Taproot only reports what it would have spent.",
+      "live": "Taproot spends resets on its own when every account runs out."
+    },
+    "mode_unknown": "The server reports a mode this dashboard doesn't know.",
+    "live_confirm_title": "Turn on automatic resets?",
+    "live_confirm": "Taproot will spend resets on its own when every account runs out, and spend any reset in its last hour if that still refills something. A spent reset can't be undone.",
+    "live_confirm_button": "Turn on Live",
+    "backstop": "Expiry backstop",
+    "backstop_hint": "Spends a reset shortly before it expires, if that still refills something useful.",
+    "refresh": "Refresh grants",
+    "refreshing": "Refreshing…",
+    "refreshed": "Reset grants read again.",
+    "refresh_rate_limited": "Grants were read moments ago. Try again in {{seconds}} s.",
+    "refresh_rate_limited_bare": "Grants were read moments ago. Try again shortly.",
+    "refresh_failed": "Grants could not be read: {{message}}",
+    "save_failed": "The change was not saved: {{message}}",
+    "settings_busy": "Another settings change is still saving. Try again in a moment.",
+    "mode_saved": {
+      "off": "Automatic resets are off.",
+      "dry_run": "Automatic resets are in dry run.",
+      "live": "Automatic resets are live."
+    },
+    "plan_label": "Plan",
+    "plan_state": {
+      "off": "Off",
+      "idle": "Idle",
+      "waiting": "Waiting",
+      "ready": "Ready",
+      "in_flight": "Redeeming",
+      "paused": "Paused"
+    },
+    "plan_empty": "No plan yet.",
+    "burn": "Pool burn {{value}} accounts an hour",
+    "account": {
+      "state": {
+        "serving": "Serving",
+        "cooling": "Cooling down",
+        "signed_out": "Signed out",
+        "disabled": "Disabled",
+        "unknown": "Unknown"
+      },
+      "weekly": "Weekly {{percent}} used",
+      "weekly_resets": "resets {{relative}} ({{absolute}})",
+      "weekly_unknown": "Weekly use not known",
+      "fill": "Last full week filled in {{hours}} h",
+      "read_at": "Grants read {{relative}}",
+      "read_never": "Grants not read yet",
+      "read_error": "Last grant read failed: {{message}}",
+      "cooldown": "Resets available again {{relative}} ({{absolute}})",
+      "no_grants": "No reset grants.",
+      "unnamed": "Account {{authIndex}}"
+    },
+    "columns": {
+      "reset": "Reset",
+      "kind": "Kind",
+      "refill": "Refills",
+      "expires": "Expires",
+      "now": "Now",
+      "choice": "Automatic use"
+    },
+    "kind": {
+      "full": "Full",
+      "weekly": "Weekly",
+      "fable": "Fable",
+      "session": "5-hour",
+      "other": "Other"
+    },
+    "kind_name": {
+      "full": "Full reset",
+      "weekly": "Weekly reset",
+      "fable": "Fable reset",
+      "session": "5-hour reset",
+      "other": "Other reset"
+    },
+    "refill_value": "{{percent}} of a week",
+    "left": "{{count}} left",
+    "next": "Next",
+    "planned": "Planned",
+    "no_expiry": "No expiry",
+    "usable": "Usable",
+    "not_usable": "Not usable",
+    "manual_only": "Manual only",
+    "choice": {
+      "label": "Automatic use of {{name}} on {{account}}",
+      "hold": "Hold",
+      "use_when_out": "Use when out",
+      "default_suffix": "(default)",
+      "unknown": "Unknown",
+      "reset": "Reset to default",
+      "until_label": "Until, for {{name}} on {{account}}",
+      "until": {
+        "none": "No end",
+        "6h": "6 hours",
+        "24h": "24 hours",
+        "3d": "3 days",
+        "current": "Until {{absolute}}"
+      },
+      "until_passed": "Ended {{absolute}}; acts as Hold"
+    },
+    "manual": {
+      "title": "Redeem by hand",
+      "no_file": "This account's credential file wasn't found, so it can't be redeemed by hand here.",
+      "files_loading": "Loading the credential file…"
+    },
+    "settings": {
+      "title": "Advanced",
+      "hint": "Timing and limits for automatic use",
+      "margin": "Wait margin (minutes)",
+      "margin_hint": "When every account is out but one comes back on its own within this long, taproot waits instead of spending a reset.",
+      "lead": "Lead time (minutes)",
+      "lead_hint": "Taproot may use a reset this long before the last account with quota runs out, at the current pace, so no request fails. Only resets that Anthropic allows before the limit.",
+      "min_refill": "Minimum refill (%)",
+      "min_refill_hint": "Taproot never spends a reset automatically, or through the backstop, for less than this share of a week.",
+      "daily_cap": "Daily cap for default choices",
+      "daily_cap_hint": "At most this many resets a day are spent for choices left at their default.",
+      "save": "Save",
+      "saved": "Reset settings saved.",
+      "no_changes": "Nothing changed.",
+      "invalid": {
+        "marginMinutes": "Wait margin must be a whole number from 0 to 720.",
+        "leadMinutes": "Lead time must be a whole number from 1 to 60.",
+        "minRefillPercent": "Minimum refill must be a number from 0 to 100.",
+        "dailyCap": "Daily cap must be a whole number from 0 to 10."
+      }
+    },
+    "history": {
+      "title": "History",
+      "empty": "No resets used yet.",
+      "columns": {
+        "time": "Time",
+        "account": "Account",
+        "reset": "Reset",
+        "trigger": "Trigger",
+        "result": "Result",
+        "detail": "Detail"
+      },
+      "trigger": {
+        "auto": "Automatic",
+        "backstop": "Backstop",
+        "manual": "Manual",
+        "unknown": "Unknown"
+      },
+      "dry_run": "Dry run",
+      "state": {
+        "pending": "Pending",
+        "unknown": "Outcome unknown",
+        "settled": "Settled",
+        "abandoned": "Abandoned",
+        "simulated": "Simulated",
+        "failed": "Not sent"
+      }
+    },
+    "choice_legend": "Use when out: spent when every Claude account has run out. Hold: Taproot spends it only if the expiry backstop would otherwise let it expire."
+  }
+}

@@ -28,6 +28,7 @@ import {
   IconSidebarDashboard,
   IconSidebarLogs,
   IconSidebarPlugins,
+  IconSidebarResets,
   IconSidebarRouting,
   IconSidebarSettings,
   IconSidebarStore,
@@ -73,6 +74,7 @@ import type { Theme } from '@/types';
 const sidebarIcons = {
   dashboard: <IconSidebarDashboard size={16} />,
   accounts: <IconSidebarAccounts size={16} />,
+  resets: <IconSidebarResets size={16} />,
   usage: <IconSidebarUsage size={16} />,
   requestLogs: <IconSidebarLogs size={16} />,
   routing: <IconSidebarRouting size={16} />,
@@ -611,6 +613,7 @@ export function MainLayout() {
       items: [
         link('dashboard', 'nav.dashboard'),
         link('accounts', 'nav.accounts'),
+        link('resets', 'nav.resets'),
         link('usage', 'nav.usage'),
         link('requestLogs', 'nav.request_logs'),
       ],

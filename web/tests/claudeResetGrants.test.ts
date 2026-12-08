@@ -15,6 +15,7 @@ import {
   type AnthropicResetClaimAnswer,
 } from '../src/services/api/claudeResetGrants';
 import { apiCallApi, type ApiCallRequest } from '../src/services/api/apiCall';
+import { createTaprootClient, taprootApi } from '../src/services/api/taproot';
 import type { AuthFileCooldownResetResponse } from '../src/services/api/authFiles';
 import {
   createResetGrantOperations,
@@ -28,9 +29,18 @@ const grant = { id: 'test-grant', resets_total: 2, resets_left: 2, usable_now: t
 const block = { eligible: true, at_limit: true, grants: [grant] };
 const status = () => parseAnthropicResetGrantStatus(block)!;
 const originalRequest = apiCallApi.request;
+const originalClaim = taprootApi.claimReset;
 afterEach(() => {
   apiCallApi.request = originalRequest;
+  taprootApi.claimReset = originalClaim;
 });
+
+/** A taproot client whose server answers every request with `status` and `body`. */
+function serverAnswering(status: number, body: unknown) {
+  return createTaprootClient('/taproot/api/v1', async () =>
+    typeof body === 'string' ? new Response(body, { status }) : Response.json(body, { status })
+  );
+}
 
 describe('Claude reset grant fail-closed parsing', () => {
   test('valid block and refusing defaults', () => {
@@ -75,34 +85,43 @@ describe('Claude reset grant fail-closed parsing', () => {
   });
 });
 
-test('exact proxied GET/profile/claim contract, no provider token in frontend', async () => {
+test('reads go through the proxy, and the claim goes to taproot without a token', async () => {
   const calls: ApiCallRequest[] = [];
   apiCallApi.request = async (request) => {
     calls.push(request);
-    const body =
-      request.method === 'POST'
-        ? { result: 'reset' }
-        : request.url.endsWith('profile')
-          ? { organization: { uuid: organization } }
-          : { cedar_ember: block };
+    const body = request.url.endsWith('profile')
+      ? { organization: { uuid: organization } }
+      : { cedar_ember: block };
     return { statusCode: 200, body, bodyText: '', header: {} };
   };
+  const sent: { path: string; method: string; body: unknown; header: string | null }[] = [];
+  const client = createTaprootClient('/taproot/api/v1', async (input, init) => {
+    sent.push({
+      path: String(input),
+      method: init?.method ?? 'GET',
+      body: JSON.parse(String(init?.body)),
+      header: new Headers(init?.headers).get('Authorization'),
+    });
+    return Response.json({ code: 'reset', reason: null });
+  });
   await readClaudeResetGrants('index');
   expect(await readClaudeOrganization('index')).toBe(organization);
-  expect(await claimClaudeResetGrant('index', organization, grant.id, 'request-1')).toEqual({
+  expect(await claimClaudeResetGrant('index', grant.id, 'request-1', client)).toEqual({
     code: 'reset',
     reason: null,
   });
-  expect(calls[0].url).toBe('https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1');
-  expect(calls[1].url).toBe('https://api.anthropic.com/api/oauth/profile');
-  expect(calls[2].url).toBe(
-    `https://api.anthropic.com/api/organizations/${organization}/reset_rate_limits`
-  );
-  expect(JSON.parse(calls[2].data!)).toEqual({
-    program: 'cedar_ember',
-    grant_id: grant.id,
-    request_id: 'request-1',
-  });
+  expect(calls.map((call) => call.url)).toEqual([
+    'https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1',
+    'https://api.anthropic.com/api/oauth/profile',
+  ]);
+  expect(sent).toEqual([
+    {
+      path: '/taproot/api/v1/resets/claim',
+      method: 'POST',
+      body: { authIndex: 'index', grantId: grant.id, requestId: 'request-1' },
+      header: null,
+    },
+  ]);
   for (const call of calls) {
     expect(call.authIndex).toBe('index');
     expect(call.header?.Authorization).toBe('Bearer $TOKEN$');
@@ -111,53 +130,74 @@ test('exact proxied GET/profile/claim contract, no provider token in frontend', 
   }
 });
 
-test('claim terminal mappings and ambiguous outcomes', async () => {
-  for (const result of ANTHROPIC_RESET_RESULTS) {
-    apiCallApi.request = async () => ({
-      statusCode: 200,
-      body: { result },
-      bodyText: '',
-      header: {},
-    });
-    expect(await claimClaudeResetGrant('a', organization, grant.id, 'r')).toEqual({
-      code: result,
-      reason: null,
+test('claim answers: a 200 with a known code settles, an answer that says it was never sent spent nothing, the rest are unknown', async () => {
+  const claim = (status: number, body: unknown) =>
+    claimClaudeResetGrant('a', grant.id, 'r', serverAnswering(status, body));
+  for (const code of ANTHROPIC_RESET_RESULTS) {
+    expect(await claim(200, { code, reason: null })).toEqual({ code, reason: null });
+  }
+  expect(await claim(200, { code: 'unavailable', reason: 'not_next_grant' })).toEqual({
+    code: 'unavailable',
+    reason: 'not_next_grant',
+  });
+  expect(await claim(200, { code: 'unavailable', reason: 'made_up' })).toEqual({
+    code: 'unavailable',
+    reason: null,
+  });
+  expect(
+    await claim(409, { error: { code: 'claim_in_flight', message: 'a claim is running' } })
+  ).toEqual({ code: 'unavailable', reason: 'claim_in_flight' });
+  for (const [status, code] of [
+    [502, 'upstream_failed'],
+    [503, 'not_ready'],
+    [404, 'not_found'],
+    [400, 'invalid_body'],
+  ] as const) {
+    expect(await claim(status, { error: { code, message: code } })).toEqual({
+      code: 'unavailable',
+      reason: 'not_sent',
     });
   }
-  for (const statusCode of [401, 403, 429]) {
-    apiCallApi.request = async () => ({ statusCode, body: null, bodyText: '', header: {} });
-    await expect(claimClaudeResetGrant('a', organization, grant.id, 'r')).rejects.toBeInstanceOf(
-      AnthropicResetGrantUnknownOutcome
-    );
+  for (const [status, body] of [
+    [502, { error: { code: 'unknown_outcome', message: 'no answer from Anthropic' } }],
+    [409, { error: { code: 'conflict', message: 'other' } }],
+    [502, { error: { code: 'bad_gateway', message: 'other' } }],
+    [503, { error: { code: 'unavailable', message: 'other' } }],
+    [404, { error: { code: 'other', message: 'other' } }],
+    [500, { code: 'reset' }],
+    [200, { code: 'unexpected' }],
+    [200, { result: 'reset' }],
+    [200, { code: 'reset', reason: 'reset_unconfirmed' }],
+    [200, { code: 'unavailable', reason: 'stamp_indeterminate' }],
+    [200, 'not json'],
+    [502, '<html>Bad gateway</html>'],
+  ] as const) {
+    await expect(claim(status, body)).rejects.toBeInstanceOf(AnthropicResetGrantUnknownOutcome);
   }
-  for (const statusCode of [302, 500, 503]) {
-    apiCallApi.request = async () => ({
-      statusCode,
-      body: { result: 'reset' },
-      bodyText: '',
-      header: {},
-    });
-    await expect(claimClaudeResetGrant('a', organization, grant.id, 'r')).rejects.toBeInstanceOf(
-      AnthropicResetGrantUnknownOutcome
-    );
-  }
-  for (const statusCode of [200, 400, 500]) {
-    apiCallApi.request = async () => ({
-      statusCode,
-      body: { result: 'unexpected' },
-      bodyText: '',
-      header: {},
-    });
-    await expect(claimClaudeResetGrant('a', organization, grant.id, 'r')).rejects.toBeInstanceOf(
-      AnthropicResetGrantUnknownOutcome
-    );
-  }
-  apiCallApi.request = async () => {
-    throw new Error('private upstream detail');
-  };
-  await expect(claimClaudeResetGrant('a', organization, grant.id, 'r')).rejects.toThrow(
+  const offline = createTaprootClient('/taproot/api/v1', async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  await expect(claimClaudeResetGrant('a', grant.id, 'r', offline)).rejects.toThrow(
     'outcome is unknown'
   );
+});
+
+test('a claim with a malformed grant or request ID is never sent', async () => {
+  let sent = 0;
+  const client = createTaprootClient('/taproot/api/v1', async () => {
+    sent++;
+    return Response.json({ code: 'reset' });
+  });
+  for (const [authIndex, grantId, requestId] of [
+    ['', grant.id, 'r'],
+    ['a', '../bad', 'r'],
+    ['a', grant.id, 'bad id'],
+  ]) {
+    await expect(
+      claimClaudeResetGrant(authIndex, grantId, requestId, client)
+    ).rejects.toMatchObject({ code: 'malformed' });
+  }
+  expect(sent).toBe(0);
 });
 
 async function withGlobalCrypto(source: unknown, run: () => Promise<void>) {
@@ -172,7 +212,7 @@ async function withGlobalCrypto(source: unknown, run: () => Promise<void>) {
 }
 
 function mockDefaultResetRequests(result: 'reset' | 'unknown' = 'reset') {
-  const calls: ApiCallRequest[] = [];
+  const calls: { method: string; url: string; data?: string }[] = [];
   const fullBlock = {
     ...block,
     ineligible_reason: null,
@@ -198,16 +238,17 @@ function mockDefaultResetRequests(result: 'reset' | 'unknown' = 'reset') {
   };
   apiCallApi.request = async (request) => {
     calls.push(request);
-    const body =
-      request.method === 'POST'
-        ? { result }
-        : request.url.endsWith('/profile')
-          ? {
-              account: { uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
-              organization: { uuid: organization },
-            }
-          : { cedar_ember: fullBlock };
+    const body = request.url.endsWith('/profile')
+      ? {
+          account: { uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' },
+          organization: { uuid: organization },
+        }
+      : { cedar_ember: fullBlock };
     return { statusCode: 200, body, bodyText: '', header: {} };
+  };
+  taprootApi.claimReset = async (body) => {
+    calls.push({ method: 'POST', url: '/resets/claim', data: JSON.stringify(body) });
+    return { code: result, reason: null };
   };
   return calls;
 }
@@ -238,19 +279,17 @@ describe('Claude reset grant default request ID integration', () => {
         expect(calls.map((call) => call.method)).toEqual(['GET', 'GET', 'POST']);
         expect(calls[0].url).toEndWith('/api/oauth/profile');
         expect(calls[1].url).toEndWith('/api/oauth/usage?cedar_ember=1&skip_spend=1');
-        expect(calls[2].url).toBe(
-          `https://api.anthropic.com/api/organizations/${organization}/reset_rate_limits`
-        );
+        expect(calls[2].url).toBe('/resets/claim');
         const payload = JSON.parse(calls[2].data!);
         expect(payload).toEqual({
-          program: 'cedar_ember',
-          grant_id: grant.id,
-          request_id: '0a'.repeat(16),
+          authIndex: 'index',
+          grantId: grant.id,
+          requestId: '0a'.repeat(16),
         });
-        expect(payload.request_id).toMatch(/^[0-9a-f]{32}$/);
-        expect(payload.request_id).toMatch(ANTHROPIC_RESET_REQUEST_ID_RE);
+        expect(payload.requestId).toMatch(/^[0-9a-f]{32}$/);
+        expect(payload.requestId).toMatch(ANTHROPIC_RESET_REQUEST_ID_RE);
         expect(operations.inspect('account')).toMatchObject({
-          requestId: payload.request_id,
+          requestId: payload.requestId,
           code: 'reset',
         });
         expect(randomCalls).toBe(1);
@@ -282,7 +321,7 @@ describe('Claude reset grant default request ID integration', () => {
         );
         const posts = calls.filter((call) => call.method === 'POST');
         expect(posts).toHaveLength(2);
-        expect(posts.map((call) => JSON.parse(call.data!).request_id)).toEqual([
+        expect(posts.map((call) => JSON.parse(call.data!).requestId)).toEqual([
           originalId,
           originalId,
         ]);
@@ -329,7 +368,6 @@ function setup() {
     },
     claim: async (
       _auth: string,
-      _org: string,
       _grant: string,
       id: string
     ): Promise<AnthropicResetClaimAnswer> => {
@@ -353,7 +391,7 @@ function setup() {
 test('confirmed Claude resets clear only the redeemed credential cooldown before returning', async () => {
   for (const code of ['reset', 'already_used'] as const) {
     const h = setup();
-    h.deps.claim = async (_auth, _org, _grant, id) => {
+    h.deps.claim = async (_auth, _grant, id) => {
       expect(h.cleared).toEqual([]);
       h.ids.push(id);
       return { code, reason: null };
@@ -386,7 +424,7 @@ test('refused or unknown reset outcomes never clear routing cooldowns', async ()
 test('cooldown clear failures keep the reset settled and report manual recovery', async () => {
   for (const failure of ['network', 'status', 'credential']) {
     const h = setup();
-    h.deps.claim = async (_auth, _org, _grant, id) => {
+    h.deps.claim = async (_auth, _grant, id) => {
       h.ids.push(id);
       return { code: 'reset', reason: null };
     };
@@ -486,7 +524,7 @@ test('a retry refusal keeps the ambiguous original operation open', async () => 
   const h = setup();
   const operations = createResetGrantOperations(h.deps);
   await expect(operations.run('account', 'a', grant.id)).rejects.toThrow();
-  h.deps.claim = async (_auth, _org, _grant, id) => {
+  h.deps.claim = async (_auth, _grant, id) => {
     h.ids.push(id);
     return { code: 'not_limited', reason: null };
   };
@@ -496,7 +534,7 @@ test('a retry refusal keeps the ambiguous original operation open', async () => 
     unresolved: true,
   });
   expect(operations.inspect('account')?.code).toBeUndefined();
-  h.deps.claim = async (_auth, _org, _grant, id) => {
+  h.deps.claim = async (_auth, _grant, id) => {
     h.ids.push(id);
     return { code: 'already_used', reason: null };
   };

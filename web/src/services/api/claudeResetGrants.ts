@@ -1,14 +1,12 @@
 // Upstream cedar_ember contract, following opencodex anthropic-reset-grants.
 import { apiCallApi } from './apiCall';
+import { TaprootApiError, taprootApi, type TaprootClient } from './taproot';
 import { CLAUDE_REQUEST_HEADERS } from '@/utils/quota/constants';
 import { parseClaudeUsageLimits, type ClaudeUsageLimits } from './claudeUsageLimits';
 
 export const ANTHROPIC_API_ORIGIN = 'https://api.anthropic.com';
-export const ANTHROPIC_RESET_GRANT_PROGRAM = 'cedar_ember';
 export const ANTHROPIC_RESET_GRANT_STATUS_PATH = '/api/oauth/usage?cedar_ember=1&skip_spend=1';
 export const ANTHROPIC_PROFILE_PATH = '/api/oauth/profile';
-/** Same bound the Claude Code client uses for the claim. */
-export const ANTHROPIC_RESET_GRANT_REDEEM_TIMEOUT_MS = 25_000;
 
 export const ANTHROPIC_RESET_GRANT_ID_RE = /^[a-z0-9_-]{1,40}$/;
 export const ANTHROPIC_RESET_REQUEST_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -371,47 +369,55 @@ export async function readClaudeOrganization(authIndex: string) {
   return uuid.toLowerCase();
 }
 
+/** The server is already redeeming a reset on the account; nothing was sent for this claim. */
+export const CLAIM_IN_FLIGHT_REASON = 'claim_in_flight';
+/** Taproot did not send the claim to Anthropic, so nothing was spent. */
+export const CLAIM_NOT_SENT_REASON = 'not_sent';
+
+/** Taproot's answers that say the claim never reached Anthropic, by status and error code. */
+const NOT_SENT_ANSWERS = new Set([
+  '502 upstream_failed',
+  '503 not_ready',
+  '404 not_found',
+  '400 invalid_body',
+]);
+
 /**
- * Sends one claim. Only a 2xx whose body carries a known `result` settles it, as in Claude Code;
- * every other answer, including an error status that names a reason, may have spent and throws
+ * Sends one claim through taproot, which forwards it to Anthropic and journals it. Only a 200
+ * whose body carries a known `code` settles it, as in Claude Code. A 409 `claim_in_flight`, and the
+ * answers in `NOT_SENT_ANSWERS`, mean taproot never sent it, so they settle as a refusal with
+ * nothing spent (the caller keeps a retry of an unknown claim unresolved). Every other answer,
+ * including taproot's 502 `unknown_outcome` and a lost response, may have spent and throws
  * `AnthropicResetGrantUnknownOutcome`, so the caller retries with the same request ID.
  */
 export async function claimClaudeResetGrant(
   authIndex: string,
-  organization: string,
   grantId: string,
-  requestId: string
+  requestId: string,
+  client: Pick<TaprootClient, 'claimReset'> = taprootApi
 ): Promise<AnthropicResetClaimAnswer> {
   if (
-    !ORGANIZATION_UUID_RE.test(organization) ||
+    !authIndex ||
     !ANTHROPIC_RESET_GRANT_ID_RE.test(grantId) ||
     !ANTHROPIC_RESET_REQUEST_ID_RE.test(requestId)
   )
     throw new AnthropicResetGrantError('malformed');
   try {
-    const response = await apiCallApi.request(
-      {
-        authIndex,
-        method: 'POST',
-        url: `${ANTHROPIC_API_ORIGIN}/api/organizations/${organization}/reset_rate_limits`,
-        header: { ...CLAUDE_REQUEST_HEADERS },
-        data: JSON.stringify({
-          program: ANTHROPIC_RESET_GRANT_PROGRAM,
-          grant_id: grantId,
-          request_id: requestId,
-        }),
-      },
-      { timeout: ANTHROPIC_RESET_GRANT_REDEEM_TIMEOUT_MS }
-    );
-    const body = isRecord(response.body) ? response.body : {};
-    const code = oneOf(ANTHROPIC_RESET_RESULTS, body.result);
+    const answer = await client.claimReset({ authIndex, grantId, requestId });
+    const body = isRecord(answer) ? answer : {};
+    const code = oneOf(ANTHROPIC_RESET_RESULTS, body.code);
     const reason = typeof body.reason === 'string' ? body.reason : null;
-    const ok = response.statusCode >= 200 && response.statusCode < 300;
-    if (ok && code && !(reason && CLAIM_INDETERMINATE_REASONS.has(reason))) {
+    if (code && !(reason && CLAIM_INDETERMINATE_REASONS.has(reason))) {
       return { code, reason: reason && CLAIM_REASONS.has(reason) ? reason : null };
     }
-  } catch {
-    /* The proxy may have sent the claim even if the management request failed. */
+  } catch (error) {
+    if (error instanceof TaprootApiError) {
+      if (error.status === 409 && error.code === CLAIM_IN_FLIGHT_REASON)
+        return { code: 'unavailable', reason: CLAIM_IN_FLIGHT_REASON };
+      if (NOT_SENT_ANSWERS.has(`${error.status} ${error.code}`))
+        return { code: 'unavailable', reason: CLAIM_NOT_SENT_REASON };
+    }
+    /* Taproot may have sent the claim even if its answer did not arrive. */
   }
   throw new AnthropicResetGrantUnknownOutcome();
 }

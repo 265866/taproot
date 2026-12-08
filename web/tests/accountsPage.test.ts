@@ -357,7 +357,7 @@ describe('routes and navigation', () => {
       createElement(MemoryRouter, { initialEntries: ['/accounts'] }, createElement(MainLayout))
     );
     const links = [...html.matchAll(/<a [^>]*href="(\/[^"]*)"/g)].map((m) => m[1]);
-    expect(links.slice(0, 4)).toEqual(['/', '/accounts', '/usage', '/request-logs']);
+    expect(links.slice(0, 5)).toEqual(['/', '/accounts', '/resets', '/usage', '/request-logs']);
     expect(links).toContain('/routing');
     for (const old of ['/quota', '/auth-files', '/oauth']) expect(links).not.toContain(old);
     expect(html).not.toMatch(/>(Quota|Auth Files|OAuth Login)</);
