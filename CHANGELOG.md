@@ -2,13 +2,11 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
-## Unreleased
+## [0.11.0](https://github.com/265866/taproot/compare/taproot-v0.10.1...taproot-v0.11.0) (2026-12-08)
 
 ### Upgrading from 0.10
 
 - Dry run is gone from the **Resets** page: **Automatic use** is **Off** or **Live**, and it starts **Live**. A server still on 0.10's default, dry run, spends resets set to **Use when out** after this update, when every Claude account runs out, and the expiry backstop, on by default, spends any reset in its last hour if that still gives back at least a fifth of a week, even one on **Hold**. Full and weekly resets start on Use when out, and Fable resets on Hold. To keep taproot from spending any reset on its own, choose **Off** on the Resets page, or turn off the expiry backstop to keep only the backstop from acting. A server you had set to Off stays off.
-
-## [0.11.0](https://github.com/265866/taproot/compare/taproot-v0.10.1...taproot-v0.11.0) (2026-12-08)
 
 ### Breaking changes
 
