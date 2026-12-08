@@ -10,9 +10,8 @@ import (
 
 // Modes of the whole feature.
 const (
-	ModeOff    = "off"
-	ModeDryRun = "dry_run"
-	ModeLive   = "live"
+	ModeOff  = "off"
+	ModeLive = "live"
 )
 
 // Choices for one reset.
@@ -63,10 +62,10 @@ type Settings struct {
 	DailyCap  int
 }
 
-// DefaultSettings ship with the feature: dry run, so nothing is spent until
-// the user switches to live.
+// DefaultSettings ship with the feature: live, since resets on their default
+// choice are spent only when every account is out.
 func DefaultSettings() Settings {
-	return Settings{Mode: ModeDryRun, Backstop: true, Margin: time.Hour, Lead: 3 * time.Minute, MinRefill: 0.2, DailyCap: 1}
+	return Settings{Mode: ModeLive, Backstop: true, Margin: time.Hour, Lead: 3 * time.Minute, MinRefill: 0.2, DailyCap: 1}
 }
 
 // Choice is one reset's setting.
@@ -354,7 +353,7 @@ func Decide(in Input) Plan {
 	}
 	plan.Next = nextIfOut(in, plan.Grants)
 
-	if in.Settings.Mode != ModeLive && in.Settings.Mode != ModeDryRun {
+	if in.Settings.Mode != ModeLive {
 		plan.State, plan.Line = "off", "Automatic use is off. Resets are spent only when you redeem one."
 		return plan
 	}
@@ -541,7 +540,7 @@ func candidates(in Input, views map[string]GrantView, situation string, hypothet
 			if a.Weekly != nil {
 				c.weekEnd = a.Weekly.ResetsAt
 			}
-			c.Why, c.Reason = whyLine(a, g, c, situation, in.Settings.Mode)
+			c.Why, c.Reason = whyLine(a, g, c, situation)
 			out = append(out, c)
 		}
 	}
@@ -709,11 +708,7 @@ func idleLine(next *Candidate, byIndex map[string]Account, now time.Time, active
 	return line + "."
 }
 
-func whyLine(a Account, g Grant, c scored, situation, mode string) (why, reason string) {
-	verb := "uses"
-	if mode == ModeDryRun {
-		verb = "would use"
-	}
+func whyLine(a Account, g Grant, c scored, situation string) (why, reason string) {
 	what := "Every Claude account is out"
 	switch situation {
 	case "fable":
@@ -728,7 +723,7 @@ func whyLine(a Account, g Grant, c scored, situation, mode string) (why, reason 
 	case c.usable < c.Refill-0.01:
 		because = "it wastes the least of its refill before its week resets"
 	}
-	why = fmt.Sprintf("%s, so taproot %s %s on %s, because %s. It gives back about %d%% of a week.", what, verb, grantName(g), a.Label, because, pct(c.usable))
+	why = fmt.Sprintf("%s, so taproot uses %s on %s, because %s. It gives back about %d%% of a week.", what, grantName(g), a.Label, because, pct(c.usable))
 	reason = fmt.Sprintf("%s. It was chosen because %s, and it gives back about %d%% of a week.", what, because, pct(c.usable))
 	return why, reason
 }

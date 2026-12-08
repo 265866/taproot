@@ -6,7 +6,7 @@
  * no identity).
  */
 
-export const RESET_MODES = ['off', 'dry_run', 'live'] as const;
+export const RESET_MODES = ['off', 'live'] as const;
 export type ResetMode = (typeof RESET_MODES)[number];
 
 export const RESET_PLAN_STATES = [
@@ -125,6 +125,7 @@ export interface ResetHistoryEntry {
   grantId: string;
   grantLabel: string;
   trigger: ResetTrigger | null;
+  /** Only on rows written by taproot 0.10.x, which had a dry-run mode. */
   dryRun: boolean;
   state: ResetHistoryState | null;
   result: string;

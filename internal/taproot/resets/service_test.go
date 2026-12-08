@@ -276,24 +276,36 @@ func TestLiveFireSpendsAndClearsCooldown(t *testing.T) {
 	}
 }
 
-func TestDryRunSendsNothing(t *testing.T) {
+// A server with no saved setting is live, and 0.10's dry-run records, which
+// spent nothing, neither hold a grant back nor start the gap.
+func TestDefaultIsLiveAndOldDryRunRecordsDontCount(t *testing.T) {
 	ts := newTestService(t, "")
+	if _, err := ts.svc.repo.insertClaim(context.Background(), claimRecord{RequestID: "sim-1", AuthIndex: "acct-a", GrantID: "full-1", Trigger: "auto",
+		ByDefault: true, DryRun: true, State: claimSimulated, Refill: 1, CreatedAt: t0.Add(-time.Minute), UpdatedAt: t0.Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
 	ts.step(t, 0)
 	ts.step(t, time.Second)
-	if len(ts.api.sent()) != 0 {
-		t.Fatal("a dry run sent a claim")
+	if n := len(ts.api.sent()); n != 1 {
+		t.Fatalf("claims: %d", n)
 	}
-	claims := ts.claims(t)
-	if len(claims) != 1 || claims[0].State != claimSimulated || !claims[0].DryRun {
-		t.Fatalf("journal: %+v", claims)
+}
+
+// 0.10's saved "dry_run" mode reads as live; an unknown mode as off.
+func TestStoredDryRunModeBecomesLive(t *testing.T) {
+	ts := newTestService(t, "")
+	for stored, want := range map[string]string{"dry_run": ModeLive, "off": ModeOff, "bogus": ModeOff} {
+		if _, err := ts.svc.repo.db.Exec(`INSERT INTO reset_settings (id, mode, backstop, margin_minutes, lead_minutes, min_refill, daily_cap, updated_at)
+			VALUES (1, ?, 1, 60, 3, 0.2, 1, 0) ON CONFLICT(id) DO UPDATE SET mode = excluded.mode`, stored); err != nil {
+			t.Fatal(err)
+		}
+		got, err := ts.svc.repo.loadSettings(context.Background())
+		if err != nil || got.Mode != want {
+			t.Fatalf("stored %q: got %q %v", stored, got.Mode, err)
+		}
 	}
-	if got := ts.notify.outcomes(); len(got) != 1 || got[0] != alerts.ResetWouldUse {
-		t.Fatalf("notices: %v", got)
-	}
-	// Reported once per grant, not every gap.
-	ts.step(t, 2*time.Hour)
-	if len(ts.claims(t)) != 1 {
-		t.Fatal("the dry run repeated")
+	if w := serve(t, ts, http.MethodPut, "/resets/settings", `{"mode": "dry_run"}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("dry_run is no longer a mode: %d", w.Code)
 	}
 }
 
@@ -465,7 +477,7 @@ func TestSettingsAndChoicesAPI(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Settings.Mode != ModeDryRun || len(got.Providers) != 1 || len(got.Providers[0].Accounts) != 1 {
+	if got.Settings.Mode != ModeLive || len(got.Providers) != 1 || len(got.Providers[0].Accounts) != 1 {
 		t.Fatalf("%+v", got)
 	}
 	acct := got.Providers[0].Accounts[0]
@@ -703,7 +715,7 @@ func TestExecuteChecksTheJournalAgain(t *testing.T) {
 	if w := serve(t, ts, http.MethodPost, "/resets/claim", `{"authIndex": "acct-a", "grantId": "full-1", "requestId": "dash-1"}`); w.Code != http.StatusOK {
 		t.Fatal(w.Body)
 	}
-	ts.svc.execute(context.Background(), Candidate{AuthIndex: "acct-a", GrantID: "full-1", Trigger: "auto", Refill: 1}, ModeLive, decided)
+	ts.svc.execute(context.Background(), Candidate{AuthIndex: "acct-a", GrantID: "full-1", Trigger: "auto", Refill: 1}, decided)
 	if n := len(ts.api.sent()); n != 1 {
 		t.Fatalf("claims: %d", n)
 	}

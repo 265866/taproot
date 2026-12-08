@@ -13,20 +13,18 @@
     "mode_label": "Automatic use",
     "mode": {
       "off": "Off",
-      "dry_run": "Dry run",
       "live": "Live"
     },
     "mode_hint": {
-      "off": "Taproot never spends a reset on its own.",
-      "dry_run": "Taproot only reports what it would have spent.",
-      "live": "Taproot spends resets on its own when every account runs out."
+      "off": "Taproot never spends a reset on its own; Redeem spends one by hand.",
+      "live": "Taproot spends resets set to Use when out when every account runs out."
     },
     "mode_unknown": "The server reports a mode this dashboard doesn't know.",
     "live_confirm_title": "Turn on automatic resets?",
     "live_confirm": "Taproot will spend resets on its own when every account runs out, and spend any reset in its last hour if that still refills something. A spent reset can't be undone.",
     "live_confirm_button": "Turn on Live",
     "backstop": "Expiry backstop",
-    "backstop_hint": "Spends a reset shortly before it expires, if that still refills something useful.",
+    "backstop_hint": "In Live, the backstop also spends a reset shortly before it expires, if that still refills something useful.",
     "refresh": "Refresh grants",
     "refreshing": "Refreshing…",
     "refreshed": "Reset grants read again.",
@@ -37,7 +35,6 @@
     "settings_busy": "Another settings change is still saving. Try again in a moment.",
     "mode_saved": {
       "off": "Automatic resets are off.",
-      "dry_run": "Automatic resets are in dry run.",
       "live": "Automatic resets are live."
     },
     "plan_label": "Plan",

@@ -60,6 +60,7 @@ const (
 	claimUnknown   = "unknown"
 	claimSettled   = "settled"
 	claimAbandoned = "abandoned"
+	// claimSimulated is a 0.10 dry run's record; no new row has it.
 	claimSimulated = "simulated"
 	claimFailed    = "failed"
 )
@@ -106,9 +107,14 @@ func (r repo) loadSettings(ctx context.Context) (Settings, error) {
 	s.Margin = time.Duration(margin) * time.Minute
 	s.Lead = time.Duration(lead) * time.Minute
 	s.DailyCap = int(dailyCap)
-	if s.Mode != ModeOff && s.Mode != ModeDryRun && s.Mode != ModeLive {
-		log.WithField("mode", s.Mode).Warn("taproot resets: unknown stored mode; using dry run")
-		s.Mode = ModeDryRun
+	switch s.Mode {
+	case ModeOff, ModeLive:
+	case "dry_run":
+		// 0.10 had a dry run, its default; it is gone, and live took its place.
+		s.Mode = ModeLive
+	default:
+		log.WithField("mode", s.Mode).Warn("taproot resets: unknown stored mode; automatic use stays off")
+		s.Mode = ModeOff
 	}
 	return s, nil
 }

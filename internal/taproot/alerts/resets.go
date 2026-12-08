@@ -9,9 +9,7 @@ import (
 type ResetOutcome string
 
 const (
-	// ResetWouldUse is a dry run: the reset would have been used.
-	ResetWouldUse ResetOutcome = "would_use"
-	ResetUsed     ResetOutcome = "used"
+	ResetUsed ResetOutcome = "used"
 	// ResetRefused means Anthropic answered and spent nothing.
 	ResetRefused ResetOutcome = "refused"
 	// ResetUnknown means no answer settled the claim after every retry.
@@ -65,9 +63,6 @@ func resetMessage(n ResetNotice) Message {
 	var title, desc string
 	severity := SeverityInfo
 	switch n.Outcome {
-	case ResetWouldUse:
-		title = "Dry run: taproot would use a Claude reset"
-		desc = fmt.Sprintf("Taproot would have used **%s** on **%s** now. Nothing was spent, because resets are in dry-run mode. %s", grant, account, why)
 	case ResetUsed:
 		title = "Taproot used a Claude reset"
 		desc = fmt.Sprintf("%s used **%s** on **%s**. %s", how, grant, account, why)

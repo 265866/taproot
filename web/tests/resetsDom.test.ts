@@ -1,6 +1,7 @@
 /**
  * Drives the Resets page's mode control in a DOM (happy-dom): Live asks first and saves only once
- * confirmed, Off and Dry run save at once, and a save in flight holds the mode control and Save.
+ * confirmed, Off saves at once, there is no dry run, and a save in flight holds the mode control
+ * and Save.
  */
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
@@ -29,9 +30,9 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
-const overview = normalizeResetsOverview({
+const offOverview = normalizeResetsOverview({
   settings: {
-    mode: 'dry_run',
+    mode: 'off',
     backstop: true,
     marginMinutes: 10,
     leadMinutes: 30,
@@ -42,6 +43,11 @@ const overview = normalizeResetsOverview({
   providers: [{ provider: 'claude', burnPerHour: null, accounts: [] }],
   history: [],
 });
+const overview = offOverview;
+const liveOverview = {
+  ...offOverview,
+  settings: { ...offOverview.settings, mode: 'live' as const },
+};
 
 function mount(
   saveSettings: (update: ResetSettingsUpdate) => Promise<unknown>,
@@ -114,25 +120,28 @@ describe('the mode control', () => {
     const saved: ResetSettingsUpdate[] = [];
     const page = mount(async (update) => {
       saved.push(update);
-      return overview.settings;
-    });
+      return offOverview.settings;
+    }, liveOverview);
     await page.click(page.radio('Off'));
     expect(useNotificationStore.getState().confirmation.isOpen).toBe(false);
     expect(saved).toEqual([{ mode: 'off' }]);
     page.unmount();
   });
 
-  test('Dry run saves at once, without asking', async () => {
-    const saved: ResetSettingsUpdate[] = [];
-    const fromOff = { ...overview, settings: { ...overview.settings, mode: 'off' as const } };
-    const page = mount(async (update) => {
-      saved.push(update);
-      return fromOff.settings;
-    }, fromOff);
-    await page.click(page.radio('Dry run'));
-    expect(useNotificationStore.getState().confirmation.isOpen).toBe(false);
-    expect(saved).toEqual([{ mode: 'dry_run' }]);
+  test('offers only Off and Live, and reads an old dry_run mode as unknown', async () => {
+    const page = mount(async () => overview.settings);
+    const radios = [...page.container.querySelectorAll('[role="radio"]')].map((r) => r.textContent);
+    expect(radios.slice(0, 2)).toEqual(['Off', 'Live']);
+    expect(radios).not.toContain('Dry run');
     page.unmount();
+    const old = normalizeResetsOverview({
+      settings: { mode: 'dry_run' },
+      providers: [{ provider: 'claude' }],
+    });
+    const stale = mount(async () => old.settings, old);
+    expect(stale.container.querySelector('[aria-labelledby="resets-mode-label"]')).toBeNull();
+    expect(stale.container.textContent).toContain(en.resets.mode_unknown);
+    stale.unmount();
   });
 
   test('a save in flight holds the mode control and the Advanced Save', async () => {
@@ -142,8 +151,9 @@ describe('the mode control', () => {
       (update) =>
         new Promise((resolve) => {
           saved.push(update);
-          finish = () => resolve(overview.settings);
-        })
+          finish = () => resolve(offOverview.settings);
+        }),
+      liveOverview
     );
     await page.click(page.radio('Off'));
     const fieldset = page.radio('Live').closest('fieldset')!;
