@@ -26,6 +26,23 @@ Below the limits, **Resets** lists the resets Anthropic gave the account, one ro
 
 No reset moves the weekly reset day. When the account is at a limit, the reset that clears it comes first. When you hold two resets of a kind, its button uses the one that clears the fewest limits, then the one that expires first. Each button asks first and shows what will change. Only a clear answer from Anthropic settles a reset. When the answer is lost or unclear, the reset may have been spent, so the row offers **Retry the same claim** for 10 minutes, which resends the same request rather than spending another reset. **Details** lists every grant with its expiry.
 
+## Use resets automatically
+
+The **Resets** page spends a reset for you when every Claude account has run out, so a reset doesn't sit unused while clients are refused. It has a tab for each provider whose resets taproot manages, Claude for now.
+
+Each reset has one setting:
+
+- **Hold**: taproot spends it only if the expiry backstop would otherwise let it expire. Its Redeem button still works.
+- **Use when out**: taproot spends it when no Claude account can serve and none comes back on its own within the hour. **Until** limits this to the next 6 hours, 24 hours, or 3 days; after that the reset goes back to Hold, and Discord says it wasn't needed.
+
+Full and weekly resets start on **Use when out**, and Fable resets on **Hold**, because a Fable reset gives back only Fable's share of the week and lasts for months. When only the Fable limit is reached and clients ask for Fable, taproot uses a Fable reset set to Use when out, never a full one. Taproot waits while no client has sent a request in the last 10 minutes, spends at most one reset on its default setting a day, and never spends one that would give back less than the minimum refill (a fifth of a week by default), as when the week resets within the hour anyway. It may use a reset a few minutes before the last account runs out, at the current pace, so no request fails, when Anthropic allows that reset before the limit. Before it spends one, it reads every account's resets again, and it spends nothing while that read fails.
+
+When several resets could go, taproot first uses one that would otherwise expire before it's needed again, then the one whose refill can be used fully before its week resets. A reset refills the limit but keeps the weekly reset day, so a reset used the day before the week resets gives one day of quota.
+
+The **expiry backstop** spends a reset, whatever its setting, in the hour before it expires, when using it still gives back at least a fifth of a week before the week resets. A reset kept past its expiry is lost.
+
+The page starts in **Dry run**: taproot decides as it would and posts what it would have done to Discord, but spends nothing. Choose **Live** to let it spend resets. **Off** stops it deciding. The page's plan line says what taproot would do if Claude ran out now, and **History** lists every reset used, refused, or simulated, including the ones you redeemed.
+
 ## Upload an existing credential
 
 To move a credential from another proxy, select **Add account**, then **Upload auth file**, and choose its JSON file.

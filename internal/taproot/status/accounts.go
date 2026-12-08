@@ -53,6 +53,12 @@ func (a Account) Name() string {
 	return a.Label
 }
 
+// Classify is accountsFrom for other modules, so the resets module judges an
+// account serving or cooling by the same rule as the Dashboard.
+func Classify(auths []*coreauth.Auth, latest []ingest.QuotaObservation, now time.Time) []Account {
+	return accountsFrom(auths, latest, now)
+}
+
 // accountsFrom classifies the credentials the auth manager lists. latest is
 // the newest quota observation of each window: an account-wide window at its
 // limit makes the account cooling until that window resets.

@@ -24,6 +24,7 @@ import (
 	"github.com/265866/taproot/internal/taproot/egress"
 	"github.com/265866/taproot/internal/taproot/ingest"
 	"github.com/265866/taproot/internal/taproot/reqlog"
+	"github.com/265866/taproot/internal/taproot/resets"
 	"github.com/265866/taproot/internal/taproot/routing"
 	"github.com/265866/taproot/internal/taproot/settings"
 	"github.com/265866/taproot/internal/taproot/status"
@@ -288,6 +289,11 @@ func setup(ctx context.Context, cfg *config.Config, upstreamConfigPath string) (
 	guard.AttachRequests(access.NewRequests(db, func(n access.RequestNotice) {
 		notify.AccessRequested(alerts.AccessRequest{NodeID: n.NodeID, Name: n.Name, Login: n.Login, Client: n.Client, At: n.At})
 	}))
+	resetGrants, err := resets.New(db, usage, notify)
+	if err != nil {
+		return nil, nil, fmt.Errorf("taproot resets: %w", err)
+	}
+	resetGrants.UseProxy(providerProxy)
 	editable, err := settings.New(settings.Deps{
 		Access:        guard,
 		AccessEnabled: tp.Access.Enabled == nil || *tp.Access.Enabled,
@@ -321,6 +327,7 @@ func setup(ctx context.Context, cfg *config.Config, upstreamConfigPath string) (
 	notify.Start(ctx)
 	editable.Start(ctx)
 	state.Start(ctx)
+	resetGrants.Start(ctx)
 	guard.MonitorTailscaled(ctx, func(n access.TailscaledNotice) {
 		notify.Tailscaled(alerts.TailscaledOutage{Socket: n.Socket, Down: n.Down, Since: n.Since, At: n.At, Err: n.Err, StaleSocket: n.StaleSocket})
 		state.Tailscaled(n)
@@ -341,6 +348,7 @@ func setup(ctx context.Context, cfg *config.Config, upstreamConfigPath string) (
 				usage.AttachAuthManager(h.AuthManager)
 				notify.AttachAuthManager(h.AuthManager)
 				state.AttachAuthManager(h.AuthManager)
+				resetGrants.AttachAuthManager(h.AuthManager)
 				plugins.attach(h)
 				accounts.attach(h.AuthManager)
 			}
@@ -352,6 +360,7 @@ func setup(ctx context.Context, cfg *config.Config, upstreamConfigPath string) (
 			editable.Routes(group)
 			notify.Routes(group)
 			state.Routes(group)
+			resetGrants.Routes(group)
 		}),
 	}
 	if factory := logs.LoggerFactory(); factory != nil {
