@@ -2,7 +2,6 @@ package management
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +16,7 @@ import (
 	"github.com/265866/taproot/internal/runtime/executor"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/proxyutil"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 )

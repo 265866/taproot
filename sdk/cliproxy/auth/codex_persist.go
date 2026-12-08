@@ -2,12 +2,12 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/265866/taproot/internal/auth/codex"
+	"github.com/MoeForge/moego/json"
 )
 
 // IsCodexAuthRecord reports whether auth represents a Codex credential record.

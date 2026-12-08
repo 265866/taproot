@@ -2,7 +2,6 @@ package management
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/265866/taproot/internal/pluginhost"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

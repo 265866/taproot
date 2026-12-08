@@ -2,7 +2,6 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -13,6 +12,7 @@ import (
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	sdktranslator "github.com/265866/taproot/sdk/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/gorilla/websocket"
 )
 

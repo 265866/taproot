@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -22,6 +21,7 @@ import (
 	"github.com/265866/taproot/internal/watcher/diff"
 	"github.com/265866/taproot/internal/watcher/synthesizer"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 )
 

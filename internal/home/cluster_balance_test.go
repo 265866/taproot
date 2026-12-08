@@ -2,7 +2,6 @@ package home
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 )
 
 func balanceTestRedisReply(args []string) string {

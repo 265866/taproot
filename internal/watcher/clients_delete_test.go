@@ -2,7 +2,6 @@ package watcher
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"github.com/265866/taproot/internal/config"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestAuthDeleteFileRemovalClassification(t *testing.T) {

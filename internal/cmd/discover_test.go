@@ -3,7 +3,6 @@ package cmd
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/265866/taproot/internal/discovery"
+	"github.com/MoeForge/moego/json"
 )
 
 type fakeBrowser struct {

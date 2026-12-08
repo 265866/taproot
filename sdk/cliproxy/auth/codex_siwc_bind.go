@@ -3,7 +3,6 @@ package auth
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"github.com/265866/taproot/internal/auth/codex"
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/util"
+	"github.com/MoeForge/moego/json"
 )
 
 // BindCodexSIWC explicitly replaces the SIWC partition of an existing file-backed

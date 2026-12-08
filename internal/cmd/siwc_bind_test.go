@@ -1,13 +1,13 @@
 package cmd
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/265866/taproot/internal/auth/codex"
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestResolveSIWCBindPath(t *testing.T) {

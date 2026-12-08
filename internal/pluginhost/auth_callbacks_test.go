@@ -2,7 +2,6 @@ package pluginhost
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/pluginabi"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 )
 
 type memoryAuthStorage struct {

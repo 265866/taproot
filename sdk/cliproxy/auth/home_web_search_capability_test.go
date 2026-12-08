@@ -1,10 +1,10 @@
 package auth
 
 import (
-	"encoding/json"
 	"testing"
 
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestHomeDispatchWebSearchCapability(t *testing.T) {

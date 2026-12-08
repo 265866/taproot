@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	management "github.com/265866/taproot/internal/api/handlers/management"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestDevinOAuthRoutes(t *testing.T) {

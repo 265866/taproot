@@ -2,7 +2,6 @@ package pluginhost
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	coreexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/265866/taproot/sdk/pluginapi"
 	sdktranslator "github.com/265866/taproot/sdk/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 

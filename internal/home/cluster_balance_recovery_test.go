@@ -2,7 +2,6 @@ package home
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 	"github.com/redis/go-redis/v9"
 )
 

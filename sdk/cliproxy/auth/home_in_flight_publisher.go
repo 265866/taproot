@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	internalconfig "github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/home"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
+	"github.com/MoeForge/moego/json"
 	log "github.com/sirupsen/logrus"
 )
 

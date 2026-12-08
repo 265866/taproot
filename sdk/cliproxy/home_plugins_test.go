@@ -3,7 +3,6 @@ package cliproxy
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -21,6 +20,7 @@ import (
 	"github.com/265866/taproot/internal/pluginhost"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	sdkpluginstore "github.com/265866/taproot/sdk/pluginstore"
+	"github.com/MoeForge/moego/json"
 	"gopkg.in/yaml.v3"
 )
 

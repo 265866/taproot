@@ -10,7 +10,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -24,6 +23,7 @@ import (
 
 	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/base64"
+	"github.com/MoeForge/moego/json"
 )
 
 const (

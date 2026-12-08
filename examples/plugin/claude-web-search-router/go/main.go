@@ -57,7 +57,6 @@ import "C"
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -66,6 +65,7 @@ import (
 
 	"github.com/265866/taproot/sdk/pluginabi"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"gopkg.in/yaml.v3"
 )
 

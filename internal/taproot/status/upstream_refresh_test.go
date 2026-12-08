@@ -42,7 +42,9 @@ func TestUpstreamClaudeRefreshRefusal(t *testing.T) {
 		failing   bool
 		reason    string
 	}{
-		{"token valid, refused once", expiredGrant, 4 * time.Hour, 1, StateServing, false, ""},
+		// Upstream treats Anthropic's "Refresh token expired" as final, so one
+		// refusal already needs a sign-in; the account serves until its token expires.
+		{"token valid, refused once", expiredGrant, 4 * time.Hour, 1, StateServing, true, "The login expired"},
 		{"token valid, refused twice", expiredGrant, 4 * time.Hour, 2, StateServing, true, "The login expired"},
 		{"token expired, refused twice", expiredGrant, -time.Hour, 2, StateSignedOut, false, "The login expired"},
 		{"token expired, forbidden once", forbidden, -time.Hour, 1, StateSignedOut, false, ""},
@@ -70,8 +72,8 @@ func TestUpstreamClaudeRefreshRefusal(t *testing.T) {
 				}
 			}
 			auths := m.List()
-			if len(auths) != 1 || auths[0].RequiresSignIn {
-				t.Fatalf("upstream now marks the credential RequiresSignIn, so LoginBroken's extra cases may be unneeded: %+v", auths)
+			if len(auths) != 1 {
+				t.Fatalf("auths = %+v", auths)
 			}
 			accounts := accountsFrom(auths, nil, time.Now())
 			if len(accounts) != 1 {

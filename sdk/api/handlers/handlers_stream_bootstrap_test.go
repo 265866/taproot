@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +20,7 @@ import (
 	coreexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	sdkconfig "github.com/265866/taproot/sdk/config"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

@@ -2,11 +2,11 @@ package management
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

@@ -1,7 +1,6 @@
 package executor
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	sdktranslator "github.com/265866/taproot/sdk/translator"
 	_ "github.com/265866/taproot/sdk/translator/builtin"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 
@@ -92,6 +92,12 @@ func TestIssue7000AntigravityClaudeStructuredOutputUsesPromptAndAutoTools(t *tes
 						}
 					}
 
+					if request.Get("systemInstruction.role").String() != "user" {
+						t.Errorf("system instruction role = %q, want user", request.Get("systemInstruction.role").String())
+					}
+					if got := len(request.Get("systemInstruction.parts").Array()); got != 1 {
+						t.Errorf("system instruction parts = %d, want 1", got)
+					}
 					var systemText strings.Builder
 					for _, part := range request.Get("systemInstruction.parts").Array() {
 						systemText.WriteString(part.Get("text").String())

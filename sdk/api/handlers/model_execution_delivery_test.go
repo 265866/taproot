@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/265866/taproot/internal/clienterror"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	coreexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/265866/taproot/sdk/cliproxy/usage"
@@ -95,10 +97,14 @@ func TestExecuteModelStreamCanceledBeforeFirstChunkCompletesAsCanceled(t *testin
 		ctx, cancel := context.WithCancel(context.Background())
 		cancelCurrent = cancel
 		result, errMsg := h.ExecuteModelStream(ctx, req)
-		if errMsg != nil {
-			t.Fatalf("round %d: ExecuteModelStream() error = %+v", round, errMsg)
+		if errMsg == nil {
+			t.Fatalf("round %d: ExecuteModelStream() error = nil, want 499 cancellation error", round)
 		}
-		for range result.Chunks {
+		if errMsg.StatusCode != clienterror.StatusClientClosedRequest || !errors.Is(errMsg.Error, context.Canceled) {
+			t.Fatalf("round %d: ExecuteModelStream() error = %+v, want 499/context.Canceled", round, errMsg)
+		}
+		if result.Chunks != nil {
+			t.Fatalf("round %d: result.Chunks != nil on canceled startup", round)
 		}
 		completion := <-completions
 		if completion.Outcome != pluginapi.RequestCompletionCanceled {

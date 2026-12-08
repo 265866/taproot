@@ -3,7 +3,6 @@ package home
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -14,6 +13,7 @@ import (
 
 	internalconfig "github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
+	"github.com/MoeForge/moego/json"
 )
 
 func concurrencyReleaseFrameFromFixture(t *testing.T) ConcurrencyReleaseFrame {

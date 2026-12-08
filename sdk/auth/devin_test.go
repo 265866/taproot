@@ -3,7 +3,6 @@ package auth
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 
 	devinauth "github.com/265866/taproot/internal/auth/devin"
 	"github.com/265866/taproot/internal/config"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestDevinAuthenticatorProviderAndRefreshLead(t *testing.T) {

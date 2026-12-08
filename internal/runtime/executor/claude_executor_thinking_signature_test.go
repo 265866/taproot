@@ -2,11 +2,11 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 
 	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/ojson"

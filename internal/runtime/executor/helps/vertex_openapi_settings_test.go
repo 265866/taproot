@@ -1,13 +1,13 @@
 package helps
 
 import (
-	"encoding/json"
 	"strconv"
 	"testing"
 
 	"github.com/265866/taproot/internal/config"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestShouldExecuteVertexOpenAPIForRequest_ModelSettings(t *testing.T) {

@@ -2,12 +2,12 @@ package translator
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
 	translatorapi "github.com/265866/taproot/internal/translator/translator"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 

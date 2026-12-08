@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	internalconfig "github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 type fixtureHomeDispatcher struct {

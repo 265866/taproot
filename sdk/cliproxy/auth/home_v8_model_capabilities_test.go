@@ -1,13 +1,13 @@
 package auth
 
 import (
-	"encoding/json"
 	"testing"
 
 	internalconfig "github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestHomeV8ModelCapabilitiesAndLegacyPayload(t *testing.T) {

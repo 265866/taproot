@@ -3,13 +3,13 @@ package diff
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"sort"
 	"strings"
 
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/modelconfig"
 	"github.com/265866/taproot/internal/registry"
+	"github.com/MoeForge/moego/json"
 )
 
 // ComputeOpenAICompatModelsHash returns a stable hash for OpenAI-compat models.

@@ -2,7 +2,6 @@ package cliproxy
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync"
 	"testing"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/265866/taproot/internal/home"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestServiceNormalReplacementDrainsAndFlushesAccountedExecution(t *testing.T) {

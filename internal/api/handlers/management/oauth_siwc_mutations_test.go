@@ -2,13 +2,13 @@ package management
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestSIWCFileMutationRejectsLateExchange(t *testing.T) {

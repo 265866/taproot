@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/MoeForge/moego/json"
 )
 
 type retryContractHomeDispatcher struct {
@@ -25,6 +25,7 @@ type retryContractHomeDispatcher struct {
 	excluded         [][]string
 	metadata         map[string]any
 	requestRetry     *int
+	selectionID      string
 	websocket        bool
 	exhaustedPayload []byte
 	exhaustedErr     error
@@ -213,6 +214,7 @@ func (d *retryContractHomeDispatcher) RPopAuthWithConstraints(_ context.Context,
 		}
 		return json.Marshal(homeAuthDispatchResponse{
 			RequestRetry: d.requestRetry,
+			SelectionID:  d.selectionID,
 			Auth: Auth{
 				ID:         authID,
 				Provider:   "home-retry-contract",

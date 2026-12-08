@@ -2,10 +2,11 @@ package helps
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"github.com/MoeForge/moego/base64"
 	"math"
+
+	"github.com/MoeForge/moego/base64"
+	"github.com/MoeForge/moego/json"
 
 	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"

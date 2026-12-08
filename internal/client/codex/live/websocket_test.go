@@ -1,7 +1,6 @@
 package live
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 )

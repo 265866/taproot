@@ -1,13 +1,13 @@
 package common
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
 	applypatch "github.com/265866/taproot/internal/client/codex/apply-patch"
+	"github.com/MoeForge/moego/json"
 
 	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"

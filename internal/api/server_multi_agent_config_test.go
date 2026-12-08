@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,6 +8,7 @@ import (
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/home"
 	"github.com/265866/taproot/internal/registry"
+	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 )
 

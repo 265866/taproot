@@ -3,7 +3,6 @@ package cliproxy
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/265866/taproot/internal/home"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
+	"github.com/MoeForge/moego/json"
 )
 
 // rebalanceAdmissionHome controls subscription migration and the delivery of an issued RPOP.

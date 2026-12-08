@@ -10,8 +10,10 @@ import (
 	"strings"
 
 	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/runtime/executor/helps"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
 	log "github.com/sirupsen/logrus"
 )
@@ -269,6 +271,14 @@ func (e *CodexWebsocketsExecutor) InterruptExecutionSession(ctx context.Context,
 	}
 	if !authEnabled {
 		return fmt.Errorf("websocket credential is no longer enabled")
+	}
+	if ojson.GetBytesNoCopy(payload, "client_metadata").Exists() {
+		doc := ojson.NewDoc(payload)
+		helps.StripCodexSessionInstructionMarker(doc, sdktranslator.FormatOpenAIResponse)
+		payload = doc.Bytes()
+		if errMarker := helps.ValidateCodexSessionInstructionMarker(payload, sdktranslator.FormatOpenAIResponse); errMarker != nil {
+			return errMarker
+		}
 	}
 	if errWrite := writeCodexWebsocketMessage(sess, conn, payload); errWrite != nil {
 		return errWrite

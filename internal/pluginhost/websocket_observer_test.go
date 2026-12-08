@@ -3,11 +3,11 @@ package pluginhost
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/265866/taproot/sdk/pluginabi"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 )
 
 type testWebSocketObserverFunc func(context.Context, pluginapi.WebSocketResponseEvent) error

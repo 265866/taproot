@@ -3,7 +3,6 @@ package logging
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/265866/taproot/internal/interfaces"
+	"github.com/MoeForge/moego/json"
 )
 
 type stubHomeRequestLogClient struct {

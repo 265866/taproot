@@ -2,13 +2,13 @@ package common_test
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"testing"
 
 	chat "github.com/265866/taproot/internal/translator/claude/openai/chat-completions"
 	responses "github.com/265866/taproot/internal/translator/claude/openai/responses"
 	"github.com/265866/taproot/internal/util"
+	"github.com/MoeForge/moego/json"
 )
 
 func TestClaudeNativeResponseNonStreamModelAndContent(t *testing.T) {

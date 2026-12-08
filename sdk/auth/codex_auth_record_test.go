@@ -1,10 +1,11 @@
 package auth
 
 import (
-	"encoding/json"
-	"github.com/MoeForge/moego/base64"
 	"strings"
 	"testing"
+
+	"github.com/MoeForge/moego/base64"
+	"github.com/MoeForge/moego/json"
 
 	"github.com/265866/taproot/internal/auth/codex"
 )

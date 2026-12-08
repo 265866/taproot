@@ -1,13 +1,13 @@
 package pluginhost
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/internal/thinking"
 	_ "github.com/265866/taproot/internal/thinking/provider/claude"
 	"github.com/265866/taproot/sdk/pluginapi"
+	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 )
 

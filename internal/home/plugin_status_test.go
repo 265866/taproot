@@ -2,12 +2,12 @@ package home
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/265866/taproot/internal/homeplugins"
+	"github.com/MoeForge/moego/json"
 )
 
 type recordingPluginStatusClient struct {

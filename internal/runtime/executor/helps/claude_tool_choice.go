@@ -6,7 +6,10 @@ import (
 	"github.com/265866/taproot/internal/thinking"
 	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"
+	"github.com/MoeForge/moego/regexp"
 )
+
+var claude55Model = regexp.MustCompile(`^claude-(opus|sonnet)-5-5(?:-(high|reasoning))?(?:-[0-9]{8})?(?:\[[^\[\]]+\])?$`)
 
 // NormalizeClaudeToolChoice downgrades forced tool use on Claude 5.5 to auto.
 // Use the routed upstream model, not the payload model, and run before thinking

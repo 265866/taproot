@@ -2,7 +2,6 @@ package cliproxy
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"github.com/265866/taproot/internal/registry"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/config"
+	"github.com/MoeForge/moego/json"
 )
 
 func resetAntigravityCapabilityCache() {
@@ -93,6 +93,8 @@ func TestAntigravityCapabilityProbe_AccountAndProjectIsolation(t *testing.T) {
 	defer server.Close()
 	svc := &Service{cfg: &config.Config{}}
 	a, b := antigravityTestAuth("a", server.URL), antigravityTestAuth("b", server.URL)
+	a.Metadata["refresh_token"] = "refresh-a"
+	b.Metadata["refresh_token"] = "refresh-b"
 	for _, auth := range []*coreauth.Auth{a, b, a, b} {
 		hints := svc.fetchAntigravityModelCapabilityHintsForAuth(t.Context(), auth)
 		if len(hints.ModelIDs) != 1 {
@@ -177,6 +179,8 @@ func TestAntigravityCapabilityProbe_FailuresAreAccountScoped(t *testing.T) {
 			svc := &Service{cfg: &config.Config{}}
 			bad := antigravityTestAuth("bad", server.URL)
 			good := antigravityTestAuth("good", server.URL)
+			bad.Metadata["refresh_token"] = "refresh-bad"
+			good.Metadata["refresh_token"] = "refresh-good"
 			if hints := svc.fetchAntigravityModelCapabilityHintsForAuth(t.Context(), bad); hints.ModelIDs != nil {
 				t.Fatal("error treated as empty catalog")
 			}
@@ -188,7 +192,12 @@ func TestAntigravityCapabilityProbe_FailuresAreAccountScoped(t *testing.T) {
 				t.Fatalf("calls=%d", calls.Load())
 			}
 			bad.Metadata["access_token"] = "refreshed"
-			if hints := svc.fetchAntigravityModelCapabilityHintsForAuth(t.Context(), bad); len(hints.ModelIDs) != 1 {
+			hints := svc.fetchAntigravityModelCapabilityHintsForAuth(t.Context(), bad)
+			if status == http.StatusForbidden {
+				if hints.ModelIDs != nil || calls.Load() != 2 {
+					t.Fatalf("403 backoff reset on token rotation: hints=%v calls=%d", hints, calls.Load())
+				}
+			} else if len(hints.ModelIDs) != 1 {
 				t.Fatal("new token blocked")
 			}
 		})
