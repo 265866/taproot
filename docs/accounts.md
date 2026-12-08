@@ -41,7 +41,7 @@ When several resets could go, taproot first uses one that would otherwise expire
 
 The **expiry backstop** spends a reset, whatever its setting, in the hour before it expires, when using it still gives back at least a fifth of a week before the week resets. A reset kept past its expiry is lost.
 
-The page starts in **Dry run**: taproot decides as it would and posts what it would have done to Discord, but spends nothing. Choose **Live** to let it spend resets. **Off** stops it deciding. The page's plan line says what taproot would do if Claude ran out now, and **History** lists every reset used, refused, or simulated, including the ones you redeemed.
+**Automatic use** is **Live** unless you turn it **Off**, which stops taproot from spending any reset on its own; Redeem still works. The page's plan line says what taproot would do if Claude ran out now, and **History** lists every reset used or refused, including the ones you redeemed.
 
 ## Upload an existing credential
 

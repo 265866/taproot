@@ -369,7 +369,7 @@ func (s *Service) tick(ctx context.Context) {
 			return
 		}
 	}
-	s.execute(ctx, *plan.Fire, in.Settings.Mode, in.Now)
+	s.execute(ctx, *plan.Fire, in.Now)
 }
 
 // readable reports whether a credential's grants can be read: enabled, and
@@ -593,13 +593,13 @@ func (s *Service) input(ctx context.Context, now time.Time) (Input, error) {
 	}
 	s.mu.Unlock()
 
-	dry := in.Settings.Mode == ModeDryRun
 	for _, c := range claims {
-		if c.DryRun != dry {
+		// 0.10's dry-run records spent nothing.
+		if c.DryRun {
 			continue
 		}
 		key := grantKey(c.AuthIndex, c.GrantID)
-		if c.State == claimSimulated || (c.State == claimSettled && (c.Result == "reset" || c.Result == "already_used")) {
+		if c.State == claimSettled && (c.Result == "reset" || c.Result == "already_used") {
 			in.Recent[key] = true
 		}
 		refusedClaim := c.State == claimSettled && c.Result != "reset" && c.Result != "already_used"
@@ -910,7 +910,7 @@ func (s *Service) announceExpiredChoices(ctx context.Context, now time.Time) {
 func (s *Service) grantUsed(authIndex, grantID string, claims []claimRecord) bool {
 	for _, c := range claims {
 		if c.AuthIndex == authIndex && c.GrantID == grantID &&
-			(c.State == claimSimulated || c.State == claimUnknown || c.State == claimAbandoned || (c.State == claimSettled && (c.Result == "reset" || c.Result == "already_used"))) {
+			!c.DryRun && (c.State == claimUnknown || c.State == claimAbandoned || (c.State == claimSettled && (c.Result == "reset" || c.Result == "already_used"))) {
 			return true
 		}
 	}
@@ -968,10 +968,10 @@ func newRequestID() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// execute spends, or in a dry run records, the reset the engine chose at
+// execute spends the reset the engine chose at
 // decidedAt. Under fireMu it checks the journal again: a claim sent since the
 // decision, such as a manual redeem, may already have answered the outage.
-func (s *Service) execute(ctx context.Context, cand Candidate, mode string, decidedAt time.Time) {
+func (s *Service) execute(ctx context.Context, cand Candidate, decidedAt time.Time) {
 	s.fireMu.Lock()
 	defer s.fireMu.Unlock()
 	a := s.findAuth(cand.AuthIndex)
@@ -993,18 +993,6 @@ func (s *Service) execute(ctx context.Context, cand Candidate, mode string, deci
 	}
 	rec := claimRecord{RequestID: requestID, AuthIndex: cand.AuthIndex, AccountLabel: account, GrantID: cand.GrantID, GrantLabel: grant,
 		Trigger: cand.Trigger, ByDefault: cand.Default, Refill: cand.Refill, Detail: cand.Reason, CreatedAt: now, UpdatedAt: now}
-	weekResets := s.weekResets(cand.AuthIndex)
-	if mode == ModeDryRun {
-		rec.DryRun, rec.State = true, claimSimulated
-		if _, errInsert := s.repo.insertClaim(ctx, rec); errInsert != nil {
-			log.WithError(errInsert).Warn("taproot resets: record dry run")
-			return
-		}
-		log.WithFields(log.Fields{"auth_index": cand.AuthIndex, "grant": cand.GrantID, "trigger": cand.Trigger}).Info("taproot resets: dry run would use a reset")
-		s.notify.Reset(alerts.ResetNotice{Outcome: alerts.ResetWouldUse, Trigger: cand.Trigger, AccountLabel: account, GrantLabel: grant, Why: cand.Reason,
-			Refill: cand.Refill, WeekResetsAt: weekResets, Key: "reset:" + requestID, At: now})
-		return
-	}
 	org, err := s.organization(ctx, a)
 	if err != nil {
 		rec.State, rec.Detail = claimFailed, "Couldn't read the account's organization, so nothing was sent."

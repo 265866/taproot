@@ -302,8 +302,8 @@ func (s *Service) handleSettings(c *gin.Context) {
 	next := s.settings
 	s.mu.Unlock()
 	if body.Mode != nil {
-		if *body.Mode != ModeOff && *body.Mode != ModeDryRun && *body.Mode != ModeLive {
-			writeError(c, http.StatusBadRequest, "invalid_body", `mode: want "off", "dry_run", or "live"`)
+		if *body.Mode != ModeOff && *body.Mode != ModeLive {
+			writeError(c, http.StatusBadRequest, "invalid_body", `mode: want "off" or "live"`)
 			return
 		}
 		next.Mode = *body.Mode

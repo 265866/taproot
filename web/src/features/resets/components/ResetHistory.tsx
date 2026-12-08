@@ -15,7 +15,10 @@ const STATE_TAG: Record<string, string> = {
   failed: styles.tagWarning,
 };
 
-/** Every claim taproot made or simulated, newest first as the server sends them. */
+/**
+ * Every claim taproot made, newest first as the server sends them. Rows written by taproot 0.10.x
+ * can be dry-run simulations; they keep their Dry run tag and Simulated state.
+ */
 export function ResetHistory({ history, now }: { history: ResetHistoryEntry[]; now: number }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();

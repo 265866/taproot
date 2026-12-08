@@ -62,15 +62,14 @@ func mustNotFire(t *testing.T, p Plan, state string) {
 	}
 }
 
-func TestOffAndDryRun(t *testing.T) {
+func TestOff(t *testing.T) {
 	in := baseInput(account("a", 1, 100, 50, weekly("g", 50)))
 	in.Settings.Mode = ModeOff
 	mustNotFire(t, Decide(in), "off")
-	in.Settings.Mode = ModeDryRun
-	p := Decide(in)
-	mustFire(t, p, "a", "g")
-	if !strings.Contains(p.Line, "would use") {
-		t.Fatalf("dry run line should say would use: %s", p.Line)
+	in.Settings.Mode = ModeLive
+	mustFire(t, Decide(in), "a", "g")
+	if DefaultSettings().Mode != ModeLive {
+		t.Fatal("automatic use starts live")
 	}
 }
 

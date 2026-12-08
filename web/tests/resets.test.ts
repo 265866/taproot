@@ -43,7 +43,7 @@ const grant = {
 
 const body = {
   settings: {
-    mode: 'dry_run',
+    mode: 'live',
     backstop: true,
     marginMinutes: 10,
     leadMinutes: 60,
@@ -247,6 +247,12 @@ describe('the /resets normalizer', () => {
     expect(overview.at).toBeNull();
   });
 
+  test('dry run is no longer a mode, so it reads as unknown', () => {
+    expect(normalizeResetsOverview({ settings: { mode: 'dry_run' } }).settings.mode).toBeNull();
+    expect(normalizeResetsOverview({ settings: { mode: 'off' } }).settings.mode).toBe('off');
+    expect(normalizeResetsOverview({ settings: { mode: 'live' } }).settings.mode).toBe('live');
+  });
+
   test('a body that is not an object reads as empty', () => {
     for (const raw of [null, 'oops', [], 7]) {
       const overview = normalizeResetsOverview(raw);
@@ -425,6 +431,13 @@ describe('the Claude tab', () => {
   test('shows the plan, the account, its grants, and the history with emails masked', () => {
     const html = render();
     expect(html).not.toContain('alice@example.com');
+    const modes = [...html.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    expect(modes.slice(0, 2)).toEqual(['Off', 'Live']);
+    expect(html).toContain(
+      'Taproot spends resets set to Use when out when every account runs out.'
+    );
+    expect(html).not.toContain('only reports what it would have spent');
+    // A history row written by 0.10.x keeps its Dry run tag and Simulated state.
     expect(html).toContain('Dry run');
     expect(html).toContain('Waiting');
     expect(html).toContain('Weekly 88% used');
