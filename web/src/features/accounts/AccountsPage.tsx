@@ -279,6 +279,16 @@ export function AccountsPage() {
     setManageOpen(true);
   };
 
+  // `?manage=<auth index>`, as the Resets page links: open that account's sheet once. An account
+  // that isn't there closes it again through `managedGone`.
+  const manageLink = readAccountsLink(searchParams).manage;
+  useEffect(() => {
+    if (!manageLink) return;
+    setManageKey(manageLink);
+    setManageOpen(true);
+    clearDeepLink();
+  }, [clearDeepLink, manageLink]);
+
   const tabFilter = activeTab === 'all' ? 'all' : normalizeProviderKey(activeTab);
   const scope = activeTab === 'all' ? null : getTypeLabel(t, activeTab);
   const deleteMatching = (problemOnly: boolean, disabledOnly: boolean) =>

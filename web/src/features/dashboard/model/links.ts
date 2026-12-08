@@ -47,6 +47,11 @@ export function accountsLink(provider?: string): string {
   return provider ? withQuery(ROUTES.accounts, new URLSearchParams({ provider })) : ROUTES.accounts;
 }
 
+/** Accounts on the account's provider tab, with its Manage sheet open. */
+export function manageAccountLink(provider: string, authIndex: string): string {
+  return withQuery(ROUTES.accounts, new URLSearchParams({ provider, manage: authIndex }));
+}
+
 /** Accounts, with the provider's sign-in started as Add account starts it. */
 export function signInLink(provider: string): string {
   return withQuery(ROUTES.accounts, new URLSearchParams({ signIn: provider }));
