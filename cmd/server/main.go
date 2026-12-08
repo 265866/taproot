@@ -841,12 +841,11 @@ func run() (exitStatus int) {
 				log.Errorf("taproot setup failed: %v", errTaproot)
 				return 1
 			}
+			defer shutdownTaproot()
 			serverOptions = append(serverOptions, taprootOptions...)
 			managementasset.StartAutoUpdater(context.Background(), configFilePath)
 			registry.SetLocalModelCatalogs(localModel)
-			errStart := cmd.StartServiceWithPluginHost(cfg, configFilePath, password, pluginHost, serverOptions...)
-			shutdownTaproot()
-			if errStart != nil {
+			if errStart := cmd.StartServiceWithPluginHost(cfg, configFilePath, password, pluginHost, serverOptions...); errStart != nil {
 				if log.StandardLogger().Out != os.Stderr {
 					_, _ = fmt.Fprintf(os.Stderr, "proxy service error: %v\n", errStart)
 				}
