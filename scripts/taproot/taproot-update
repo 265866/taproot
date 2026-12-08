@@ -263,12 +263,16 @@ restarts() { systemctl --user show -p NRestarts --value "$unit" 2>/dev/null || t
 # fails when the unit restarts it, as after a crash, when the container stops
 # or runs another image, or when the health URL fails three checks in a row.
 stays_healthy() {
-	local want=$1 before deadline state failures=0
+	local want=$1 before now deadline state failures=0
 	before=$(restarts)
 	deadline=$(($(date +%s) + health_settle))
 	while (($(date +%s) < deadline)); do
 		sleep "$HEALTH_INTERVAL"
-		[[ $(restarts) == "$before" ]] || return 1
+		# A failed read gives no count; it is not a restart, and the first count
+		# read becomes the baseline.
+		now=$(restarts)
+		[[ -n $before ]] || before=$now
+		[[ -z $now || $now == "$before" ]] || return 1
 		state=$(podman container inspect --format '{{.State.Running}} {{.Image}}' "$container" 2>/dev/null || true)
 		[[ $state == "true $want" ]] || return 1
 		if curl -fsS -o /dev/null --max-time "$HEALTH_INTERVAL" "$health_url" 2>/dev/null; then

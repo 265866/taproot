@@ -292,3 +292,28 @@ func TestHTTPRoutes(t *testing.T) {
 		}
 	}
 }
+
+// A local failure the middleware passes with the upstream errors reaches the
+// detail view as a response error, not as an upstream error response.
+func TestDetailSeparatesLocalErrors(t *testing.T) {
+	h := newHarness(t, Config{})
+	ts := time.Date(2026, 11, 2, 11, 26, 52, 0, time.UTC)
+	local := logging.NewDeferredAPICapture()
+	local.RecordResponseError(errors.New("read tcp 192.0.2.1:443: connection reset by peer"))
+	errs := append(local.ResponseDiagnostics(), &interfaces.ErrorMessage{StatusCode: 529, Error: errors.New("overloaded")})
+	const id = "0190a0b0-0000-7000-8000-00000000c0b1"
+	if err := h.logs.logger.LogRequest("/v1/messages", "POST", map[string][]string{"Content-Type": {"application/json"}}, []byte(`{}`), 502, nil, nil, nil, []byte("=== API REQUEST 1 ===\n"), nil, nil, errs, id, ts, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	h.flush()
+	d, err := h.logs.Get(context.Background(), id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Response.Errors) != 1 || !strings.Contains(d.Response.Errors[0], "connection reset by peer") {
+		t.Fatalf("response errors = %q, want the local failure", d.Response.Errors)
+	}
+	if len(d.Upstream.Errors) != 1 || d.Upstream.Errors[0].Status != 529 {
+		t.Fatalf("upstream errors = %+v, want only the 529", d.Upstream.Errors)
+	}
+}

@@ -60,6 +60,9 @@ type DetailResponse struct {
 	Status  int                 `json:"status"`
 	Headers map[string][]string `json:"headers"`
 	Body    string              `json:"body"`
+	// Errors are local failures before or during the response, such as a
+	// dropped connection to the provider.
+	Errors []string `json:"errors,omitempty"`
 }
 
 // DetailUpstream holds the executor-formatted sections verbatim; each can hold
@@ -384,7 +387,7 @@ func (l *Logs) Get(ctx context.Context, requestID string, inline bool) (*Detail,
 	return &Detail{
 		Meta:     m,
 		Request:  DetailRequest{Method: fm.Method, URL: fm.URL, Headers: nonNil(fm.RequestHeaders), Body: section(secRequestBody)},
-		Response: DetailResponse{Status: fm.Status, Headers: nonNil(fm.ResponseHeaders), Body: section(secResponseBody)},
+		Response: DetailResponse{Status: fm.Status, Headers: nonNil(fm.ResponseHeaders), Body: section(secResponseBody), Errors: fm.Diagnostics},
 		Upstream: DetailUpstream{
 			Request:              section(secAPIRequest),
 			Response:             section(secAPIResponse),

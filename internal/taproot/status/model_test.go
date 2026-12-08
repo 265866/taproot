@@ -592,11 +592,11 @@ func TestLoginReasonInPlainEnglish(t *testing.T) {
 	}
 }
 
-// claudeRefreshExpired is a Claude credential as upstream leaves it after
+// claudeRefreshRefused is a Claude credential as upstream leaves it after
 // Anthropic refused its refresh token failures times in a row, with an
 // invalid_grant description upstream does not treat as final, so it never
 // sets RequiresSignIn and keeps retrying.
-func claudeRefreshExpired(failures int) func(*coreauth.Auth) {
+func claudeRefreshRefused(failures int) func(*coreauth.Auth) {
 	return func(a *coreauth.Auth) {
 		a.RefreshFailures = failures
 		a.RefreshError = &coreauth.Error{
@@ -618,7 +618,7 @@ func tokenExpired(a *coreauth.Auth) {
 // empty.
 func TestRetryingRefreshFailureSignsOut(t *testing.T) {
 	limited := auth("claude", "alice@example.com")
-	dead := auth("claude", "bob@example.org", claudeRefreshExpired(12), tokenExpired)
+	dead := auth("claude", "bob@example.org", claudeRefreshRefused(12), tokenExpired)
 	st, att, _ := scene{
 		auths:  []*coreauth.Auth{limited, dead},
 		latest: []ingest.QuotaObservation{weekly(limited, 1, 56*time.Hour)},
@@ -639,8 +639,8 @@ func TestRefreshRefusalWithAValidToken(t *testing.T) {
 		opts []func(*coreauth.Auth)
 		want string
 	}{
-		{"refused once, a rotation race the next attempt can settle", []func(*coreauth.Auth){claudeRefreshExpired(1)}, ""},
-		{"refused twice", []func(*coreauth.Auth){claudeRefreshExpired(2)}, "account_refresh_failing"},
+		{"refused once, a rotation race the next attempt can settle", []func(*coreauth.Auth){claudeRefreshRefused(1)}, ""},
+		{"refused twice", []func(*coreauth.Auth){claudeRefreshRefused(2)}, "account_refresh_failing"},
 		{"a network failure while the token serves", []func(*coreauth.Auth){func(a *coreauth.Auth) {
 			a.RefreshError = &coreauth.Error{Code: "refresh_failed", Message: "dial tcp: i/o timeout", Retryable: true}
 		}}, ""},
