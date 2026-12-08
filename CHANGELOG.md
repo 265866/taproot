@@ -2,12 +2,17 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
-## Unreleased
+## [0.10.0](https://github.com/265866/taproot/compare/taproot-v0.9.0...taproot-v0.10.0) (2026-12-08)
 
 ### Upgrading from 0.9
 
-- A new **Resets** page spends Claude reset grants for you. Each reset is on **Hold** or **Use when out**: taproot uses it when every Claude account has run out and no account comes back within the hour, and an expiry backstop uses a reset in the hour before it expires if it still refills something. Full and weekly resets start on Use when out, Fable resets on Hold. The feature starts in **dry run**: Discord says what taproot would have done, and nothing is spent until you choose **Live** on the Resets page.
+- A new **Resets** page spends Claude reset grants for you. Each reset is on **Hold** or **Use when out**: taproot uses it when every Claude account has run out and no account comes back within the hour, and an expiry backstop uses a reset in the hour before it expires if it still refills something. Full and weekly resets start on Use when out, Fable resets on Hold. Taproot reads every account's resets again before it spends one, and never spends one that would give back less than a fifth of a week. The feature starts in **dry run**: Discord says what taproot would have done, and nothing is spent until you choose **Live** on the Resets page.
 - The Redeem buttons on **Accounts** now send the claim through the server (`POST /taproot/api/v1/resets/claim`), which keeps one journal of manual and automatic claims and refuses a second claim on an account while one is unsettled.
+
+### Added
+
+* **taproot:** spend Claude reset grants when every account is out ([5b4b292](https://github.com/265866/taproot/commit/5b4b29257b6494d7afe4d05836fa6ef9bb1f4f6d))
+* **web:** add the Resets page and send manual redeems through the server ([cca1ac1](https://github.com/265866/taproot/commit/cca1ac1aa5c040b335b17bd4b0137c9b23037bf3))
 
 ## [0.9.0](https://github.com/265866/taproot/compare/taproot-v0.8.0...taproot-v0.9.0) (2026-12-08)
 
