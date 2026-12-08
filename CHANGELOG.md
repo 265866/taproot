@@ -2,6 +2,13 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.12.0](https://github.com/265866/taproot/compare/taproot-v0.11.0...taproot-v0.12.0) (2026-12-08)
+
+### Added
+
+* **web:** open an account's Manage sheet from a link ([88f0f57](https://github.com/265866/taproot/commit/88f0f57d377ce9bd0d1882458d6449e146fceec5))
+* **web:** redesign the Resets page around the resets you can use ([86f28f5](https://github.com/265866/taproot/commit/86f28f5cb84dfc874f8f2695a7efd3f5d9c834d4))
+
 ## [0.11.0](https://github.com/265866/taproot/compare/taproot-v0.10.1...taproot-v0.11.0) (2026-12-08)
 
 ### Upgrading from 0.10
