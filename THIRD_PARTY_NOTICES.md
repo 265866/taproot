@@ -2142,7 +2142,7 @@ As this is fork of the official Go code the same license applies.
 Extensions of the original work are copyright (c) 2011 Miek Gieben
 ~~~~
 
-- github.com/MoeForge/moego v0.1.2, MIT (https://github.com/router-for-me/moego/blob/v0.1.2/LICENSE)
+- github.com/MoeForge/moego v0.1.0-alpha.5, MIT (https://github.com/MoeForge/moego/blob/v0.1.0-alpha.5/LICENSE)
 
 ~~~~text
 MIT License
@@ -3010,12 +3010,12 @@ SOFTWARE.
 ~~~~
 
 - Go standard library and runtime go1.26.10, BSD-3-Clause (https://go.dev/LICENSE)
-- golang.org/x/crypto v0.57.0, BSD-3-Clause (https://cs.opensource.google/go/x/crypto/+/v0.57.0:LICENSE)
-- golang.org/x/net v0.60.0, BSD-3-Clause (https://cs.opensource.google/go/x/net/+/v0.60.0:LICENSE)
+- golang.org/x/crypto v0.58.0, BSD-3-Clause (https://cs.opensource.google/go/x/crypto/+/v0.58.0:LICENSE)
+- golang.org/x/net v0.62.0, BSD-3-Clause (https://cs.opensource.google/go/x/net/+/v0.62.0:LICENSE)
 - golang.org/x/oauth2 v0.30.0, BSD-3-Clause (https://cs.opensource.google/go/x/oauth2/+/v0.30.0:LICENSE)
 - golang.org/x/sync v0.24.0, BSD-3-Clause (https://cs.opensource.google/go/x/sync/+/v0.24.0:LICENSE)
 - golang.org/x/sys v0.49.0, BSD-3-Clause (https://cs.opensource.google/go/x/sys/+/v0.49.0:LICENSE)
-- golang.org/x/text v0.42.0, BSD-3-Clause (https://cs.opensource.google/go/x/text/+/v0.42.0:LICENSE)
+- golang.org/x/text v0.43.0, BSD-3-Clause (https://cs.opensource.google/go/x/text/+/v0.43.0:LICENSE)
 - golang.org/x/time/rate v0.14.0, BSD-3-Clause (https://cs.opensource.google/go/x/time/+/v0.14.0:LICENSE)
 
 ~~~~text
