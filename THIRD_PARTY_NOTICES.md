@@ -1326,7 +1326,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-- github.com/gorilla/websocket v1.5.3, BSD-2-Clause (https://github.com/gorilla/websocket/blob/v1.5.3/LICENSE)
+- github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4, BSD-2-Clause (https://github.com/gorilla/websocket/blob/d67f41855da4/LICENSE)
 
 ~~~~text
 Copyright (c) 2013 The Gorilla WebSocket Authors. All rights reserved.
