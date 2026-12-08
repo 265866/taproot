@@ -6,6 +6,6 @@ linters:
     # type information, but its findings belong upstream.
     paths-except:
       - ^internal/taproot/
-      - ^cmd/
+      - ^cmd/server/
       - ^scripts/taproot/
       - (^|/)taproot_[^/]*\.go$
