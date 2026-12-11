@@ -2,6 +2,16 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.12.1](https://github.com/265866/taproot/compare/taproot-v0.12.0...taproot-v0.12.1) (2026-12-11)
+
+### Fixed
+
+* **deps:** update Go, x/net, and Pion DTLS for security fixes ([01584db](https://github.com/265866/taproot/commit/01584dba01900772bb083904b05f344473b72cff))
+* **auth:** record AI Studio stream failures after cancellation ([6cd7f16](https://github.com/265866/taproot/commit/6cd7f163df57d3e10ad17c33f4f8054fb67456fc))
+* **claude:** lock setup-token reads during profile updates ([bf40308](https://github.com/265866/taproot/commit/bf40308458a05f7c7932fa63116359c044463e70))
+* **antigravity:** bind response logging to each stream leg ([a433b36](https://github.com/265866/taproot/commit/a433b3656c4e4b182f36e49b36c4f749246fd4b1))
+* **codex:** route GPT-6.3 Astra and accept Persistent mode ([dd7d1dc](https://github.com/265866/taproot/commit/dd7d1dc5de09e418913fb0a9b7217f17f28f1364))
+
 ## [0.12.0](https://github.com/265866/taproot/compare/taproot-v0.11.0...taproot-v0.12.0) (2026-12-08)
 
 ### Added
