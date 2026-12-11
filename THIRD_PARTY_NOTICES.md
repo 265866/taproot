@@ -257,7 +257,7 @@ code for these subcomponents is subject to the terms and conditions
 of Apache License Version 2.0
 ~~~~
 
-- github.com/andybalholm/brotli v1.2.8, MIT (https://github.com/andybalholm/brotli/blob/v1.2.8/LICENSE)
+- github.com/andybalholm/brotli v1.3.0, MIT (https://github.com/andybalholm/brotli/blob/v1.3.0/LICENSE)
 
 ~~~~text
 Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
@@ -340,7 +340,7 @@ SOFTWARE.
 ~~~~
 
 - github.com/cespare/xxhash/v2 v2.3.0, MIT (https://github.com/cespare/xxhash/blob/v2.3.0/LICENSE.txt)
-- github.com/klauspost/compress/zstd/internal/xxhash v1.20.3, MIT (https://github.com/klauspost/compress/blob/v1.20.3/zstd/internal/xxhash/LICENSE.txt)
+- github.com/klauspost/compress/zstd/internal/xxhash v1.20.5, MIT (https://github.com/klauspost/compress/blob/v1.20.5/zstd/internal/xxhash/LICENSE.txt)
 
 ~~~~text
 Copyright (c) 2016 Caleb Spare
@@ -1568,7 +1568,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-- github.com/klauspost/compress v1.20.3, MIT AND Apache-2.0 AND BSD-3-Clause (https://github.com/klauspost/compress/blob/v1.20.3/LICENSE)
+- github.com/klauspost/compress v1.20.5, MIT AND Apache-2.0 AND BSD-3-Clause (https://github.com/klauspost/compress/blob/v1.20.5/LICENSE)
 
 ~~~~text
 Copyright (c) 2012 The Go Authors. All rights reserved.
@@ -1877,7 +1877,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-- github.com/klauspost/compress/internal/snapref v1.20.3, BSD-3-Clause (https://github.com/klauspost/compress/blob/v1.20.3/internal/snapref/LICENSE)
+- github.com/klauspost/compress/internal/snapref v1.20.5, BSD-3-Clause (https://github.com/klauspost/compress/blob/v1.20.5/internal/snapref/LICENSE)
 
 ~~~~text
 Copyright (c) 2011 The Snappy-Go Authors. All rights reserved.
@@ -1909,7 +1909,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-- github.com/klauspost/compress/s2 v1.20.3, BSD-3-Clause (https://github.com/klauspost/compress/blob/v1.20.3/s2/LICENSE)
+- github.com/klauspost/compress/s2 v1.20.5, BSD-3-Clause (https://github.com/klauspost/compress/blob/v1.20.5/s2/LICENSE)
 
 ~~~~text
 Copyright (c) 2011 The Snappy-Go Authors. All rights reserved.
