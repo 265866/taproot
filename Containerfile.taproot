@@ -14,8 +14,8 @@
 ARG BUN_VERSION=1.4.4
 # Matches the Rust toolchain of the codec job in .github/workflows/ci.yml.
 ARG RUST_VERSION=1.99
-# Matches the go line in go.mod, which CI builds, tests, and scans with.
-ARG GO_VERSION=1.26.11
+# Matches the toolchain CI selects from go.mod.
+ARG GO_VERSION=1.26.12
 # Each FROM pins its image to the digest of the tag's multi-arch index, which
 # covers linux/amd64 and linux/arm64. Change a version only with its digest:
 # with a digest present, the tag is not used to pick the image, so each stage
@@ -54,7 +54,7 @@ COPY internal/taproot/reqlog/codec/native/src ./src
 RUN cargo build --release --locked --offline \
 	&& objcopy --remove-section=.llvmbc --remove-section=.llvmcmd target/release/libtaproot_codec.a
 
-FROM docker.io/library/golang:${GO_VERSION}-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
+FROM docker.io/library/golang:${GO_VERSION}-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS build
 ARG GO_VERSION
 RUN v="$(go env GOVERSION)"; [ "$v" = "go${GO_VERSION}" ] \
 	|| { echo "the golang digest has $v, not GO_VERSION=${GO_VERSION}" >&2; exit 1; }
