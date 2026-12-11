@@ -758,6 +758,7 @@ func (e *AntigravityExecutor) ExecuteStream(ctx context.Context, auth *cliproxya
 				resetLogicalState = false
 			}
 
+			streamLogger := helps.BindAPIResponseStreamLogger(ctx, e.cfg)
 			scanner := bufio.NewScanner(resp.Body)
 			scanner.Buffer(nil, streamScannerBuffer)
 			sseJSON := helps.NewSSEJSONAssembler(streamScannerBuffer)
@@ -939,7 +940,7 @@ func (e *AntigravityExecutor) ExecuteStream(ctx context.Context, auth *cliproxya
 				var frames [][]byte
 				if !eofDrained && scanner.Scan() {
 					line := scanner.Bytes()
-					helps.AppendAPIResponseChunk(ctx, e.cfg, line)
+					streamLogger.AppendChunk(line)
 					frames = sseJSON.PushFrames(line)
 				} else if !eofDrained && scanner.Err() == nil {
 					eofDrained = true
