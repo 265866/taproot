@@ -2332,7 +2332,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
 - github.com/pion/datachannel v1.6.2, MIT (https://github.com/pion/datachannel/blob/v1.6.2/LICENSE)
-- github.com/pion/dtls/v3 v3.1.5, MIT (https://github.com/pion/dtls/blob/v3.1.5/LICENSE)
+- github.com/pion/dtls/v3 v3.1.14, MIT (https://github.com/pion/dtls/blob/v3.1.14/LICENSE)
 - github.com/pion/ice/v4 v4.3.0, MIT (https://github.com/pion/ice/blob/v4.3.0/LICENSE)
 - github.com/pion/interceptor v0.1.45, MIT (https://github.com/pion/interceptor/blob/v0.1.45/LICENSE)
 - github.com/pion/rtcp v1.2.17, MIT (https://github.com/pion/rtcp/blob/v1.2.17/LICENSE)
@@ -2341,6 +2341,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - github.com/pion/srtp/v3 v3.0.12, MIT (https://github.com/pion/srtp/blob/v3.0.12/LICENSE)
 - github.com/pion/stun/v3 v3.1.6, MIT (https://github.com/pion/stun/blob/v3.1.6/LICENSE)
 - github.com/pion/transport/v4 v4.0.2, MIT (https://github.com/pion/transport/blob/v4.0.2/LICENSE)
+- github.com/pion/transport/v5 v5.0.0, MIT (https://github.com/pion/transport/blob/v5.0.0/LICENSE)
 - github.com/pion/turn/v5 v5.0.12, MIT (https://github.com/pion/turn/blob/v5.0.12/LICENSE)
 - github.com/pion/webrtc/v4 v4.2.17, MIT (https://github.com/pion/webrtc/blob/v4.2.17/LICENSE)
 
@@ -3010,12 +3011,12 @@ SOFTWARE.
 ~~~~
 
 - Go standard library and runtime go1.26.10, BSD-3-Clause (https://go.dev/LICENSE)
-- golang.org/x/crypto v0.58.0, BSD-3-Clause (https://cs.opensource.google/go/x/crypto/+/v0.58.0:LICENSE)
-- golang.org/x/net v0.62.0, BSD-3-Clause (https://cs.opensource.google/go/x/net/+/v0.62.0:LICENSE)
+- golang.org/x/crypto v0.60.0, BSD-3-Clause (https://cs.opensource.google/go/x/crypto/+/v0.60.0:LICENSE)
+- golang.org/x/net v0.64.0, BSD-3-Clause (https://cs.opensource.google/go/x/net/+/v0.64.0:LICENSE)
 - golang.org/x/oauth2 v0.30.0, BSD-3-Clause (https://cs.opensource.google/go/x/oauth2/+/v0.30.0:LICENSE)
-- golang.org/x/sync v0.24.0, BSD-3-Clause (https://cs.opensource.google/go/x/sync/+/v0.24.0:LICENSE)
-- golang.org/x/sys v0.49.0, BSD-3-Clause (https://cs.opensource.google/go/x/sys/+/v0.49.0:LICENSE)
-- golang.org/x/text v0.43.0, BSD-3-Clause (https://cs.opensource.google/go/x/text/+/v0.43.0:LICENSE)
+- golang.org/x/sync v0.25.0, BSD-3-Clause (https://cs.opensource.google/go/x/sync/+/v0.25.0:LICENSE)
+- golang.org/x/sys v0.50.0, BSD-3-Clause (https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE)
+- golang.org/x/text v0.44.0, BSD-3-Clause (https://cs.opensource.google/go/x/text/+/v0.44.0:LICENSE)
 - golang.org/x/time/rate v0.14.0, BSD-3-Clause (https://cs.opensource.google/go/x/time/+/v0.14.0:LICENSE)
 
 ~~~~text
