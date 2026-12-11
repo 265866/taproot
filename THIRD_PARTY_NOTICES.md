@@ -3520,7 +3520,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-- modernc.org/sqlite v1.62.0, BSD-3-Clause (https://gitlab.com/cznic/sqlite/-/blob/v1.62.0/LICENSE)
+- modernc.org/sqlite v1.64.0, BSD-3-Clause (https://gitlab.com/cznic/sqlite/-/blob/v1.64.0/LICENSE)
 
 ~~~~text
 Copyright (c) 2017 The Sqlite Authors. All rights reserved.
