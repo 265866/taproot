@@ -13,7 +13,7 @@
 # Matches packageManager in web/package.json.
 ARG BUN_VERSION=1.4.4
 # Matches the Rust toolchain of the codec job in .github/workflows/ci.yml.
-ARG RUST_VERSION=1.99
+ARG RUST_VERSION=1.100
 # Matches the toolchain CI selects from go.mod.
 ARG GO_VERSION=1.26.12
 # Each FROM pins its image to the digest of the tag's multi-arch index, which
@@ -39,7 +39,7 @@ RUN rm -rf web/node_modules web/dist \
 
 # The request-log codec library (Lepton, preflate, zstd), linked statically
 # into the server with the taproot_codecs build tag.
-FROM docker.io/library/rust:${RUST_VERSION}-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS codec
+FROM docker.io/library/rust:${RUST_VERSION}-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS codec
 ARG RUST_VERSION
 RUN v="$(rustc --version)"; case "$v" in "rustc ${RUST_VERSION}."* | "rustc ${RUST_VERSION} "*) ;; \
 	*) echo "the rust digest has $v, not RUST_VERSION=${RUST_VERSION}" >&2; exit 1 ;; esac

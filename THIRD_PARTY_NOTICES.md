@@ -7204,7 +7204,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-- Rust standard library 1.99, (MIT OR Apache-2.0) AND Unicode-3.0 (https://www.rust-lang.org/policies/licenses)
+- Rust standard library 1.100, (MIT OR Apache-2.0) AND Unicode-3.0 (https://www.rust-lang.org/policies/licenses)
 
 ~~~~text
 MIT.txt:
