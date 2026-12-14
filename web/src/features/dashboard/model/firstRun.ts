@@ -88,5 +88,6 @@ export function codexSnippet(baseUrl: string): string {
     'name = "taproot"',
     `base_url = "${baseUrl}/v1"`,
     'wire_api = "responses"',
+    'capabilities.remote_compaction = "v2"',
   ].join('\n');
 }
