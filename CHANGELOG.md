@@ -2,6 +2,20 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.13.0](https://github.com/265866/taproot/compare/taproot-v0.12.1...taproot-v0.13.0) (2026-12-14)
+
+### Added
+
+* **codex:** enable remote compaction v2 in new Taproot setups ([7320034](https://github.com/265866/taproot/commit/7320034c260a0bb3bde827403db30dca56740fa2))
+
+### Fixed
+
+* **taproot:** keep Astra on pinned catalogs and guard Google Ultra login ([7c17fe8](https://github.com/265866/taproot/commit/7c17fe83184ad665a7bc4d1005ebb1f4542be8ac))
+
+### Upstream
+
+* Merges [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) up to [466d4c96b](https://github.com/router-for-me/CLIProxyAPI/commit/466d4c96b57575601b078317a09e5ee12a142f54).
+
 ## [0.12.1](https://github.com/265866/taproot/compare/taproot-v0.12.0...taproot-v0.12.1) (2026-12-11)
 
 ### Fixed
