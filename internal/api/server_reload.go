@@ -14,6 +14,7 @@ import (
 	"github.com/265866/taproot/internal/managementasset"
 	"github.com/265866/taproot/internal/redisqueue"
 	"github.com/265866/taproot/internal/runtime/executor"
+	"github.com/265866/taproot/internal/runtime/executor/helps"
 	responsesclaude "github.com/265866/taproot/internal/translator/claude/openai/responses"
 	"github.com/265866/taproot/internal/util"
 	"github.com/265866/taproot/sdk/api/handlers/openai"
@@ -129,6 +130,9 @@ func (s *Server) UpdateClientsContext(ctx context.Context, cfg *config.Config) b
 
 	if oldCfg != nil && !reflect.DeepEqual(oldCfg.Antigravity.ConnectionPool, cfg.Antigravity.ConnectionPool) {
 		executor.ResetAntigravityTransports()
+	}
+	if oldCfg != nil && !reflect.DeepEqual(oldCfg.Meta.ConnectionPool, cfg.Meta.ConnectionPool) {
+		helps.ResetMetaTransports()
 	}
 
 	if s.handlers != nil && s.handlers.AuthManager != nil {

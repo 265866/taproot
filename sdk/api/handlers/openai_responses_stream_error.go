@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/265866/taproot/internal/clienterror"
 	"github.com/MoeForge/moego/ojson"
 )
 
@@ -104,6 +105,9 @@ func populateOpenAIResponsesStreamErrorChunkDoc(doc *ojson.Doc, errorPath string
 	}
 
 	code := openAIResponsesStreamErrorCode(status)
+	if status == http.StatusForbidden && clienterror.IsDevinContentPolicyText(errText) {
+		code = "unauthorized_client"
+	}
 	if strings.TrimSpace(code) == "" {
 		code = "unknown_error"
 	}

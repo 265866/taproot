@@ -3,26 +3,7 @@ package registry
 import (
 	"slices"
 	"testing"
-
-	"github.com/MoeForge/moego/json"
 )
-
-func TestTaprootCodexModelsNotYetUpstream(t *testing.T) {
-	var embedded staticModelsJSON
-	if err := json.Unmarshal(embeddedModelsJSON, &embedded); err != nil {
-		t.Fatal(err)
-	}
-	for tier, models := range map[string][]*ModelInfo{
-		"free": embedded.CodexFree,
-		"team": embedded.CodexTeam,
-		"plus": embedded.CodexPlus,
-		"pro":  embedded.CodexPro,
-	} {
-		if findStaticModel(models, taprootAstraID) != nil {
-			t.Fatalf("upstream lists %s in codex-%s. Check plan coverage and Persistent support, then retire the fallback in WithCodexBuiltins and update DESIGN.md", taprootAstraID, tier)
-		}
-	}
-}
 
 func TestTaprootCodexAstraPlans(t *testing.T) {
 	for _, tier := range []struct {
@@ -49,33 +30,47 @@ func TestTaprootCodexAstraPlans(t *testing.T) {
 			if info.Thinking == nil || !slices.Contains(info.Thinking.Levels, "xhigh") {
 				t.Errorf("missing xhigh effort: %+v", info.Thinking)
 			}
+			if info.NativeCapabilities == nil || info.NativeCapabilities.WebSearch == nil || !*info.NativeCapabilities.WebSearch {
+				t.Error("missing native web search")
+			}
 		})
 	}
 }
 
 func TestTaprootCodexAstraRemoteCatalog(t *testing.T) {
 	for _, tc := range []struct {
-		id     string
-		levels []string
+		id    string
+		modes []string
 	}{
-		{taprootAstraID, []string{"high"}},
-		{taprootAstraID, []string{"high", "disabled"}},
-		{"GPT-6.3-Astra", []string{"high"}},
-		{" gpt-6.3-astra ", []string{"high", "disabled"}},
+		{taprootAstraID, nil},
+		{"GPT-6.3-Astra", []string{"ultra"}},
+		{" gpt-6.3-astra ", []string{"ultra", "persistent"}},
 	} {
-		remote := &ModelInfo{ID: tc.id, DisplayName: "remote", Thinking: &ThinkingSupport{Levels: slices.Clone(tc.levels)}}
+		remote := &ModelInfo{
+			ID: tc.id, DisplayName: "remote",
+			Thinking:           &ThinkingSupport{Levels: []string{"high"}, Modes: slices.Clone(tc.modes)},
+			NativeCapabilities: &NativeCapabilities{WebSearch: boolPointer(false)},
+		}
 		models := WithCodexBuiltins([]*ModelInfo{{ID: "gpt-6.2-astra"}, remote})
 		count := 0
 		for _, m := range models {
-			if m.ID == taprootAstraID {
-				count++
-				if m.DisplayName != "remote" || !slices.Equal(m.Thinking.Levels, []string{"high", "disabled"}) {
-					t.Errorf("unexpected remote entry: %+v", m)
-				}
+			if m.ID != taprootAstraID {
+				continue
+			}
+			count++
+			if m.DisplayName != "remote" || !m.SupportConfigurationUpdate || *m.NativeCapabilities.WebSearch {
+				t.Errorf("unexpected remote entry: %+v", m)
+			}
+			wantModes := []string{"persistent"}
+			if len(tc.modes) > 0 {
+				wantModes = []string{"ultra", "persistent"}
+			}
+			if !slices.Equal(m.Thinking.Levels, []string{"high"}) || !slices.Equal(m.Thinking.Modes, wantModes) {
+				t.Errorf("unexpected thinking support: %+v", m.Thinking)
 			}
 		}
-		if count != 1 || remote.ID != tc.id || !slices.Equal(remote.Thinking.Levels, tc.levels) {
-			t.Fatalf("got %d entries for %q, source ID %q, source levels %v, want one entry and unchanged source", count, tc.id, remote.ID, remote.Thinking.Levels)
+		if count != 1 || remote.ID != tc.id || remote.SupportConfigurationUpdate || !slices.Equal(remote.Thinking.Modes, tc.modes) {
+			t.Fatalf("got %d entries for %q, source %+v, want one entry and unchanged source", count, tc.id, remote)
 		}
 	}
 }

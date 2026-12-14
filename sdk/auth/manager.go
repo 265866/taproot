@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	claudeauth "github.com/265866/taproot/internal/auth/claude"
+	googleultraauth "github.com/265866/taproot/internal/auth/googleultra"
 	xaiauth "github.com/265866/taproot/internal/auth/xai"
 	"github.com/265866/taproot/internal/config"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
@@ -82,6 +83,32 @@ func (m *Manager) Login(ctx context.Context, provider string, cfg *config.Config
 
 	if strings.EqualFold(record.Provider, "antigravity") {
 		return m.saveAntigravityLogin(ctx, cfg, record, loginProxyURL)
+	}
+	if strings.EqualFold(record.Provider, googleultraauth.ProviderID) {
+		if cfg != nil {
+			if dirSetter, okDir := m.store.(interface{ SetBaseDir(string) }); okDir {
+				dirSetter.SetBaseDir(cfg.AuthDir)
+			}
+		}
+		matched, filenameConflict, errMatch := googleultraauth.FindMatchingCredential(ctx, m.store, record)
+		if errMatch != nil {
+			return record, "", errMatch
+		}
+		if matched != nil {
+			existingFile := strings.TrimSpace(matched.FileName)
+			if existingFile == "" {
+				existingFile = filepath.Base(strings.TrimSpace(matched.ID))
+			}
+			if existingFile != "" {
+				record.FileName = existingFile
+				record.ID = existingFile
+			}
+			coreauth.MergeExistingAuthMetadata(record, matched.Metadata)
+		} else if filenameConflict {
+			subFile := googleultraauth.SubjectCredentialFileName(metadataStringValue(record.Metadata, "account_id"))
+			record.FileName = subFile
+			record.ID = subFile
+		}
 	}
 	if cfg != nil {
 		if dirSetter, okDir := m.store.(interface{ SetBaseDir(string) }); okDir {

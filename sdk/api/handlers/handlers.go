@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/internal/clienterror"
 	"github.com/265866/taproot/internal/interfaces"
 	"github.com/265866/taproot/internal/logging"
 	"github.com/265866/taproot/internal/thinking"
@@ -173,7 +174,11 @@ func BuildErrorResponseBodyWithError(status int, errText string, err error) []by
 		code = "invalid_api_key"
 	case http.StatusForbidden:
 		errType = "permission_error"
-		code = "insufficient_quota"
+		if clienterror.IsDevinContentPolicyError(status, err) || clienterror.IsDevinContentPolicyText(errText) {
+			code = "unauthorized_client"
+		} else {
+			code = "insufficient_quota"
+		}
 	case http.StatusTooManyRequests:
 		errType = "rate_limit_error"
 		code = "rate_limit_exceeded"

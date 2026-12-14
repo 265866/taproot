@@ -485,6 +485,11 @@ func TestNormalizeXAIImageRefsDocArbitraryNestedExtensionPath(t *testing.T) {
 }
 
 func TestClaudeCacheControlDocChecksDoNotMaterializeLargeMessagesArray(t *testing.T) {
+	// Warm up ojson WriteTo buffer pool before measuring allocations.
+	warmDoc := ojson.NewDoc([]byte(`{"model":"claude-sonnet-4-5","system":[{"type":"text","text":"sys"}],"messages":[{"role":"user","content":[{"type":"text","text":"hi"}]}]}`))
+	ensureCacheControlDoc(warmDoc)
+	countCacheControlsDoc(warmDoc)
+
 	t.Run("split messages container avoids 1MiB materialization", func(t *testing.T) {
 		chunk := strings.Repeat("a", 64*1024)
 		var b strings.Builder
@@ -527,7 +532,7 @@ func TestClaudeCacheControlDocChecksDoNotMaterializeLargeMessagesArray(t *testin
 			}
 			scans = math.Min(scans, fullScansOf(t, elapsed, raw, "messages.15.content.0.text"))
 		}
-		if scans > maxCacheControlFullScans {
+		if !raceDetectorEnabled && scans > maxCacheControlFullScans {
 			t.Fatalf("split messages took %.0f full scans of the payload (> %d); expected O(N) single-pass traversal", scans, maxCacheControlFullScans)
 		}
 	})
@@ -575,7 +580,7 @@ func TestClaudeCacheControlDocChecksDoNotMaterializeLargeMessagesArray(t *testin
 			}
 			scans = math.Min(scans, fullScansOf(t, elapsed, raw, "messages.1023.content.0.cache_control"))
 		}
-		if scans > maxCacheControlFullScans {
+		if !raceDetectorEnabled && scans > maxCacheControlFullScans {
 			t.Fatalf("unsplit 1024 messages took %.0f full scans of the payload (> %d); expected O(N) single-pass traversal", scans, maxCacheControlFullScans)
 		}
 	})

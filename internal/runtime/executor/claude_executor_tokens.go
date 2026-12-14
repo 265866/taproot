@@ -10,7 +10,7 @@ import (
 
 	"github.com/265866/taproot/internal/runtime/executor/helps"
 	"github.com/265866/taproot/internal/thinking"
-	responsesclaude "github.com/265866/taproot/internal/translator/claude/openai/responses"
+	translatorcommon "github.com/265866/taproot/internal/translator/common"
 	"github.com/265866/taproot/internal/util"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
@@ -39,8 +39,8 @@ func (e *ClaudeExecutor) CountTokens(ctx context.Context, auth *cliproxyauth.Aut
 	to := sdktranslator.FromString("claude")
 	// Local estimation sends nothing upstream, so in-place system turns gain no
 	// cache benefit; keep the top-level shape its request validation accepts.
-	if from == sdktranslator.FormatOpenAIResponse {
-		ctx = responsesclaude.WithTopLevelSystemItems(ctx, true)
+	if from == sdktranslator.FormatOpenAIResponse || from == sdktranslator.FormatOpenAI {
+		ctx = translatorcommon.WithClaudeTopLevelSystemItems(ctx, true)
 	}
 
 	originalPayload := req.Payload
@@ -217,7 +217,7 @@ func (e *ClaudeExecutor) countTokensUpstream(ctx context.Context, auth *cliproxy
 				return cliproxyexecutor.Response{}, errSystem
 			}
 		}
-		relocateClaudeSystemPromptForCountTokensWithPolicyDoc(doc, settings.strictMode, explicitCacheMode, !policy.OAuth)
+		relocateClaudeSystemPromptForCountTokensWithPolicyDoc(doc, settings.strictMode, explicitCacheMode, !policy.OAuth, settings.callerSystemAsReminder)
 		if matcher := settings.buildSensitiveWordMatcher(); matcher != nil {
 			helps.ObfuscateSensitiveWordsDoc(doc, matcher)
 		}
@@ -230,6 +230,7 @@ func (e *ClaudeExecutor) countTokensUpstream(ctx context.Context, auth *cliproxy
 	if !explicitCacheMode {
 		normalizeCacheControlTTLDoc(doc)
 	}
+	normalizeCacheControlScopeDoc(doc)
 
 	if fp.MCPAlias && cloaked {
 		mcpAliases := resolveClaudeMCPAliasOptions(ctx, opts.Metadata, req.Metadata)
@@ -302,7 +303,7 @@ func (e *ClaudeExecutor) countTokensUpstream(ctx context.Context, auth *cliproxy
 	})
 
 	httpClient := helps.NewUtlsHTTPClient(ctx, e.cfg, auth, 0)
-	resp, err := doClaudeUpstreamRequest(httpClient, httpReq)
+	resp, err := doClaudeUpstreamRequest(httpClient, httpReq, body, e.cfg)
 	if err != nil {
 		helps.RecordAPIResponseError(ctx, e.cfg, err)
 		return cliproxyexecutor.Response{}, err

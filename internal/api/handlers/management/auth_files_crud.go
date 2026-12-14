@@ -21,9 +21,9 @@ import (
 	"github.com/265866/taproot/internal/registry"
 	"github.com/265866/taproot/internal/util"
 	"github.com/265866/taproot/internal/watcher/synthesizer"
+	sdkAuth "github.com/265866/taproot/sdk/auth"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/json"
-	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 )
@@ -840,16 +840,9 @@ func (h *Handler) buildAuthsFromFileDataV8(path string, data []byte) ([]*coreaut
 			return nil, nil, fmt.Errorf("failed to read auth file: %w", errRead)
 		}
 	}
-	metadata, errParseMeta := parseV8AuthMetadataObject(data)
-	if errParseMeta != nil {
-		return nil, nil, fmt.Errorf("%w: %w", errInvalidAuthFile, errParseMeta)
-	}
-	coreauth.NormalizeCredentialMetadata(metadata)
-	if errWeight := coreauth.ValidateAuthWeight(&coreauth.Auth{Metadata: metadata}); errWeight != nil {
-		return nil, nil, fmt.Errorf("%w: %w", errInvalidAuthFile, errWeight)
-	}
-	if _, errExcluded := synthesizer.ExtractExcludedModelsFromMetadata(metadata); errExcluded != nil {
-		return nil, nil, fmt.Errorf("%w: %w", errInvalidAuthFile, errExcluded)
+	metadata, _, errMetadata := sdkAuth.DecodeOAuthFileMetadata(data, true)
+	if errMetadata != nil {
+		return nil, nil, fmt.Errorf("%w: %w", errInvalidAuthFile, errMetadata)
 	}
 
 	provider, _ := metadata["type"].(string)
@@ -962,20 +955,6 @@ func (h *Handler) preserveExistingAuthFields(auth *coreauth.Auth, lastRefresh ti
 			auth.Runtime = existing.Runtime
 		}
 	}
-}
-
-func parseV8AuthMetadataObject(data []byte) (map[string]any, error) {
-	if len(bytes.TrimSpace(data)) == 0 || !ojson.ValidBytes(data) {
-		return nil, fmt.Errorf("invalid JSON payload")
-	}
-	parsed := ojson.ParseBytes(data)
-	if !parsed.IsObject() {
-		return nil, fmt.Errorf("auth file payload must be a JSON object")
-	}
-	if metadata, ok := parsed.Value().(map[string]any); ok && metadata != nil {
-		return metadata, nil
-	}
-	return make(map[string]any), nil
 }
 
 func (h *Handler) reconcileV8UploadedAuths(ctx context.Context, dst string, auths []*coreauth.Auth) error {
