@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 // Some Chat models recycle IDs in later rounds. Rename a call and its result

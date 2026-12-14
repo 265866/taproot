@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/265866/taproot/internal/auth/antigravity"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 )
 
 func TestGetAntigravityAICodeToken(t *testing.T) {

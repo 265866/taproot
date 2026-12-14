@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 )
 
 // NormalizeCredentialEmail validates a bare email address for use as a credential filename component.

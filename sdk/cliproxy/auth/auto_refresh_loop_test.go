@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/codex"
+	"github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 type testRefreshEvaluator struct{}

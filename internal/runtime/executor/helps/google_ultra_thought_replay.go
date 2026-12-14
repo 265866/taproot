@@ -8,15 +8,15 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/internal/cache"
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/signature"
+	interactionsresponses "github.com/265866/taproot/internal/translator/openai/interactions/responses"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	"github.com/265866/taproot/sdk/cliproxy/session"
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/cache"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
-	interactionsresponses "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/openai/interactions/responses"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
-	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 const (

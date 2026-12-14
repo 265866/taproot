@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/265866/taproot/sdk/config"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 	"gopkg.in/yaml.v3"
 )
 

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/antigravity"
+	"github.com/265866/taproot/internal/config"
+	sdkauth "github.com/265866/taproot/sdk/auth"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	sdkauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 func TestV1AlphaExportRequiresIndependentBearer(t *testing.T) {

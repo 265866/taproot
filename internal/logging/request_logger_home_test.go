@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/interfaces"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
 )
 
 type stubHomeRequestLogClient struct {

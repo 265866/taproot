@@ -5,12 +5,12 @@ import (
 	"cmp"
 	"strings"
 
+	"github.com/265866/taproot/internal/translator/common"
+	"github.com/265866/taproot/internal/util"
+	"github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/translator/common"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 // A draft can contain provisional text, signed reasoning and provider-local item IDs.

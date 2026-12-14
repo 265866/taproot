@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/cache"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/signature/signaturetest"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	"github.com/265866/taproot/internal/cache"
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/home"
+	"github.com/265866/taproot/internal/signature/signaturetest"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 )
 
 func startAntigravityMockHomeRefreshServer(t *testing.T, reply func(command, key string) []byte) config.HomeConfig {

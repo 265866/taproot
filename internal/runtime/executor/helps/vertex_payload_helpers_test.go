@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 func TestVertexStreamFunctionCallArgumentsFormats(t *testing.T) {

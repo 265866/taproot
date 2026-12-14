@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	claudeauth "github.com/265866/taproot/internal/auth/claude"
+	googleultraauth "github.com/265866/taproot/internal/auth/googleultra"
+	xaiauth "github.com/265866/taproot/internal/auth/xai"
+	"github.com/265866/taproot/internal/config"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/265866/taproot/sdk/proxyutil"
 	"github.com/MoeForge/moego/json"
-	claudeauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/claude"
-	googleultraauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/googleultra"
-	xaiauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/xai"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/proxyutil"
 )
 
 // Manager aggregates authenticators and coordinates persistence via a token store.

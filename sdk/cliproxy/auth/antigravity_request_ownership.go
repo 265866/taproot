@@ -8,12 +8,12 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/265866/taproot/internal/auth/antigravity"
+	internalsignature "github.com/265866/taproot/internal/signature"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	cliproxysession "github.com/265866/taproot/sdk/cliproxy/session"
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	internalsignature "github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	cliproxysession "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
-	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 // antigravityOAuthLineage is runtime evidence, never deserialized from auth data.

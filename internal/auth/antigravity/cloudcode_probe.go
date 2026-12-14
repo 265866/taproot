@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/265866/taproot/internal/misc"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 )
 
 const (

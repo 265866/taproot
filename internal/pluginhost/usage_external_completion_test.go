@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	coreusage "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	coreusage "github.com/265866/taproot/sdk/cliproxy/usage"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 func TestExternalUsageRejectsVolatileHandoff(t *testing.T) {

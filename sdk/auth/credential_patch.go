@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/265866/taproot/internal/credentialweight"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/credentialweight"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 // CredentialFieldPatch contains validated credential changes, without host selectors

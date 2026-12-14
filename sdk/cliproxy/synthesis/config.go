@@ -4,8 +4,8 @@ package synthesis
 import (
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher/synthesizer"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
+	"github.com/265866/taproot/internal/watcher/synthesizer"
+	"github.com/265866/taproot/sdk/config"
 )
 
 // ConfigCredential ties a generated credential to its normalized input. KeyIndex

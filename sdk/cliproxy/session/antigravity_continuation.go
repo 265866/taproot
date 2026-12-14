@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/internal/kvstore"
+	"github.com/265866/taproot/internal/util"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 // AntigravityContinuationAuthTTL bounds how long an Antigravity continuationToken

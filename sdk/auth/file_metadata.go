@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	kimiauth "github.com/265866/taproot/internal/auth/kimi"
+	"github.com/265866/taproot/internal/watcher/diff"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/265866/taproot/sdk/config"
 	"github.com/MoeForge/moego/json"
-	kimiauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/kimi"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher/diff"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 )
 
 // ErrInvalidOAuthExclusions identifies a partially usable exclusion list.

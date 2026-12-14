@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/265866/taproot/internal/auth/antigravity"
 )
 
 type mutatingManagerOwnedStore struct {

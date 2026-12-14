@@ -5,9 +5,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 func TestGetInFlightRequestsReturnsSnapshot(t *testing.T) {

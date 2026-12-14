@@ -3,8 +3,8 @@ package pluginhost
 import (
 	"net/http"
 
+	"github.com/265866/taproot/sdk/pluginapi"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
 type rpcLifecycleRequest struct {

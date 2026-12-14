@@ -16,12 +16,12 @@ import (
 	"sync"
 	"time"
 
+	baseauth "github.com/265866/taproot/internal/auth"
+	"github.com/265866/taproot/internal/auth/codex"
+	"github.com/265866/taproot/internal/auth/copilot"
 	"github.com/MoeForge/moego/base64"
 	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
-	baseauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
 )
 
 // PostAuthHook defines a function that is called after an Auth record is created

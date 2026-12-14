@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"strings"
 
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 // A Chat assistant can echo the text and calls of a Claude message, but cannot

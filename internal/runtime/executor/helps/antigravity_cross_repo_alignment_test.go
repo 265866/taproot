@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	"github.com/265866/taproot/internal/auth/antigravity"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 )
 
 func TestCrossRepoAlignmentHelpsContract(t *testing.T) {

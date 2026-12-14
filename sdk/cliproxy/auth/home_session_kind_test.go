@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+	"github.com/265866/taproot/internal/home"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 )
 
 type sessionKindCaptureDispatcher struct {

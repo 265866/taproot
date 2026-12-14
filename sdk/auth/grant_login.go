@@ -4,14 +4,14 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/265866/taproot/internal/auth/claude"
+	"github.com/265866/taproot/internal/auth/codex"
+	"github.com/265866/taproot/internal/auth/devin"
+	"github.com/265866/taproot/internal/auth/kimi"
+	"github.com/265866/taproot/internal/auth/meta"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/265866/taproot/sdk/config"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/claude"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/devin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/kimi"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/meta"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 )
 
 // LoginCredentialMetadata returns the credential-store fields of a completed login.

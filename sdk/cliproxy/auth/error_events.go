@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/265866/taproot/internal/redisqueue"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
 )
 
 type errorEvent struct {

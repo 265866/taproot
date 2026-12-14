@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/redisqueue"
+	coreusage "github.com/265866/taproot/sdk/cliproxy/usage"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
-	coreusage "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
 )
 
 type homeResultCapture func(coreusage.Record)

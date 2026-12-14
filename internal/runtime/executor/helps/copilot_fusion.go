@@ -7,11 +7,11 @@ import (
 	"text/template"
 	"unicode/utf8"
 
+	"github.com/265866/taproot/internal/logging"
+	"github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/base64"
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 	log "github.com/sirupsen/logrus"
 )
 

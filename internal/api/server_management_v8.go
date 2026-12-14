@@ -3,10 +3,10 @@ package api
 import (
 	"net/http"
 
+	"github.com/265866/taproot/internal/api/handlers/management"
+	"github.com/265866/taproot/internal/api/handlers/managementv8"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/handlers/management"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/handlers/managementv8"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 // registerManagementV8Routes defines the v8 contract independently of v0.

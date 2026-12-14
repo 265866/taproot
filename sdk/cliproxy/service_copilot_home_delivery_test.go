@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/copilot"
+	"github.com/265866/taproot/internal/kvstore"
+	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executionregistry"
 )
 
 type copilotDeliveryLinksKV struct {
