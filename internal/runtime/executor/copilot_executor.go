@@ -16,6 +16,7 @@ import (
 	"github.com/265866/taproot/internal/runtime/executor/helps"
 	"github.com/265866/taproot/internal/thinking"
 	"github.com/265866/taproot/internal/translator/common"
+	sdkauth "github.com/265866/taproot/sdk/auth"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/265866/taproot/sdk/cliproxy/usage"
@@ -187,25 +188,7 @@ func (e *CopilotExecutor) Refresh(ctx context.Context, auth *cliproxyauth.Auth) 
 		return nil, statusErr{code: http.StatusUnauthorized, msg: "copilot: missing GitHub credential; sign in again"}
 	}
 	client := helps.NewProxyAwareHTTPClient(ctx, e.cfg, auth, 30*time.Second)
-	token, err := copilot.Exchange(ctx, client, githubToken)
-	if err != nil {
-		return nil, err
-	}
-	base, err := token.API()
-	if err != nil {
-		return nil, err
-	}
-	updated := auth.Clone()
-	previousBase, _ := updated.Metadata["base_url"].(string)
-	updated.Metadata["access_token"] = token.Value
-	updated.Metadata["base_url"] = base
-	updated.Metadata["expired"] = time.Unix(token.ExpiresAt, 0).UTC().Format(time.RFC3339)
-	// Directory discovery runs in the service-owned Copilot queue, never in
-	// the shared credential refresh workers. An origin change revokes old routes.
-	if previousBase != base && updated.CopilotCatalog != nil {
-		updated.CopilotCatalog = copilot.UnavailableCatalog
-	}
-	return updated, nil
+	return sdkauth.RefreshCopilot(ctx, client, auth, githubToken)
 }
 
 // HttpRequest only sends the inference credential to the account's trusted origin.

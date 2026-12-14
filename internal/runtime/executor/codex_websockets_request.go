@@ -10,7 +10,6 @@ import (
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/misc"
 	"github.com/265866/taproot/internal/runtime/executor/helps"
-	"github.com/265866/taproot/internal/thinking"
 	"github.com/265866/taproot/internal/util"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
@@ -21,6 +20,11 @@ import (
 )
 
 func (e *CodexWebsocketsExecutor) prepareSessionInstructions(ctx context.Context, doc *ojson.Doc, auth *cliproxyauth.Auth, req cliproxyexecutor.Request, opts cliproxyexecutor.Options, sess *codexWebsocketSession, wsURL string, useSIWC bool) (helps.CodexInstructionTurn, error) {
+	// A fresh HTTP-to-WS connection cannot resume a previous socket's response.
+	// Match HTTP cleanup before payload rules so explicit overrides still win.
+	if sess != nil && sess.ephemeral && !cliproxyexecutor.DownstreamWebsocket(ctx) && codexHTTPToWebsocketsEnabled(auth) {
+		_ = doc.Delete("previous_response_id")
+	}
 	if sess == nil || opts.SourceFormat != sdktranslator.FormatOpenAIResponse {
 		return helps.PrepareCodexSessionInstructions(ctx, doc, req, opts, nil, nil, false)
 	}
@@ -60,35 +64,16 @@ func applyCodexPromptCacheHeadersWithContextDoc(ctx context.Context, from sdktra
 	if len(headerSets) > 0 {
 		requestHeaders = headerSets[0]
 	}
-	var cache helps.CodexCache
-	if sourceFormatEqual(from, sdktranslator.FormatClaude) {
-		modelName := strings.TrimSpace(doc.Get("model").String())
-		if modelName == "" {
-			modelName = thinking.ParseSuffix(req.Model).ModelName
-		}
-		cached, ok, errCache := helps.ClaudeCodePromptCache(ctx, modelName, req.Payload, requestHeaders)
-		if errCache != nil {
-			return nil, false, errCache
-		}
-		if ok {
-			cache = cached
-		}
-	} else if sourceFormatEqual(from, sdktranslator.FormatOpenAIResponse) {
-		if promptCacheKey := ojson.GetBytesNoCopy(req.Payload, "prompt_cache_key"); promptCacheKey.Exists() {
-			cache.ID = strings.Clone(promptCacheKey.String())
-		}
+	cacheID, errCache := codexPromptCacheID(ctx, from, req, doc, requestHeaders)
+	if errCache != nil {
+		return nil, false, errCache
 	}
-	if cache.ID == "" {
-		cache.ID = helps.ProviderSessionUUID("codex", req.Metadata)
-	}
-
 	changed := false
-	if cache.ID != "" {
-		changed = helps.SetStringIfDifferentDoc(doc, "prompt_cache_key", cache.ID)
-		setHeaderCasePreserved(headers, "session_id", cache.ID)
-		headers.Set("Conversation_id", cache.ID)
+	if cacheID != "" {
+		changed = helps.SetStringIfDifferentDoc(doc, "prompt_cache_key", cacheID)
+		setHeaderCasePreserved(headers, "session_id", cacheID)
+		headers.Set("Conversation_id", cacheID)
 	}
-
 	return headers, changed, nil
 }
 

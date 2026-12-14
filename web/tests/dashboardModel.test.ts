@@ -419,8 +419,16 @@ describe('the first-run checklist', () => {
     expect(claudeCodeSnippet(base)).toContain(
       'export ANTHROPIC_BASE_URL="http://tailnet-0000.ts.net:8317"'
     );
-    expect(codexSnippet(base)).toContain('base_url = "http://tailnet-0000.ts.net:8317/v1"');
-    expect(codexSnippet(base)).toContain('wire_api = "responses"');
+    expect(Bun.TOML.parse(codexSnippet(base))).toMatchObject({
+      model_provider: 'taproot',
+      model_providers: {
+        taproot: {
+          base_url: 'http://tailnet-0000.ts.net:8317/v1',
+          wire_api: 'responses',
+          capabilities: { remote_compaction: 'v2' },
+        },
+      },
+    });
   });
 });
 

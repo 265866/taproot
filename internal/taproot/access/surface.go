@@ -46,13 +46,14 @@ var adminPrefixes = []string{
 // a pending login. /v1/ws registers a websocket client as an AI Studio
 // credential.
 var adminPaths = map[string]bool{
-	"/":                     true,
-	"/anthropic/callback":   true,
-	"/codex/callback":       true,
-	"/antigravity/callback": true,
-	"/callback":             true,
-	"/devin/callback":       true,
-	"/v1/ws":                true,
+	"/":                      true,
+	"/anthropic/callback":    true,
+	"/codex/callback":        true,
+	"/antigravity/callback":  true,
+	"/google-ultra/callback": true,
+	"/callback":              true,
+	"/devin/callback":        true,
+	"/v1/ws":                 true,
 }
 
 // navigablePaths accept a cross-site top-level navigation: following a link
@@ -66,6 +67,7 @@ var navigablePaths = map[string]bool{
 	"/anthropic/callback":           true,
 	"/codex/callback":               true,
 	"/antigravity/callback":         true,
+	"/google-ultra/callback":        true,
 	"/callback":                     true,
 	"/devin/callback":               true,
 	"/v0/management/oauth-callback": true,

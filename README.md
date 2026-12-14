@@ -63,7 +63,10 @@ You need a Linux server on your tailnet with `tailscaled` and rootless Podman 5 
    name = "taproot"
    base_url = "http://<server>:8317/v1"
    wire_api = "responses"
+   capabilities.remote_compaction = "v2"
    ```
+
+   If you already use Taproot, add the `capabilities.remote_compaction` line under `[model_providers.taproot]` to let Codex send compaction requests through the Responses API. For local compaction, set it to `"unsupported"`.
 
 5. Check the proxy with `curl http://<server>:8317/v1/models`. The list includes the models of the accounts you added. To let another device use taproot, see [Access](docs/access.md).
 
