@@ -15,6 +15,8 @@ func TestTaprootCodexAstraPlans(t *testing.T) {
 		{"team", GetCodexTeamModels(), true},
 		{"plus", GetCodexPlusModels(), true},
 		{"pro", GetCodexProModels(), true},
+		{"pinned before 6.3", WithCodexBuiltins([]*ModelInfo{{ID: " GPT-6.2-Astra "}}), true},
+		{"pinned without Astra", WithCodexBuiltins([]*ModelInfo{{ID: "gpt-6-luna"}}), false},
 	} {
 		t.Run(tier.name, func(t *testing.T) {
 			info := findStaticModel(tier.models, "gpt-6.3-astra")
@@ -29,6 +31,9 @@ func TestTaprootCodexAstraPlans(t *testing.T) {
 			}
 			if info.Thinking == nil || !slices.Contains(info.Thinking.Levels, "xhigh") {
 				t.Errorf("missing xhigh effort: %+v", info.Thinking)
+			}
+			if info.Thinking == nil || !slices.Contains(info.Thinking.Modes, "persistent") {
+				t.Errorf("missing Persistent mode: %+v", info.Thinking)
 			}
 			if info.NativeCapabilities == nil || info.NativeCapabilities.WebSearch == nil || !*info.NativeCapabilities.WebSearch {
 				t.Error("missing native web search")

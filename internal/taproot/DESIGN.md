@@ -88,8 +88,8 @@ This document records how taproot is built and why: which upstream files it chan
 - `internal/runtime/executor/antigravity_executor_stream.go` binds the response logger once per stream leg and uses it for each line (two lines). A final chunk can arrive after Gin reuses the request context. Without this change, `TestIssue6332ReplayCommitPrecedesCompletion` reports a race in `deferredResponseCaptureFrom`.
 - `internal/runtime/executor/claude_executor_auth.go` checks the three setup-token flags through `internal/auth/claude/taproot_setup_token.go` (one call). Concurrent Claude requests share a credential. Without the lock that guards profile updates, reading any flag can race a write to the same map. Remove the helper once upstream synchronizes those reads. Run `TestClaudeExecutorPrepareRequestAuthIsRaceFreeOnSharedCredential` with the race detector.
 - `internal/registry/model_definitions.go` adds one argument to `upsertModelInfos` in `WithCodexBuiltins`. Upstream now lists GPT-6.3 Astra on Team, Plus, and Pro. The embedded and remote catalogs omit `support_configuration_update`, so the proxy collapses an in-session switch to Persistent into the baseline effort.
-  - `internal/registry/taproot_codex_models.go` clones the listed entry, enables configuration updates, and fills in missing native web search and Persistent mode metadata. It leaves the ranked reasoning levels alone. Upstream `d059100f2` handles the `disabled` wire value for Persistent mode.
-  - Remove the helper and its call when both catalogs supply those capabilities. Check plan coverage and remote entries with `internal/registry/taproot_codex_models_test.go` and mid-session changes with `internal/registry/taproot_codex_effort_test.go`.
+  - `internal/registry/taproot_codex_models.go` clones the listed entry, enables configuration updates, and fills in missing native web search and Persistent mode metadata. If a pinned catalog lists only Astra 6.2, Taproot uses the embedded 6.3 entry for that plan. It leaves the ranked reasoning levels alone. Upstream `d059100f2` handles the `disabled` wire value for Persistent mode.
+  - Keep the fallback while older pinned catalogs need it. Check plan coverage and remote entries with `internal/registry/taproot_codex_models_test.go` and mid-session changes with `internal/registry/taproot_codex_effort_test.go`.
 
 ## Soonest-reset-first routing
 
@@ -215,7 +215,7 @@ The guard splits the server into two surfaces. The package comment in `internal/
   - `/v0/management/**` and `/v8/management/**`, including the plugin management routes upstream serves from `NoRoute`
   - `/taproot/**`
   - plugin pages and assets under `/v0/resource/plugins/**` (the dashboard frames them same-origin)
-  - the OAuth callbacks on the main port (`/anthropic/callback`, `/codex/callback`, `/antigravity/callback`, `/callback`, `/devin/callback`), which write the code for a pending login
+  - the OAuth callbacks on the main port (`/anthropic/callback`, `/codex/callback`, `/antigravity/callback`, `/google-ultra/callback`, `/callback`, `/devin/callback`), which write the code for a pending login
   - `/v1/ws`, which registers a websocket client as an AI Studio credential
 - **Proxy surface.** Everything else, such as `/v1/messages`, `/v1/responses`, `/backend-api/codex/**`, and `/v1/models`. A device with Admin reads `GET /v1/models` without Proxy (see the note under the table); every other proxy request needs Proxy.
 - **Who reaches what.**

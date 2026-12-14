@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/265866/taproot/internal/api"
+	"github.com/265866/taproot/internal/api/handlers/management"
 	proxyconfig "github.com/265866/taproot/internal/config"
 	sdkaccess "github.com/265866/taproot/sdk/access"
 	"github.com/265866/taproot/sdk/api/handlers"
@@ -147,6 +148,23 @@ func TestRealServerGuardsEveryRoute(t *testing.T) {
 	}
 	if rec := serve(h, http.MethodGet, adminIP+":40000", "/no/such/route", nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown route for allowlisted login = %d, want upstream's 404", rec.Code)
+	}
+}
+
+func TestGoogleUltraCallbackRequiresAdminAndAllowsBrowserRedirect(t *testing.T) {
+	ts := newFakeTailscaled(t, defaultPeers())
+	h := newRealServer(t, newTestGuard(t, Config{TailscaleSocket: ts.socket})).Handler()
+	const state = "test-google-ultra-login"
+	management.RegisterOAuthSession(state, "google-ultra")
+	t.Cleanup(func() { management.CancelOAuthSession(state) })
+	const path = "/google-ultra/callback?state=" + state + "&code=test-code"
+	assertDenied(t, serve(h, http.MethodGet, otherNodeIP+":40000", path, nil), "not_admin")
+	assertForbidden(t, serve(h, http.MethodGet, "127.0.0.1:1", path, map[string]string{
+		"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image",
+	}))
+	redirect := map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+	if rec := serve(h, http.MethodGet, "127.0.0.1:1", path, redirect); rec.Code != http.StatusOK {
+		t.Fatalf("Google Ultra redirect = %d %s, want 200", rec.Code, rec.Body)
 	}
 }
 
