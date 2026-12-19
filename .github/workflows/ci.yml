@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Matches RUST_VERSION in Containerfile.taproot.
-      RUST_VERSION: "1.99"
+      RUST_VERSION: "1.100"
     defaults:
       run:
         working-directory: internal/taproot/reqlog/codec/native
