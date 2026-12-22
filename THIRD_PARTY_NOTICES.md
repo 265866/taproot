@@ -2142,7 +2142,7 @@ As this is fork of the official Go code the same license applies.
 Extensions of the original work are copyright (c) 2011 Miek Gieben
 ~~~~
 
-- github.com/MoeForge/moego v0.1.0-alpha.5, MIT (https://github.com/MoeForge/moego/blob/v0.1.0-alpha.5/LICENSE)
+- github.com/MoeForge/moego v0.1.0-alpha.6, MIT (https://github.com/MoeForge/moego/blob/v0.1.0-alpha.6/LICENSE)
 
 ~~~~text
 MIT License
