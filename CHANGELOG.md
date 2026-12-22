@@ -2,13 +2,11 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
-## Unreleased
+## [0.14.0](https://github.com/265866/taproot/compare/taproot-v0.13.0...taproot-v0.14.0) (2026-12-22)
 
 ### Added
 
 * Claude Opus 5.6 and Claude Sonnet 5.6 are in the model list, also on servers started with `-local-model`, and requests to them get CLIProxyAPI's handling for the 5.6 models.
-
-## [0.14.0](https://github.com/265866/taproot/compare/taproot-v0.13.0...taproot-v0.14.0) (2026-12-22)
 
 ### Fixed
 
