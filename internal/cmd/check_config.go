@@ -17,6 +17,7 @@ import (
 
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/safemode"
+	taprootrouting "github.com/265866/taproot/internal/taproot/routing"
 	"github.com/265866/taproot/internal/util"
 	"github.com/265866/taproot/internal/watcher/synthesizer"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
@@ -502,6 +503,9 @@ func validateProviderRoutes(cfg *config.Config, report *CheckConfigReport) {
 func normalizeCheckRoutingStrategy(raw string) (string, error) {
 	if strategy, ok := config.NormalizeRoutingStrategy(raw); ok {
 		return strategy, nil
+	}
+	if taprootrouting.IsStrategy(raw) {
+		return taprootrouting.Strategy, nil
 	}
 	return "", fmt.Errorf("invalid routing.strategy (supported: round-robin, weighted-round-robin, fill-first)")
 }
