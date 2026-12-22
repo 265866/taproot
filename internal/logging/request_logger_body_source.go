@@ -171,6 +171,9 @@ func (s *FileBodySource) AppendWriterTo(w io.WriterTo) (int64, error) {
 	if s.cleaned {
 		return 0, fmt.Errorf("file body source has been cleaned")
 	}
+	if errClose := s.closeAppendLocked(); errClose != nil {
+		return 0, errClose
+	}
 	if errMkdir := os.MkdirAll(s.dir, 0755); errMkdir != nil {
 		return 0, errMkdir
 	}
