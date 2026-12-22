@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/redisqueue"
+	"github.com/265866/taproot/internal/runtime/executor/helps"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	coreexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	coreusage "github.com/265866/taproot/sdk/cliproxy/usage"
+	"github.com/265866/taproot/sdk/pluginabi"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginapi"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	coreusage "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
 type accountIDNoopUsagePlugin struct{}

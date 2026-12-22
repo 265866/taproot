@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/265866/taproot/internal/cache"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/cache"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 func TestAntigravityAgentEnvelopeStickyUsedClaudeFlags(t *testing.T) {

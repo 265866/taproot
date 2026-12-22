@@ -2,8 +2,8 @@
 package pluginhost
 
 import (
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 var binaryMethods = map[wire.Key]binaryMethod{

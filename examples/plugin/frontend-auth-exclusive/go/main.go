@@ -37,12 +37,12 @@ extern void cliproxyPluginShutdown(void);
 import "C"
 
 import (
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
 	"unsafe"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/sdk/pluginabi"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 type envelope struct {

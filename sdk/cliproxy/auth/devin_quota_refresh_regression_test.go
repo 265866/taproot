@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	internalconfig "github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/registry"
 	"github.com/MoeForge/moego/json"
-	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 )
 
 // Tests in this file cover the refresh lifecycle half of issue #6690:

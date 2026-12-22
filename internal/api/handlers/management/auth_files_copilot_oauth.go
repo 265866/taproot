@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/copilot"
+	"github.com/265866/taproot/internal/misc"
+	"github.com/265866/taproot/internal/util"
+	sdkAuth "github.com/265866/taproot/sdk/auth"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
-	sdkAuth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
 	log "github.com/sirupsen/logrus"
 )
 

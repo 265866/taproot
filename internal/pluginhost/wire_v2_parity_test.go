@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginapi"
 	"github.com/MoeForge/moego/json"
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 	"google.golang.org/protobuf/proto"
 )
 

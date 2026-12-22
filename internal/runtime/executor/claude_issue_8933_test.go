@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	sigcompat "github.com/265866/taproot/internal/signature"
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
-	sigcompat "github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
 )
 
 func buildCleanSingleMessageToolUsePayload(tb testing.TB, count int) []byte {

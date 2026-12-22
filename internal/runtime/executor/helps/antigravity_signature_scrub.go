@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/265866/taproot/internal/cache"
+	internalsignature "github.com/265866/taproot/internal/signature"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/cache"
-	internalsignature "github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
 )
 
 type jsonObjectMember struct {

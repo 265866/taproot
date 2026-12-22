@@ -130,7 +130,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/native"
+	"github.com/265866/taproot/sdk/pluginabi/v2/native"
 )
 
 const (

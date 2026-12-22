@@ -9,7 +9,7 @@ import "C"
 import (
 	"unsafe"
 
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
 )
 
 func alloc(n uintptr) unsafe.Pointer         { return C.cpa_alloc(C.size_t(n)) }

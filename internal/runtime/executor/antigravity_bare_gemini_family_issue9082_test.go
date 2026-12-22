@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/kvstore"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 )
 
 func TestAntigravityBareGeminiFamilyResolutionIssue9082(t *testing.T) {

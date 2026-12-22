@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/sdk/cliproxy/modelcatalog"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/modelcatalog"
 	log "github.com/sirupsen/logrus"
 )
 

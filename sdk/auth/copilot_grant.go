@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	"github.com/265866/taproot/internal/auth/copilot"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 )
 
 // RefreshCopilot installs the exchanged execution token and invalidates routes when its origin changes.

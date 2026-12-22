@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/265866/taproot/internal/auth/antigravity"
+	internalconfig "github.com/265866/taproot/internal/config"
 )
 
 func TestAntigravityRefreshStopsOnlyForExplicitGrantDenial(t *testing.T) {

@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/265866/taproot/internal/util"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	cliproxysession "github.com/265866/taproot/sdk/cliproxy/session"
 	"github.com/google/uuid"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	cliproxysession "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/session"
 )
 
 // DerivedSessionID returns the first context-derived session identity in metadata order.

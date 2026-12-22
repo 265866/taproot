@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
-	tr "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
+	"github.com/265866/taproot/internal/auth/copilot"
+	"github.com/265866/taproot/internal/config"
+	cliproxyexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
+	tr "github.com/265866/taproot/sdk/translator"
 )
 
 // Only Fusion rebuilds function_call item IDs. A model chosen directly keeps what Copilot returned.

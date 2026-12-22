@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
+	"github.com/265866/taproot/sdk/pluginabi"
 )
 
 func TestV2BindingVectors(t *testing.T) {

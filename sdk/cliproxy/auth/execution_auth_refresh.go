@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	baseauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
+	baseauth "github.com/265866/taproot/internal/auth"
+	"github.com/265866/taproot/internal/auth/antigravity"
+	"github.com/265866/taproot/internal/auth/codex"
+	"github.com/265866/taproot/internal/registry"
 	log "github.com/sirupsen/logrus"
 )
 

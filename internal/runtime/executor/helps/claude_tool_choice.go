@@ -1,9 +1,9 @@
 package helps
 
 import (
+	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/MoeForge/moego/regexp"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 )
 
 var claudeNoForcedToolUseModel = regexp.MustCompile(`^claude-(opus|sonnet)-5-(5|6)(?:-(high|reasoning))?(?:-[0-9]{8})?(?:\[[^\[\]]+\])?$`)

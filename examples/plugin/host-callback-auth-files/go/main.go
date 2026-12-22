@@ -58,16 +58,16 @@ import "C"
 import (
 	"bytes"
 	"fmt"
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
 	"html"
 	"net/http"
 	"net/url"
 	"strings"
 	"unsafe"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/sdk/pluginabi"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 const (

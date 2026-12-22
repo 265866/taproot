@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/265866/taproot/internal/clienterror"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
 )
 
 type openAIResponsesStreamErrorChunk struct {

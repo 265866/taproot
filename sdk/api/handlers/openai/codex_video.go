@@ -5,11 +5,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/265866/taproot/internal/codexvideo"
+	"github.com/265866/taproot/internal/thinking"
+	"github.com/265866/taproot/sdk/api/handlers"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/codexvideo"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
 )
 
 func (h *OpenAIResponsesAPIHandler) videoEnabled() bool {

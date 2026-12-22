@@ -6,8 +6,8 @@ import (
 	"context"
 	"unsafe"
 
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/native"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginabi/v2/native"
 )
 
 func (c *dynamicLibraryClient) openBinary(symbol unsafe.Pointer) (pluginClient, error) {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	sdktranslator "github.com/265866/taproot/sdk/translator"
 	"github.com/MoeForge/moego/ojson"
-	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
 
 func makeSystemAndInputImageResponsesPayloadForBench(imageBytes int) []byte {

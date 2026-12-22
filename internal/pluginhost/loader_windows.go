@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/native"
+	"github.com/265866/taproot/sdk/pluginabi/v2/native"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
+	"github.com/265866/taproot/internal/clienterror"
 	"golang.org/x/sys/windows"
 )
 

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/credentialweight"
+	"github.com/265866/taproot/internal/credentialweight"
 )
 
 // ValidateAuthWeight validates every explicit credential weight source.

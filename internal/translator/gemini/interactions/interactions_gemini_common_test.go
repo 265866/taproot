@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/265866/taproot/internal/runtime/executor/helps"
+	"github.com/265866/taproot/internal/signature"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
 )
 
 func TestConvertInteractionsRequestToGeminiStringInput(t *testing.T) {

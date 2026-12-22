@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/pb"
+	"github.com/265866/taproot/sdk/pluginabi/v2/pb"
 	"google.golang.org/protobuf/proto"
 )
 

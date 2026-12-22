@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	internalcopilot "github.com/265866/taproot/internal/auth/copilot"
 	"github.com/MoeForge/moego/json"
-	internalcopilot "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
 )
 
 // Provider identifies GitHub Copilot credentials.

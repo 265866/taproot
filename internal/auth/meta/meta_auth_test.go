@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 )
 
 func TestMetaAuth_StartDeviceFlow(t *testing.T) {

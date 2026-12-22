@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/pb"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
+	"github.com/265866/taproot/sdk/pluginabi"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginabi/v2/pb"
+	"github.com/265866/taproot/sdk/pluginapi"
 	"net/http"
 	"strings"
 )

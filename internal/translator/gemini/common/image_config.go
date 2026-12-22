@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/265866/taproot/internal/thinking"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
 )
 
 // ApplyOpenAIModalitiesToGeminiDoc maps OpenAI-style modalities (e.g. ["text", "image"])

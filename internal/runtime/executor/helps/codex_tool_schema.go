@@ -3,9 +3,9 @@ package helps
 import (
 	"net/http"
 
+	toolschema "github.com/265866/taproot/internal/client/codex/tool-schema"
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/ojson"
-	toolschema "github.com/router-for-me/CLIProxyAPI/v8/internal/client/codex/tool-schema"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 )
 
 func codexExtraUserAgents(cfg *config.Config) []string {

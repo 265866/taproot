@@ -3,7 +3,7 @@ package credentials
 import (
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	"github.com/265866/taproot/sdk/cliproxy/auth"
 )
 
 func TestExecutionOptionsAndDispatchProjectAccountID(t *testing.T) {

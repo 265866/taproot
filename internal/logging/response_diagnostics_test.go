@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/265866/taproot/internal/interfaces"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
 )
 
 func TestResponseDiagnosticsAreBoundedAndReleased(t *testing.T) {

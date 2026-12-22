@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 func TestCodexQuotaErrorCredentialScope(t *testing.T) {

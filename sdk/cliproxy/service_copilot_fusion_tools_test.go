@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/auth/copilot"
+	"github.com/265866/taproot/internal/kvstore"
+	"github.com/265866/taproot/sdk/api/handlers"
+	"github.com/265866/taproot/sdk/api/handlers/openai"
+	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/copilot"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/kvstore"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers/openai"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executionregistry"
 )
 
 type fusionHomeDispatch []byte

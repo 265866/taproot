@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginabi"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
 )
 
 func TestV2ReviewFailureCommit(t *testing.T) {

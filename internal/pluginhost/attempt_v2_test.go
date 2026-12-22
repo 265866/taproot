@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginwire"
+	"github.com/265866/taproot/internal/pluginwire"
 )
 
 func TestV2AttemptPair(t *testing.T) {

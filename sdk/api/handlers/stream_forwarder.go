@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/265866/taproot/internal/interfaces"
+	coreexecutor "github.com/265866/taproot/sdk/cliproxy/executor"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
-	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	"golang.org/x/net/context"
 )
 

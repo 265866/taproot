@@ -37,16 +37,16 @@ extern void cliproxyPluginShutdown(void);
 import "C"
 
 import (
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
 	"net/http"
 	"sync/atomic"
 	"time"
 	"unsafe"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/sdk/pluginabi"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 var usageCount atomic.Int64

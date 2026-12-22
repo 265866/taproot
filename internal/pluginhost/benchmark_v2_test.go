@@ -15,11 +15,11 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost/testdata/abi_matrix/meter"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginwire"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/internal/pluginhost/testdata/abi_matrix/meter"
+	"github.com/265866/taproot/internal/pluginwire"
+	"github.com/265866/taproot/sdk/api/handlers"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 func fixtureClient(tb testing.TB, flag string) pluginClient {

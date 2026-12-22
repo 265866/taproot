@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
+	"github.com/265866/taproot/internal/interfaces"
+	"github.com/265866/taproot/internal/util"
 )
 
 func TestResponseSectionLayout(t *testing.T) {

@@ -3,8 +3,8 @@ package translator
 import (
 	"context"
 
+	"github.com/265866/taproot/internal/registry"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 )
 
 // RequestEnvelope represents a request in the translation pipeline.

@@ -8,10 +8,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	antigravitygemini "github.com/265866/taproot/internal/translator/antigravity/gemini"
+	translatorcommon "github.com/265866/taproot/internal/translator/common"
+	"github.com/265866/taproot/internal/util"
 	"github.com/MoeForge/moego/ojson"
-	antigravitygemini "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/antigravity/gemini"
-	translatorcommon "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/common"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 )
 
 // Keep at most one retained thought signature per active streaming tool call,

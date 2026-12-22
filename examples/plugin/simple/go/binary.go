@@ -2,8 +2,8 @@ package main
 
 import "C"
 import (
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/native"
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
+	"github.com/265866/taproot/sdk/pluginabi/v2/native"
 	"unsafe"
 )
 

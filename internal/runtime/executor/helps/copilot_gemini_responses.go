@@ -6,10 +6,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/265866/taproot/internal/thinking"
+	codexgemini "github.com/265866/taproot/internal/translator/codex/gemini"
+	"github.com/265866/taproot/internal/translator/common"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
-	codexgemini "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/codex/gemini"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/translator/common"
 )
 
 // Copilot uses the Responses message shapes and the stream mode requested by

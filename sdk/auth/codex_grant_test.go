@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	codexauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	codexauth "github.com/265866/taproot/internal/auth/codex"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 )
 
 func TestRefreshCodexGrantsNilAuth(t *testing.T) {

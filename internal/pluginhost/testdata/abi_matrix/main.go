@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginhost"
+	"github.com/265866/taproot/sdk/pluginhost"
 )
 
 func main() {

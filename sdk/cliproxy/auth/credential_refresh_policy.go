@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
+	"github.com/265866/taproot/sdk/config"
 )
 
 // RefreshPolicy holds provider-specific overrides, independent of a host's refresh lease.

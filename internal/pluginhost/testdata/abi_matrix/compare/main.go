@@ -38,10 +38,10 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/265866/taproot/sdk/pluginabi"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
+	"github.com/265866/taproot/sdk/pluginabi/v2/native"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/native"
 )
 
 type record = map[string]any

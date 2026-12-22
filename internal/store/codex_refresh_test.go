@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/265866/taproot/internal/auth/codex"
+	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/go-git/go-git/v6"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
 func TestCodexRefreshWaitsForRemoteCommit(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
+	"github.com/265866/taproot/internal/logging"
 )
 
 func TestDeferredRequestBodyCaptureReleasesMemBufAfterSpill(t *testing.T) {

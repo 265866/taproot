@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/discovery"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/discovery"
 )
 
 type fakeBrowser struct {

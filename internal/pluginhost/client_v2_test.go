@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
+	wire "github.com/265866/taproot/sdk/pluginabi/v2"
 )
 
 type testBinaryClient struct {

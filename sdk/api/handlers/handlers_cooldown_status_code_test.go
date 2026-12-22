@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/interfaces"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	sdkconfig "github.com/265866/taproot/sdk/config"
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/interfaces"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	sdkconfig "github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 )
 
 func TestWriteErrorResponse_ConfigurableCooldownStatusCode(t *testing.T) {

@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
+	"github.com/265866/taproot/sdk/pluginapi"
 	"testing"
 )
 

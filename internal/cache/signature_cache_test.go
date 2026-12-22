@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	homekv "github.com/router-for-me/CLIProxyAPI/v8/internal/home"
-	internalsignature "github.com/router-for-me/CLIProxyAPI/v8/internal/signature"
+	homekv "github.com/265866/taproot/internal/home"
+	internalsignature "github.com/265866/taproot/internal/signature"
 	log "github.com/sirupsen/logrus"
 )
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginhost"
+	"github.com/265866/taproot/sdk/pluginhost"
 )
 
 func TestV2HomeSDK(t *testing.T) {

@@ -5,8 +5,8 @@ package registry
 import (
 	"strings"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/antigravitycatalog"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/modelcatalog"
+	"github.com/265866/taproot/internal/antigravitycatalog"
+	"github.com/265866/taproot/sdk/cliproxy/modelcatalog"
 )
 
 const (

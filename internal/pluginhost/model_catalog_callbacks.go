@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/265866/taproot/internal/registry"
+	"github.com/265866/taproot/sdk/pluginapi"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
 // callHostModelCatalog serves the read-only host.model.catalog callback, returning

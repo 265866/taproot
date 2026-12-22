@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/265866/taproot/internal/api"
+	"github.com/265866/taproot/internal/watcher/synthesizer"
+	"github.com/265866/taproot/sdk/access"
+	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
+	"github.com/265866/taproot/sdk/config"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher/synthesizer"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/access"
-	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/config"
 )
 
 func TestOpenAICompatibleModelCannotEnableDecisions(t *testing.T) {

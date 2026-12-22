@@ -1,12 +1,12 @@
 package main
 
 import (
+	"github.com/265866/taproot/examples/plugin/internal/bridge"
 	"github.com/MoeForge/moego/json"
-	"github.com/router-for-me/CLIProxyAPI/v8/examples/plugin/internal/bridge"
 	"net/http"
 	"testing"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+	"github.com/265866/taproot/sdk/pluginapi"
 )
 
 func TestConfigureRejectsLegacyHostSchema(t *testing.T) {

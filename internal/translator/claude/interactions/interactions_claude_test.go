@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
+	executorhelps "github.com/265866/taproot/internal/runtime/executor/helps"
 	"github.com/MoeForge/moego/ojson"
-	executorhelps "github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 )
 
 func TestConvertInteractionsRequestToClaudeWithToolMessagesDirect(t *testing.T) {

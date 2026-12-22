@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/265866/taproot/internal/signature/signaturetest"
+	claudeinteractions "github.com/265866/taproot/internal/translator/claude/interactions"
+	openairesponses "github.com/265866/taproot/internal/translator/openai/interactions/responses"
 	"github.com/MoeForge/moego/ojson"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/signature/signaturetest"
-	claudeinteractions "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/claude/interactions"
-	openairesponses "github.com/router-for-me/CLIProxyAPI/v8/internal/translator/openai/interactions/responses"
 )
 
 func TestConvertClaudeRequestToInteractionsMapsMessagesToolsAndStream(t *testing.T) {

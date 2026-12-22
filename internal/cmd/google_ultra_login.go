@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/googleultra"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/constant"
-	sdkAuth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
+	"github.com/265866/taproot/internal/auth/googleultra"
+	"github.com/265866/taproot/internal/config"
+	"github.com/265866/taproot/internal/constant"
+	sdkAuth "github.com/265866/taproot/sdk/auth"
 	log "github.com/sirupsen/logrus"
 )
 
