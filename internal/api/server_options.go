@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/265866/taproot/internal/config"
@@ -46,6 +47,7 @@ func effectiveSDKConfig(cfg *config.Config) *config.SDKConfig {
 		return nil
 	}
 	sdkCfg := cfg.SDKConfig
+	sdkCfg.Client.Codex.ExtraUserAgents = slices.Clone(cfg.Client.Codex.ExtraUserAgents)
 	sdkCfg.CodexOrphanDelegationCompatibility = cfg.Codex.OrphanDelegationCompatibility
 	sdkCfg.CodexResponseSteering = cfg.Codex.ResponseSteering
 	if cfg.CommercialMode {

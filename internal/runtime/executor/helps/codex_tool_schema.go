@@ -4,24 +4,32 @@ import (
 	"net/http"
 
 	toolschema "github.com/265866/taproot/internal/client/codex/tool-schema"
+	"github.com/265866/taproot/internal/config"
 	"github.com/MoeForge/moego/ojson"
 )
 
+func codexExtraUserAgents(cfg *config.Config) []string {
+	if cfg == nil {
+		return nil
+	}
+	return cfg.Client.Codex.ExtraUserAgents
+}
+
 // IsCodexUserAgent reports whether headers contain a User-Agent indicating a Codex client.
-func IsCodexUserAgent(headers http.Header) bool {
-	return toolschema.IsCodexUserAgent(headers)
+func IsCodexUserAgent(headers http.Header, extraUserAgents ...string) bool {
+	return toolschema.IsCodexUserAgent(headers, extraUserAgents...)
 }
 
 // NormalizeCodexToolIntegerTypes normalizes specified tool parameter declarations
 // from number to integer for Codex clients across supported tool formats.
-func NormalizeCodexToolIntegerTypes(body []byte, headers http.Header) []byte {
-	return toolschema.NormalizeCodexToolIntegerTypes(body, headers)
+func NormalizeCodexToolIntegerTypes(body []byte, headers http.Header, extraUserAgents ...string) []byte {
+	return toolschema.NormalizeCodexToolIntegerTypes(body, headers, extraUserAgents...)
 }
 
 // NormalizeCodexToolIntegerTypesDoc normalizes specified tool parameter declarations
 // from number to integer for Codex clients directly on doc in place.
-func NormalizeCodexToolIntegerTypesDoc(doc *ojson.Doc, headers http.Header) bool {
-	return toolschema.NormalizeCodexToolIntegerTypesDoc(doc, headers)
+func NormalizeCodexToolIntegerTypesDoc(doc *ojson.Doc, headers http.Header, extraUserAgents ...string) bool {
+	return toolschema.NormalizeCodexToolIntegerTypesDoc(doc, headers, extraUserAgents...)
 }
 
 // CodexToolIntegerNormalizationOptions customizes in-place Codex tool integer

@@ -20,6 +20,7 @@ import (
 	sdkAuth "github.com/265866/taproot/sdk/auth"
 	coreauth "github.com/265866/taproot/sdk/cliproxy/auth"
 	"github.com/265866/taproot/sdk/cliproxy/executionregistry"
+	"github.com/265866/taproot/sdk/cliproxy/usage"
 	"github.com/265866/taproot/sdk/config"
 	sdkpluginstore "github.com/265866/taproot/sdk/pluginstore"
 )
@@ -136,6 +137,17 @@ type Service struct {
 
 	// shutdownCleanupStarted records whether one-time shutdown teardown has begun.
 	shutdownCleanupStarted atomic.Bool
+
+	// usageManager optionally overrides usage.DefaultManager() for isolated testing.
+	usageManager *usage.Manager
+
+	// usageDrainTimeout bounds waiting for queued usage records to drain during Shutdown.
+	// Zero or negative values fall back to defaultUsageDrainTimeout.
+	usageDrainTimeout time.Duration
+
+	// usageDrainWaitHook, if set by tests, runs after stopping the usage manager
+	// and before waiting for queued usage records to finish draining.
+	usageDrainWaitHook func()
 
 	// wsGateway manages websocket Gemini providers.
 	wsGateway *wsrelay.Manager
