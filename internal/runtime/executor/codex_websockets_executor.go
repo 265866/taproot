@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/265866/taproot/internal/codexvideo"
 	"github.com/265866/taproot/internal/config"
 	"github.com/265866/taproot/internal/runtime/executor/helps"
 	cliproxyauth "github.com/265866/taproot/sdk/cliproxy/auth"
@@ -79,7 +80,7 @@ func (e *CodexAutoExecutor) Execute(ctx context.Context, auth *cliproxyauth.Auth
 	if e == nil || e.httpExec == nil || e.wsExec == nil {
 		return cliproxyexecutor.Response{}, fmt.Errorf("codex auto executor: executor is nil")
 	}
-	if codexShouldUseWebsockets(ctx, auth, opts) {
+	if codexvideo.File(ctx) == nil && codexShouldUseWebsockets(ctx, auth, opts) {
 		return e.wsExec.Execute(ctx, auth, req, opts)
 	}
 	if cliproxyexecutor.RequiredUpstreamWebsocket(ctx) {

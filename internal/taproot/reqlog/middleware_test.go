@@ -204,7 +204,7 @@ func TestUnrouted404ThroughUpstreamMiddleware(t *testing.T) {
 			srv := httptest.NewServer(engine)
 			defer srv.Close()
 
-			for _, path := range []string{"/v1/files", "/v1/stream-probe"} {
+			for _, path := range []string{"/v1/batches", "/v1/stream-probe"} {
 				req, err := http.NewRequest(http.MethodPost, srv.URL+path, strings.NewReader(`{"purpose":"probe"}`))
 				if err != nil {
 					t.Fatal(err)
@@ -222,7 +222,7 @@ func TestUnrouted404ThroughUpstreamMiddleware(t *testing.T) {
 				}
 			}
 			h.flush()
-			for _, path := range []string{"/v1/files", "/v1/stream-probe"} {
+			for _, path := range []string{"/v1/batches", "/v1/stream-probe"} {
 				d, err := h.logs.Get(context.Background(), path, true)
 				if !keep {
 					if err == nil {

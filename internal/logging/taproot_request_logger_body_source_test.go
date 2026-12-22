@@ -50,6 +50,29 @@ func TestFileBodySourceAppendsInOrder(t *testing.T) {
 	}
 }
 
+// AppendWriterTo writes the same part through its own handle. A later
+// AppendBytes must not write over it from the cached handle's old offset.
+func TestFileBodySourceAppendAroundWriterTo(t *testing.T) {
+	src, err := NewFileBodySourceInDir(t.TempDir(), "request")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = src.Cleanup() })
+	if err := src.AppendBytes([]byte("Body:\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.AppendWriterTo(strings.NewReader(`{"model":"gpt-5.4"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.AppendBytes([]byte("\n\n")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := src.Bytes()
+	if want := "Body:\n{\"model\":\"gpt-5.4\"}\n\n"; err != nil || string(got) != want {
+		t.Fatalf("got %q, err %v; want %q", got, err, want)
+	}
+}
+
 // Executors append every streamed SSE line, so an append must not reopen the
 // part file. Opening one allocates; writing to an open one does not.
 func TestFileBodySourceAppendKeepsPartOpen(t *testing.T) {

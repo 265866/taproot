@@ -466,8 +466,20 @@ describe('the taproot client', () => {
   });
 });
 
+// Moves every timestamp in the fixture by the time since body.at. Server
+// rendering reads the clock that useNow froze at import, so the tab sees the
+// fixture as just written, whatever day the tests run.
+const shiftedToNow = <T>(value: T): T => {
+  const delta = Date.now() - Date.parse(body.at);
+  return JSON.parse(JSON.stringify(value), (_key, field) =>
+    typeof field === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(field)
+      ? new Date(Date.parse(field) + delta).toISOString()
+      : field
+  );
+};
+
 describe('the Claude tab', () => {
-  const overview = normalizeResetsOverview(body);
+  const overview = normalizeResetsOverview(shiftedToNow(body));
   const data = {
     load: async () => null,
     refreshGrants: async () => undefined,

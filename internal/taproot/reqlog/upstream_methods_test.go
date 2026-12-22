@@ -23,7 +23,13 @@ func TestMethodsMatchUpstreamLogger(t *testing.T) {
 		{
 			upstream: reflect.TypeFor[*logging.FileRequestLogger](),
 			taproot:  reflect.TypeFor[*requestLogger](),
-			skip:     map[string]string{"SetHomeEnabled": "taproot refuses to start in Home mode"},
+			skip: map[string]string{
+				"SetHomeEnabled": "taproot refuses to start in Home mode",
+				// The middleware then reads the deferred bodies into bytes and calls
+				// LogRequestWithOptionsAndAllSources, which taproot implements. The
+				// writers save upstream a copy on disk; taproot holds bodies in memory.
+				"LogRequestInput": "the middleware's fallback gives taproot the same record",
+			},
 		},
 		{
 			upstream: reflect.TypeFor[*logging.FileStreamingLogWriter](),

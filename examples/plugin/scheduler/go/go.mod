@@ -1,10 +1,16 @@
-module github.com/router-for-me/CLIProxyAPI/v7/examples/plugin/scheduler/go
+module github.com/265866/taproot/examples/plugin/scheduler/go
 
 go 1.26.10
 
 require (
-	github.com/router-for-me/CLIProxyAPI/v7 v7.0.0
+	github.com/MoeForge/moego v0.1.0-alpha.6
+	github.com/265866/taproot v0.0.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-replace github.com/router-for-me/CLIProxyAPI/v7 => ../../../..
+require (
+	golang.org/x/sys v0.49.0 // indirect
+	google.golang.org/protobuf v1.34.1 // indirect
+)
+
+replace github.com/265866/taproot => ../../../..
