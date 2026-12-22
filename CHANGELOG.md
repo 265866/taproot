@@ -8,6 +8,17 @@ Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on
 
 * Claude Opus 5.6 and Claude Sonnet 5.6 are in the model list, also on servers started with `-local-model`, and requests to them get CLIProxyAPI's handling for the 5.6 models.
 
+## [0.14.0](https://github.com/265866/taproot/compare/taproot-v0.13.0...taproot-v0.14.0) (2026-12-22)
+
+### Fixed
+
+* **taproot:** accept soonest-reset-first in -check-config ([f5bcae0](https://github.com/265866/taproot/commit/f5bcae036f4d894ce7a68e90ea5f2f98af3c92e5))
+* **taproot:** keep request-log bodies intact around streamed writes ([0971d62](https://github.com/265866/taproot/commit/0971d623ee0351763f4ef4448e1d779387dbfda1))
+
+### Upstream
+
+* Merges [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) up to [49290bdec](https://github.com/router-for-me/CLIProxyAPI/commit/49290bdec9e0eb8fb5b0f7c37300e1de2c404daa).
+
 ## [0.13.0](https://github.com/265866/taproot/compare/taproot-v0.12.1...taproot-v0.13.0) (2026-12-14)
 
 ### Added
