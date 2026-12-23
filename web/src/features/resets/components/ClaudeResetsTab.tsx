@@ -20,7 +20,7 @@ import {
 import { TaprootApiError } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
-import { accountName, formatWhen, shownProviderGrants } from '../model';
+import { accountName, formatWhen, holdsCandidate, providerStacks } from '../model';
 import type { ResetsData } from '../useResetsData';
 import { HowItWorks } from './HowItWorks';
 import { ResetCard } from './ResetCard';
@@ -121,11 +121,10 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
     }
   };
 
-  const changeChoice = async (update: ResetChoiceUpdate) => {
-    const key = `${update.authIndex}/${update.grantId}`;
+  const changeChoice = async (key: string, updates: ResetChoiceUpdate[]) => {
     setBusyChoices((current) => new Set(current).add(key));
     try {
-      await data.saveChoice(update);
+      for (const update of updates) await data.saveChoice(update);
     } catch (error: unknown) {
       notifyFailure(error);
     } finally {
@@ -138,7 +137,7 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
   };
 
   const modeOptions = RESET_MODES.map((mode) => ({ value: mode, label: t(`resets.mode.${mode}`) }));
-  const shown = shownProviderGrants(provider, plan.candidate, now);
+  const stacks = providerStacks(provider, plan.candidate, now);
   const readFailures = provider.accounts.filter((account) => account.read.error);
   const reads = provider.accounts
     .map((account) => (account.read.at ? Date.parse(account.read.at) : Number.NaN))
@@ -212,22 +211,18 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
             )}
           </p>
         ))}
-        {shown.length === 0 ? (
+        {stacks.length === 0 ? (
           <p className={styles.empty}>{t('resets.list.empty')}</p>
         ) : (
           <ul className={styles.cards}>
-            {shown.map((item) => (
+            {stacks.map((stack) => (
               <ResetCard
-                key={`${item.account.authIndex}/${item.grant.id}`}
+                key={stack.key}
                 provider={provider.provider}
-                shown={item}
-                nextUp={
-                  settings.mode === 'live' &&
-                  plan.candidate?.authIndex === item.account.authIndex &&
-                  plan.candidate.grantId === item.grant.id
-                }
-                busy={busyChoices.has(`${item.account.authIndex}/${item.grant.id}`)}
-                onChoice={(update) => void changeChoice(update)}
+                stack={stack}
+                nextUp={settings.mode === 'live' && holdsCandidate(stack, plan.candidate)}
+                busy={busyChoices.has(stack.key)}
+                onChoice={(updates) => void changeChoice(stack.key, updates)}
                 now={now}
               />
             ))}

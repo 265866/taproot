@@ -4,25 +4,29 @@ import { IconArrowRight } from '@/components/ui/icons';
 import { manageAccountLink } from '@/features/dashboard/model/links';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { ResetChoiceUpdate } from '@/services/api/resets';
-import { accountName, formatPercent, formatWhen, type ShownGrant } from '../model';
+import { accountName, formatPercent, formatWhen, type ResetStack } from '../model';
 import { GrantChoiceControl } from './GrantChoiceControl';
 import styles from '../ResetsPage.module.scss';
 
 interface ResetCardProps {
   provider: string;
-  shown: ShownGrant;
-  /** The plan would spend this reset first. */
+  stack: ResetStack;
+  /** The plan would spend one of these resets first. */
   nextUp: boolean;
   busy: boolean;
-  onChoice: (update: ResetChoiceUpdate) => void;
+  /** Takes one update per reset in the stack, so none keeps another setting out of sight. */
+  onChoice: (updates: ResetChoiceUpdate[]) => void;
   now: number;
 }
 
-/** One reset's row: what it gives back, when it expires, its choice, and a link to use it by hand. */
-export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: ResetCardProps) {
+/**
+ * An account's resets of one kind: how many are left, what the next one gives back and when it
+ * expires, their choice, and a link to use one by hand.
+ */
+export function ResetCard({ provider, stack, nextUp, busy, onChoice, now }: ResetCardProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const { account, grant } = shown;
+  const { account, grant, grants, left } = stack;
   const owner = mask(accountName(account, t));
   const kindName = t(`resets.kind_name.${grant.kind}`);
   const expires = formatWhen(grant.endsAt, now);
@@ -37,8 +41,8 @@ export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: Rese
       <div className={styles.cardWho}>
         <div className={styles.cardHead}>
           <h3 className={styles.cardTitle}>{kindName}</h3>
-          {grant.resetsLeft !== null && (
-            <span className={styles.note}>{t('resets.left', { count: grant.resetsLeft })}</span>
+          {left !== null && (
+            <span className={styles.note}>{t('resets.left', { count: left })}</span>
           )}
           {nextUp && (
             <span className={`${styles.tag} ${styles.tagWarning}`}>{t('resets.next_up')}</span>
@@ -69,7 +73,7 @@ export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: Rese
           </dd>
         </div>
         <div>
-          <dt>{t('resets.expires')}</dt>
+          <dt>{t(grants.length > 1 ? 'resets.next_expires' : 'resets.expires')}</dt>
           <dd>
             {expires ? (
               <>
@@ -85,12 +89,15 @@ export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: Rese
       <div className={styles.cardSide}>
         {grant.automatable ? (
           <GrantChoiceControl
-            authIndex={account.authIndex}
             grant={grant}
             name={kindName}
             accountName={owner}
             busy={busy}
-            onChoice={onChoice}
+            onChoice={(mode, until) =>
+              onChoice(
+                grants.map((g) => ({ authIndex: account.authIndex, grantId: g.id, mode, until }))
+              )
+            }
             now={now}
           />
         ) : (

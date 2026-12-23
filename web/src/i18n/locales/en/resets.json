@@ -169,6 +169,7 @@
     "at_risk": "Expires before it's needed",
     "gives_back": "Gives back",
     "expires": "Expires",
+    "next_expires": "Next one expires",
     "use_now": "Use now in Accounts",
     "left": "{{count}} left"
   }

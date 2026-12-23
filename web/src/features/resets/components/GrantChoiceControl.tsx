@@ -6,29 +6,26 @@ import {
   RESET_UNTIL_CHOICES,
   untilFromChoice,
   type ResetChoiceMode,
-  type ResetChoiceUpdate,
   type ResetGrant,
 } from '@/services/api/resets';
 import { formatWhen, untilPassed } from '../model';
 import styles from '../ResetsPage.module.scss';
 
 interface GrantChoiceControlProps {
-  authIndex: string;
   grant: ResetGrant;
   /** The grant's name for accessible labels, already masked. */
   name: string;
   /** The account's name for accessible labels, already masked. */
   accountName: string;
   busy: boolean;
-  onChoice: (update: ResetChoiceUpdate) => void;
+  onChoice: (mode: ResetChoiceMode, until: string | null) => void;
   now: number;
 }
 
 const CURRENT = 'current';
 
-/** Hold or Use when out for one grant, with how long Use when out lasts. */
+/** Hold or Use when out for a card's resets, with how long Use when out lasts. */
 export function GrantChoiceControl({
-  authIndex,
   grant,
   name,
   accountName,
@@ -41,7 +38,7 @@ export function GrantChoiceControl({
   if (!choice) return <span className={styles.note}>{t('resets.choice.unknown')}</span>;
 
   const send = (mode: ResetChoiceMode, until: string | null) => {
-    if (!busy) onChoice({ authIndex, grantId: grant.id, mode, until });
+    if (!busy) onChoice(mode, until);
   };
   const options = RESET_CHOICE_MODES.map((mode) => ({
     value: mode,

@@ -34,47 +34,83 @@ export function selectedProvider(providers: ResetProvider[], chosen: string | nu
   return providers.find((p) => p.provider === chosen) ?? providers[0] ?? null;
 }
 
-/** A grant the page shows, with the account that holds it. */
-export interface ShownGrant {
-  account: ResetAccount;
-  grant: ResetGrant;
-}
-
-const expired = (grant: ResetGrant, nowMs: number) =>
-  grant.endsAt !== null && Date.parse(grant.endsAt) <= nowMs;
-
-/**
- * The grants worth showing: all but the spent and expired ones, which can never be used. Grants
- * that are blocked for now (a cooldown, no Fable use to give back) still show, with the reason.
- */
-export function shownGrants(account: ResetAccount, nowMs: number): ShownGrant[] {
-  return account.grants
-    .filter((g) => g.resetsLeft !== 0 && !expired(g, nowMs))
-    .map((grant) => ({ account, grant }));
-}
-
-/**
- * Every provider grant worth showing, the plan's candidate first, then the soonest to expire.
- */
-export function shownProviderGrants(
-  provider: ResetProvider,
-  candidate: { authIndex: string; grantId: string } | null,
-  nowMs: number
-): ShownGrant[] {
-  const isCandidate = (s: ShownGrant) =>
-    candidate !== null &&
-    s.account.authIndex === candidate.authIndex &&
-    s.grant.id === candidate.grantId;
-  const ends = (s: ShownGrant) =>
-    s.grant.endsAt === null ? Number.POSITIVE_INFINITY : Date.parse(s.grant.endsAt);
-  return provider.accounts
-    .flatMap((account) => shownGrants(account, nowMs))
-    .sort((a, b) => Number(isCandidate(b)) - Number(isCandidate(a)) || ends(a) - ends(b));
-}
-
 /** True when the choice's end has passed, so the server treats it as Hold. */
 export const untilPassed = (choice: ResetChoice, nowMs: number) =>
   choice.until !== null && Date.parse(choice.until) <= nowMs;
+
+/** An account's resets of one kind, which its card shows as one and spends one after another. */
+export interface ResetStack {
+  key: string;
+  account: ResetAccount;
+  /** The reset that goes first; the card shows what it gives back and when it expires. */
+  grant: ResetGrant;
+  /** Every reset in the stack, `grant` included. */
+  grants: ResetGrant[];
+  /** Resets left across the stack; null when the server didn't say. */
+  left: number | null;
+}
+
+const endsMs = (grant: ResetGrant) =>
+  grant.endsAt === null ? Number.POSITIVE_INFINITY : Date.parse(grant.endsAt);
+
+const usedWhenOut = ({ choice }: ResetGrant, nowMs: number) =>
+  choice?.mode === 'use_when_out' && !untilPassed(choice, nowMs);
+
+/**
+ * One stack per kind the account can still use, without its spent and expired grants. A reset set to
+ * Use when out leads, so a stack never reads Hold while one of its resets may be spent; then one
+ * that isn't blocked, then the soonest to expire. A grant of unknown kind is its own stack.
+ */
+export function resetStacks(account: ResetAccount, nowMs: number): ResetStack[] {
+  const byKind = new Map<string, ResetGrant[]>();
+  for (const grant of account.grants) {
+    if (grant.resetsLeft === 0 || endsMs(grant) <= nowMs) continue;
+    const kind = grant.kind === 'other' ? `other/${grant.id}` : grant.kind;
+    byKind.set(kind, [...(byKind.get(kind) ?? []), grant]);
+  }
+  return [...byKind].map(([kind, grants]) => {
+    grants.sort(
+      (a, b) =>
+        Number(usedWhenOut(b, nowMs)) - Number(usedWhenOut(a, nowMs)) ||
+        Number(a.blockedReason !== null) - Number(b.blockedReason !== null) ||
+        (endsMs(a) < endsMs(b) ? -1 : Number(endsMs(a) > endsMs(b)))
+    );
+    return {
+      key: `${account.authIndex}/${kind}`,
+      account,
+      grant: grants[0],
+      grants,
+      left: grants.reduce<number | null>(
+        (sum, g) => (sum === null || g.resetsLeft === null ? null : sum + g.resetsLeft),
+        0
+      ),
+    };
+  });
+}
+
+/** Whether the plan's candidate is one of the stack's resets. */
+export const holdsCandidate = (
+  stack: ResetStack,
+  candidate: { authIndex: string; grantId: string } | null
+) =>
+  candidate !== null &&
+  stack.account.authIndex === candidate.authIndex &&
+  stack.grants.some((g) => g.id === candidate.grantId);
+
+/** Every provider stack, the one with the plan's candidate first, then the soonest to expire. */
+export function providerStacks(
+  provider: ResetProvider,
+  candidate: { authIndex: string; grantId: string } | null,
+  nowMs: number
+): ResetStack[] {
+  return provider.accounts
+    .flatMap((account) => resetStacks(account, nowMs))
+    .sort(
+      (a, b) =>
+        Number(holdsCandidate(b, candidate)) - Number(holdsCandidate(a, candidate)) ||
+        endsMs(a.grant) - endsMs(b.grant)
+    );
+}
 
 /** The grant's display name: its own label, else its kind's name key. */
 export const grantName = (grant: Pick<ResetGrant, 'label' | 'kind'>, kindName: string) =>

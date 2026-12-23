@@ -11,8 +11,8 @@ import {
   selectedProvider,
   settingsDraft,
   settingsUpdate,
-  shownGrants,
-  shownProviderGrants,
+  providerStacks,
+  resetStacks,
 } from '@/features/resets/model';
 import { withChoice, type ResetsData } from '@/features/resets/useResetsData';
 import { pageImports } from '@/router/pageImports';
@@ -339,31 +339,49 @@ describe('page model', () => {
     expect(selectedProvider([], 'claude')).toBeNull();
   });
 
-  test('shows every grant that can still be used, whichever kind Anthropic would use next', () => {
-    const now = Date.parse('2026-12-08T12:00:00Z');
-    const account = normalizeResetsOverview({
-      providers: [
-        {
-          provider: 'claude',
-          accounts: [
-            {
-              authIndex: 'a1',
-              grants: [
-                { ...grant, id: 'spent', resetsLeft: 0 },
-                { ...grant, id: 'expired', endsAt: '2026-12-08T11:00:00Z' },
-                { ...grant, id: 'weekly', kind: 'weekly' },
-                { ...grant, id: 'fable', kind: 'fable' },
-              ],
-            },
-          ],
-        },
-      ],
+  const accountWith = (grants: unknown[]) =>
+    normalizeResetsOverview({
+      providers: [{ provider: 'claude', accounts: [{ authIndex: 'a1', grants }] }],
     }).providers[0].accounts[0];
-    expect(shownGrants(account, now).map((s) => s.grant.id)).toEqual(['weekly', 'fable']);
+
+  test("stacks an account's resets by kind, the soonest to expire first, and counts them", () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const hold = { mode: 'hold', until: null, default: true };
+    const fable = { ...grant, kind: 'fable', choice: hold, blockedReason: null };
+    const account = accountWith([
+      { ...grant, id: 'spent', resetsLeft: 0 },
+      { ...grant, id: 'expired', endsAt: '2026-12-08T11:00:00Z' },
+      { ...grant, id: 'weekly', kind: 'weekly' },
+      { ...fable, id: 'f-late', endsAt: '2027-03-09T00:00:00Z', resetsLeft: 2 },
+      { ...fable, id: 'f-soon', endsAt: '2027-01-09T00:00:00Z' },
+      { ...fable, id: 'f-blocked', endsAt: '2027-01-01T00:00:00Z', blockedReason: 'Paused.' },
+      { ...grant, id: 'odd-1', kind: 'other' },
+      { ...grant, id: 'odd-2', kind: 'other' },
+    ]);
+    expect(resetStacks(account, now).map((s) => [s.grants.map((g) => g.id), s.left])).toEqual([
+      [['weekly'], 1],
+      [['f-soon', 'f-late', 'f-blocked'], 4],
+      [['odd-1'], 1],
+      [['odd-2'], 1],
+    ]);
     // A spent account shows nothing.
-    expect(
-      shownGrants({ ...account, grants: account.grants.filter((g) => g.id === 'spent') }, now)
-    ).toEqual([]);
+    expect(resetStacks(accountWith([{ ...grant, resetsLeft: 0 }]), now)).toEqual([]);
+  });
+
+  test('a stack shows Use when out while any of its resets has it', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const out = { mode: 'use_when_out', until: null, default: true };
+    const front = (choice: object) =>
+      resetStacks(
+        accountWith([
+          { ...grant, id: 'held', choice: { ...out, mode: 'hold' } },
+          { ...grant, id: 'later', endsAt: '2027-03-09T00:00:00Z', choice },
+        ]),
+        now
+      )[0].grant.id;
+    expect(front(out)).toBe('later');
+    // Past its end, Use when out acts as Hold.
+    expect(front({ ...out, until: '2026-12-08T11:00:00Z' })).toBe('held');
   });
 
   test("lists the plan's candidate first, then the soonest to expire", () => {
@@ -381,7 +399,7 @@ describe('page model', () => {
       ],
     }).providers[0];
     const ids = (candidate: { authIndex: string; grantId: string } | null) =>
-      shownProviderGrants(provider, candidate, now).map((s) => s.grant.id);
+      providerStacks(provider, candidate, now).map((s) => s.grant.id);
     expect(ids(null)).toEqual(['soon', 'late', 'never']);
     expect(ids({ authIndex: 'a1', grantId: 'late' })).toEqual(['late', 'soon', 'never']);
   });
