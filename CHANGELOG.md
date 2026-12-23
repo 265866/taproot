@@ -2,13 +2,21 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
-## Unreleased
+## [0.15.0](https://github.com/265866/taproot/compare/taproot-v0.14.3...taproot-v0.15.0) (2026-12-23)
 
 ### Upgrading from 0.14
 
 - The daily cap on the **Resets** page is gone. A reset still on its default setting, **Use when out**, is now used whenever every Claude account is out, however many were used that day. The 30-minute wait between uses and the minimum refill still apply. If you had set the cap to 0 so that taproot never used those resets, set **Automatic use** to **Off** before you upgrade.
 - The expiry backstop no longer applies the minimum refill. In a reset's last hour, it uses any reset that still gives back at least 1% of a week, even one on **Hold**.
 - `GET /taproot/api/v1/resets` no longer returns `settings.dailyCap`, and `PUT /taproot/api/v1/resets/settings` refuses it.
+
+### Breaking changes
+
+* **taproot:** use a needed reset without a daily cap, and any in its last hour ([5d922bf](https://github.com/265866/taproot/commit/5d922bfb5a8e0171f5a393276285192487e01e8c))
+
+### Fixed
+
+* **taproot:** use a needed reset without a daily cap, and any in its last hour ([5d922bf](https://github.com/265866/taproot/commit/5d922bfb5a8e0171f5a393276285192487e01e8c))
 
 ## [0.14.3](https://github.com/265866/taproot/compare/taproot-v0.14.2...taproot-v0.14.3) (2026-12-23)
 
