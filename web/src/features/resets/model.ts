@@ -34,26 +34,23 @@ export function selectedProvider(providers: ResetProvider[], chosen: string | nu
   return providers.find((p) => p.provider === chosen) ?? providers[0] ?? null;
 }
 
-/** A grant the page shows, with how many of the account's other grants wait behind it. */
+/** A grant the page shows, with the account that holds it. */
 export interface ShownGrant {
   account: ResetAccount;
   grant: ResetGrant;
-  queued: number;
 }
 
 const expired = (grant: ResetGrant, nowMs: number) =>
   grant.endsAt !== null && Date.parse(grant.endsAt) <= nowMs;
 
 /**
- * The grants worth showing: a spent or expired grant can never be used, and while Anthropic names
- * a next grant, the others wait behind it, so only the next one shows and counts them. Grants that
- * are blocked for now (a cooldown, the daily cap) still show, with the reason.
+ * The grants worth showing: all but the spent and expired ones, which can never be used. Grants
+ * that are blocked for now (a cooldown, no Fable use to give back) still show, with the reason.
  */
 export function shownGrants(account: ResetAccount, nowMs: number): ShownGrant[] {
-  const live = account.grants.filter((g) => g.resetsLeft !== 0 && !expired(g, nowMs));
-  const next = live.filter((g) => g.next);
-  if (next.length === 0) return live.map((grant) => ({ account, grant, queued: 0 }));
-  return next.map((grant) => ({ account, grant, queued: live.length - next.length }));
+  return account.grants
+    .filter((g) => g.resetsLeft !== 0 && !expired(g, nowMs))
+    .map((grant) => ({ account, grant }));
 }
 
 /**

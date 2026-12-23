@@ -145,7 +145,6 @@ type Input struct {
 type GrantView struct {
 	Kind        string
 	Automatable bool
-	Next        bool
 	Refill      float64 // negative when unknown
 	Usable      float64 // negative when unknown
 	AtRisk      bool
@@ -285,11 +284,6 @@ func blocker(st *Status, g Grant, now time.Time) string {
 		return "This grant has expired."
 	case st.CooldownUntil.After(now):
 		return "Anthropic allows another reset on this account in " + roughDuration(st.CooldownUntil.Sub(now)) + "."
-	case !isNext(st, g):
-		if st.NextGrantID == "" {
-			return "Anthropic didn't say which of this account's grants goes next, so taproot won't pick one."
-		}
-		return "Anthropic wants this account's other grant used first."
 	case !g.UsableNow:
 		return "Anthropic says this grant can't be used right now."
 	case g.UseRequiresLimit && !st.AtLimit:
@@ -298,20 +292,6 @@ func blocker(st *Status, g Grant, now time.Time) string {
 		return "The account is at a limit this grant doesn't refill (" + strings.Join(g.Blocking, ", ") + ")."
 	}
 	return ""
-}
-
-// isNext reports whether Anthropic would accept a claim of g: it names the
-// next grant, or, when it names none, g is the only one with resets left.
-func isNext(st *Status, g Grant) bool {
-	if st.NextGrantID != "" {
-		return st.NextGrantID == g.ID
-	}
-	for _, other := range st.Grants {
-		if other.ID != g.ID && other.ResetsLeft > 0 {
-			return false
-		}
-	}
-	return true
 }
 
 type scored struct {
@@ -341,7 +321,7 @@ func Decide(in Input) Plan {
 			}
 			refill := refillFor(a, g, kind)
 			view := GrantView{
-				Kind: kind, Automatable: automatable(kind), Next: isNext(a.Status, g),
+				Kind: kind, Automatable: automatable(kind),
 				Refill: refill, Usable: usableRefill(refill, in.Burn, a, now), AtRisk: atRisk(a, g, now), Choice: choice,
 				Blocked: blocker(a.Status, g, now),
 			}

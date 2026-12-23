@@ -403,7 +403,7 @@ func (s *Service) freshFor(in Input, authIndex string, now time.Time) bool {
 			continue
 		}
 		st := s.statuses[idx]
-		if st != nil && s.reads[idx].err == "" && now.Sub(st.ReadAt) <= freshBeforeFire {
+		if st != nil && !st.Stale && s.reads[idx].err == "" && now.Sub(st.ReadAt) <= freshBeforeFire {
 			continue
 		}
 		if idx == authIndex {
@@ -1125,9 +1125,16 @@ func (s *Service) claimedSince(ctx context.Context, t time.Time) (bool, error) {
 	return false, nil
 }
 
-// invalidate makes the account's grants due for a read at the next tick.
+// invalidate makes the account's grants due for a read at the next tick, and
+// its last read no basis for spending another reset.
 func (s *Service) invalidate(authIndex string) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.reads, authIndex)
-	s.mu.Unlock()
+	if st := s.statuses[authIndex]; st != nil {
+		// Decisions hold the old pointer without the lock.
+		stale := *st
+		stale.Stale = true
+		s.statuses[authIndex] = &stale
+	}
 }

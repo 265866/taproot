@@ -37,7 +37,7 @@ func TestParseStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Eligible || !st.AtLimit || !st.exhausted("seven_day") || st.NextGrantID != "launch-2610-fable" || len(st.Grants) != 2 {
+	if !st.Eligible || !st.AtLimit || !st.exhausted("seven_day") || len(st.Grants) != 2 {
 		t.Fatalf("status: %+v", st)
 	}
 	full, fab := st.Grants[0], st.Grants[1]
@@ -79,12 +79,12 @@ func TestParseStatusRefusesMalformed(t *testing.T) {
 
 // Missing usability flags take the refusing side.
 func TestParseStatusRefusingDefaults(t *testing.T) {
-	st, err := parseStatus([]byte(`{"cedar_ember": {"eligible": true, "next_grant_id": "gone", "grants": [{"id": "a", "label": "x\u0007y", "resets_total": 1, "resets_left": 1}]}}`), t0)
+	st, err := parseStatus([]byte(`{"cedar_ember": {"eligible": true, "grants": [{"id": "a", "label": "x\u0007y", "resets_total": 1, "resets_left": 1}]}}`), t0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	g := st.Grants[0]
-	if g.UsableNow || !g.UseRequiresLimit || st.NextGrantID != "" || strings.ContainsRune(g.Label, 7) {
-		t.Fatalf("defaults: %+v next %q", g, st.NextGrantID)
+	if g.UsableNow || !g.UseRequiresLimit || strings.ContainsRune(g.Label, 7) {
+		t.Fatalf("defaults: %+v", g)
 	}
 }

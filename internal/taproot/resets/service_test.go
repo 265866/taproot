@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -102,6 +103,8 @@ type fakeAnthropic struct {
 	// readFails and profileFails make those reads answer 503.
 	readFails    bool
 	profileFails bool
+	// statusAfterClaim, when set, replaces status at the first claim.
+	statusAfterClaim string
 	// hold delays claim answers until released, to cut a claim off mid-send.
 	hold chan struct{}
 }
@@ -135,6 +138,9 @@ func (f *fakeAnthropic) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var body map[string]string
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		f.claims = append(f.claims, body)
+		if f.statusAfterClaim != "" {
+			f.status = f.statusAfterClaim
+		}
 		reply := f.answers[0]
 		if len(f.answers) > 1 {
 			f.answers = f.answers[1:]
@@ -416,6 +422,36 @@ func TestRefusalIsRecordedAndNotRepeated(t *testing.T) {
 	}
 	if len(ts.manager.resets) != 0 {
 		t.Fatal("a refusal spent nothing; leave the cooldown")
+	}
+}
+
+// A claim changes what the account's other resets give back, and the backstop
+// doesn't wait between uses, so a second reset needs a read made after the
+// first claim.
+func TestBackstopReadsAgainBeforeASecondResetOnTheAccount(t *testing.T) {
+	const twoFable = `{"cedar_ember": {"eligible": true, "grants": [
+	  {"id": "fable-1", "resets_total": 1, "resets_left": 1, "ends_at": "%[1]s", "usable_now": true, "use_requires_limit": false, "gives_back_weekly": true},
+	  {"id": "fable-2", "resets_total": 1, "resets_left": 1, "ends_at": "%[1]s", "usable_now": true, "use_requires_limit": false, "gives_back_weekly": true}]},
+	 "limits": [{"kind": "weekly_all", "percent_precise": 60, "resets_at": "2026-12-14T17:00:00Z"},
+	  {"kind": "weekly_scoped", "percent_precise": 60, "resets_at": "2026-12-14T17:00:00Z", "scope": {"model": {"display_name": "Fable"}}}],
+	 "weekly_scoped_shares": [{"limit_index": 1, "used_percent_of_weekly": %[2]d}]}`
+	ends := t0.Add(50 * time.Minute).Format(time.RFC3339)
+	ts := newTestService(t, ModeOff)
+	ts.api.status = fmt.Sprintf(twoFable, ends, 30)
+	// The first reset gives back all of Fable's share.
+	ts.api.statusAfterClaim = fmt.Sprintf(twoFable, ends, 0)
+	ts.step(t, 0)
+	ts.svc.mu.Lock()
+	ts.svc.settings.Mode = ModeLive
+	// As if the background read were slow: ticks decide without it.
+	ts.svc.reading = true
+	ts.svc.mu.Unlock()
+	for k := 0; k < 3; k++ {
+		ts.now = ts.now.Add(time.Second)
+		ts.svc.tick(context.Background())
+	}
+	if sent := ts.api.sent(); len(sent) != 1 {
+		t.Fatalf("claims sent: %+v", sent)
 	}
 }
 
@@ -958,7 +994,7 @@ func TestSignedOutAccountDoesNotBlockThePool(t *testing.T) {
 // A good grant read newer than another account's stored reading wins: here it
 // shows that account refilled, so the pool is not out and nothing is spent.
 func TestNewerReadShowsAnotherAccountRefilled(t *testing.T) {
-	ts := newTestService(t, ModeLive)
+	ts := newTestService(t, ModeOff) // a claim would make acct-a's read stale
 	addAccount(ts, &coreauth.Auth{ID: "b.json", Index: "acct-b", Provider: "claude", Metadata: map[string]any{"access_token": "tok", "email": "bob@example.com"}},
 		ingest.QuotaObservation{AuthIndex: "acct-b", Provider: "claude", Window: "seven_day", Utilization: 1, Status: "rejected",
 			ResetsAt: t0.Add(100 * time.Hour), ObservedAt: t0.Add(-15 * time.Minute), AccountWide: true})
