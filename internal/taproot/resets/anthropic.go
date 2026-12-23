@@ -71,7 +71,6 @@ type Status struct {
 	AtLimit       bool
 	Exhausted     []string
 	Grants        []Grant
-	NextGrantID   string
 	CooldownUntil time.Time
 	// Weekly, Fable, and FiveHour come from limits[]; nil when absent.
 	Weekly   *Window
@@ -149,7 +148,6 @@ func parseStatus(body []byte, readAt time.Time) (*Status, error) {
 			Eligible      *bool           `json:"eligible"`
 			AtLimit       *bool           `json:"at_limit"`
 			Exhausted     []string        `json:"exhausted"`
-			NextGrantID   *string         `json:"next_grant_id"`
 			CooldownUntil json.RawMessage `json:"cooldown_until"`
 			Grants        []struct {
 				ID               string          `json:"id"`
@@ -223,9 +221,6 @@ func parseStatus(body []byte, readAt time.Time) (*Status, error) {
 			return nil, err
 		}
 		st.Grants = append(st.Grants, grant)
-	}
-	if block.NextGrantID != nil && seen[*block.NextGrantID] {
-		st.NextGrantID = *block.NextGrantID
 	}
 	fableIndex := -1
 	st.HasLimits = len(payload.Limits) > 0

@@ -18,11 +18,7 @@ func account(idx string, util, weekHours, fill float64, grants ...Grant) Account
 	if util >= 1 {
 		a.State, a.Until = stateCooling, a.Weekly.ResetsAt
 	}
-	next := ""
-	if len(grants) > 0 {
-		next = grants[0].ID
-	}
-	a.Status = &Status{Eligible: true, Grants: grants, NextGrantID: next, FableShare: -1, ReadAt: t0}
+	a.Status = &Status{Eligible: true, Grants: grants, FableShare: -1, ReadAt: t0}
 	return a
 }
 
@@ -184,7 +180,6 @@ func TestInFlightAndPaused(t *testing.T) {
 
 func TestBlockedGrants(t *testing.T) {
 	cases := map[string]func(*Account){
-		"not next":     func(a *Account) { a.Status.NextGrantID = "other" },
 		"cooldown":     func(a *Account) { a.Status.CooldownUntil = t0.Add(time.Hour) },
 		"not usable":   func(a *Account) { a.Status.Grants[0].UsableNow = false },
 		"blocking":     func(a *Account) { a.Status.Grants[0].Blocking = []string{"five_hour"} },
@@ -358,17 +353,44 @@ func TestUnknownFillStillPrefersUsableRefill(t *testing.T) {
 	mustFire(t, Decide(baseInput(a, b)), "b", "gb")
 }
 
-// D20: with no next grant named, only an account's sole grant is claimable.
-func TestNoNextGrantNamed(t *testing.T) {
-	a := account("a", 1, 100, 50, weekly("g1", 50), weekly("g2", 60))
-	a.Status.NextGrantID = ""
-	p := Decide(baseInput(a))
-	mustNotFire(t, p, "waiting")
-	if v := p.Grants[grantKey("a", "g1")]; v.Next || !strings.Contains(v.Blocked, "didn't say") {
+// An account's Fable and weekly resets are separate: at the Fable limit the
+// Fable reset goes, whatever other reset the account holds.
+func TestFableResetDoesNotWaitForTheWeeklyOne(t *testing.T) {
+	a := account("a", 0.6, 100, 50, weekly("w", 50), fable("f", 2000))
+	a.FableShare = 0.5
+	a.Fable = &Limit{Utilization: 1, ResetsAt: t0.Add(100 * time.Hour), AtLimit: true}
+	in := baseInput(a)
+	in.FableDemand = 3
+	in.Choices[grantKey("a", "f")] = Choice{Mode: ChoiceUseWhenOut}
+	p := Decide(in)
+	mustFire(t, p, "a", "f")
+	for _, id := range []string{"w", "f"} {
+		if v := p.Grants[grantKey("a", id)]; v.Blocked != "" {
+			t.Fatalf("%s is blocked: %s", id, v.Blocked)
+		}
+	}
+	// On Hold, the Fable reset stays, and the weekly one is not spent for it.
+	delete(in.Choices, grantKey("a", "f"))
+	mustNotFire(t, Decide(in), "waiting")
+}
+
+// At the weekly limit with no Fable use to give back, only the weekly reset
+// helps.
+func TestFableResetWithNothingToGiveBack(t *testing.T) {
+	a := account("a", 1, 100, 50, fable("f", 2000), weekly("w", 50))
+	a.FableShare = 0
+	in := baseInput(a)
+	in.Choices[grantKey("a", "f")] = Choice{Mode: ChoiceUseWhenOut}
+	p := Decide(in)
+	mustFire(t, p, "a", "w")
+	if v := p.Grants[grantKey("a", "f")]; !strings.Contains(v.Blocked, "No Fable use this week") {
 		t.Fatalf("view: %+v", v)
 	}
-	a.Status.Grants = a.Status.Grants[:1]
-	mustFire(t, Decide(baseInput(a)), "a", "g1")
+}
+
+// Two resets of one kind on an account: the one that expires first goes.
+func TestSameKindSpendsTheSoonestExpiry(t *testing.T) {
+	mustFire(t, Decide(baseInput(account("a", 1, 100, 50, weekly("late", 2000), weekly("soon", 1000)))), "a", "soon")
 }
 
 // D21: use_requires_limit follows Anthropic's own at_limit, for every kind.

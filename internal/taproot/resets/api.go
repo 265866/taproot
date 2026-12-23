@@ -101,7 +101,6 @@ type grantJSON struct {
 	UsableNow        bool       `json:"usableNow"`
 	UseRequiresLimit bool       `json:"useRequiresLimit"`
 	Paused           bool       `json:"paused"`
-	Next             bool       `json:"next"`
 	Refill           *float64   `json:"refill"`
 	Usable           *float64   `json:"usable"`
 	AtRisk           bool       `json:"atRisk"`
@@ -241,7 +240,7 @@ func (s *Service) snapshot(c *gin.Context) (resetsJSON, error) {
 			for _, g := range a.Status.Grants {
 				v := plan.Grants[grantKey(a.AuthIndex, g.ID)]
 				gj := grantJSON{ID: g.ID, Label: g.Label, Kind: v.Kind, Automatable: v.Automatable, ResetsLeft: g.ResetsLeft, EndsAt: timeJSON(g.EndsAt),
-					UsableNow: g.UsableNow, UseRequiresLimit: g.UseRequiresLimit, Paused: g.Paused, Next: v.Next,
+					UsableNow: g.UsableNow, UseRequiresLimit: g.UseRequiresLimit, Paused: g.Paused,
 					Refill: numberJSON(v.Refill), Usable: numberJSON(v.Usable), AtRisk: v.AtRisk && g.ResetsLeft > 0, Choice: choiceOut(v.Choice)}
 				if v.Blocked != "" {
 					blocked := v.Blocked
