@@ -94,9 +94,9 @@ type repo struct{ db *sql.DB }
 
 func (r repo) loadSettings(ctx context.Context) (Settings, error) {
 	s := DefaultSettings()
-	var backstop, margin, lead, dailyCap int64
-	err := r.db.QueryRowContext(ctx, `SELECT mode, backstop, margin_minutes, lead_minutes, min_refill, daily_cap FROM reset_settings WHERE id = 1`).
-		Scan(&s.Mode, &backstop, &margin, &lead, &s.MinRefill, &dailyCap)
+	var backstop, margin, lead int64
+	err := r.db.QueryRowContext(ctx, `SELECT mode, backstop, margin_minutes, lead_minutes, min_refill FROM reset_settings WHERE id = 1`).
+		Scan(&s.Mode, &backstop, &margin, &lead, &s.MinRefill)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DefaultSettings(), nil
 	}
@@ -106,7 +106,6 @@ func (r repo) loadSettings(ctx context.Context) (Settings, error) {
 	s.Backstop = backstop != 0
 	s.Margin = time.Duration(margin) * time.Minute
 	s.Lead = time.Duration(lead) * time.Minute
-	s.DailyCap = int(dailyCap)
 	switch s.Mode {
 	case ModeOff, ModeLive:
 	case "dry_run":
@@ -124,11 +123,13 @@ func (r repo) saveSettings(ctx context.Context, s Settings, now time.Time) error
 	if s.Backstop {
 		backstop = 1
 	}
+	// daily_cap is a setting 0.14 had. Its column needs a value, and a server
+	// rolled back to 0.14 reads it.
 	_, err := r.db.ExecContext(ctx, `INSERT INTO reset_settings (id, mode, backstop, margin_minutes, lead_minutes, min_refill, daily_cap, updated_at)
-		VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (1, ?, ?, ?, ?, ?, 1, ?)
 		ON CONFLICT(id) DO UPDATE SET mode = excluded.mode, backstop = excluded.backstop, margin_minutes = excluded.margin_minutes,
-			lead_minutes = excluded.lead_minutes, min_refill = excluded.min_refill, daily_cap = excluded.daily_cap, updated_at = excluded.updated_at`,
-		s.Mode, backstop, int64(s.Margin/time.Minute), int64(s.Lead/time.Minute), s.MinRefill, s.DailyCap, ms(now))
+			lead_minutes = excluded.lead_minutes, min_refill = excluded.min_refill, updated_at = excluded.updated_at`,
+		s.Mode, backstop, int64(s.Margin/time.Minute), int64(s.Lead/time.Minute), s.MinRefill, ms(now))
 	if err != nil {
 		return fmt.Errorf("save reset settings: %w", err)
 	}

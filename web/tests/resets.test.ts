@@ -52,7 +52,6 @@ const body = {
     marginMinutes: 10,
     leadMinutes: 60,
     minRefill: 0.25,
-    dailyCap: 2,
   },
   plan: {
     state: 'waiting',
@@ -105,7 +104,7 @@ const body = {
               kind: 'weekly',
               usableNow: true,
               choice: { mode: 'use_when_out', until: null, default: true },
-              blockedReason: 'The daily cap for default choices is used up.',
+              blockedReason: 'Anthropic paused this grant.',
             },
           ],
         },
@@ -172,7 +171,7 @@ describe('the /resets normalizer', () => {
   test('ignores unknown fields and drops bad values without throwing', () => {
     const overview = normalizeResetsOverview({
       surprise: { nested: true },
-      settings: { mode: 'turbo', backstop: 'yes', marginMinutes: -5, minRefill: 3, dailyCap: NaN },
+      settings: { mode: 'turbo', backstop: 'yes', marginMinutes: -5, minRefill: 3 },
       plan: { state: 'thinking', line: 42, candidate: { authIndex: 'a1' } },
       providers: [
         null,
@@ -218,7 +217,6 @@ describe('the /resets normalizer', () => {
       marginMinutes: null,
       leadMinutes: null,
       minRefill: null,
-      dailyCap: null,
     });
     expect(overview.plan).toEqual({ state: null, line: '', candidate: null });
     expect(overview.providers.map((p) => p.provider)).toEqual(['claude']);
@@ -283,11 +281,12 @@ describe('the settings form', () => {
       marginMinutes: '10',
       leadMinutes: '60',
       minRefillPercent: '25',
-      dailyCap: '2',
     });
     expect(settingsUpdate(saved, draft)).toEqual({ update: {} });
-    expect(settingsUpdate(saved, { ...draft, minRefillPercent: '40', dailyCap: '3' })).toEqual({
-      update: { minRefill: 0.4, dailyCap: 3 },
+    expect(
+      settingsUpdate(saved, { ...draft, minRefillPercent: '40', marginMinutes: '15' })
+    ).toEqual({
+      update: { minRefill: 0.4, marginMinutes: 15 },
     });
   });
 
@@ -299,7 +298,9 @@ describe('the settings form', () => {
     expect(settingsUpdate(saved, { ...draft, marginMinutes: '-1' })).toEqual({
       invalid: 'marginMinutes',
     });
-    expect(settingsUpdate(saved, { ...draft, dailyCap: 'two' })).toEqual({ invalid: 'dailyCap' });
+    expect(settingsUpdate(saved, { ...draft, minRefillPercent: 'two' })).toEqual({
+      invalid: 'minRefillPercent',
+    });
   });
 
   test('holds each field to its range, whole numbers except the refill', () => {
@@ -310,8 +311,6 @@ describe('the settings form', () => {
       ['leadMinutes', '0'],
       ['leadMinutes', '61'],
       ['minRefillPercent', '100.5'],
-      ['dailyCap', '11'],
-      ['dailyCap', '1.5'],
     ] as const) {
       expect(settingsUpdate(saved, { ...draft, [field]: value })).toEqual({ invalid: field });
     }
@@ -320,10 +319,9 @@ describe('the settings form', () => {
         marginMinutes: '720',
         leadMinutes: '1',
         minRefillPercent: '12.5',
-        dailyCap: '0',
       })
-    ).toEqual({ update: { marginMinutes: 720, leadMinutes: 1, minRefill: 0.125, dailyCap: 0 } });
-    for (const field of ['marginMinutes', 'leadMinutes', 'minRefillPercent', 'dailyCap']) {
+    ).toEqual({ update: { marginMinutes: 720, leadMinutes: 1, minRefill: 0.125 } });
+    for (const field of ['marginMinutes', 'leadMinutes', 'minRefillPercent']) {
       expect(
         en.resets.settings.invalid[field as keyof typeof en.resets.settings.invalid]
       ).toBeTruthy();
@@ -728,7 +726,7 @@ describe('the Claude tab', () => {
     );
   });
 
-  test('a held reset Claude will likely need says what Hold does, with the saved minimum', () => {
+  test('a held reset Claude will likely need says what Hold does', () => {
     const [first, ...rest] = overview.providers[0].accounts;
     const choice = { mode: 'hold' as const, until: null, default: false };
     const held = { ...first, grants: [{ ...first.grants[0], choice, atRisk: true }] };
@@ -739,7 +737,7 @@ describe('the Claude tab', () => {
     const emptyAt = Date.now() + 3_600_000;
     const html = renderOverview(shown, { now: Date.now(), emptyAt, horizon: emptyAt });
     expect(html).toContain(
-      'A reset on Hold isn&#x27;t used when Claude is out. Holding this won&#x27;t save it for later. It expires before this account is likely to run out after its next weekly reset. Taproot uses it only in its last hour, if it can still give back at least 25% of a week.'
+      'A reset on Hold isn&#x27;t used when Claude is out. Holding this won&#x27;t save it for later. It expires before this account is likely to run out after its next weekly reset. Taproot uses it only in its last hour, if it can still give something back.'
     );
   });
 
@@ -759,7 +757,7 @@ describe('How it works', () => {
       'less left than the pool uses in 1 h at the pace of the last 20 minutes'
     );
     expect(html).toContain('Never for a usable refill under 25% of a week');
-    expect(html).toContain('At most 2 a day for resets left on their default choice');
+    expect(html).not.toContain('a day for resets');
     // Settings the server didn't send fall back to the server's defaults.
     const bare = renderToStaticMarkup(
       createElement(HowItWorks, {
@@ -768,14 +766,12 @@ describe('How it works', () => {
           marginMinutes: null,
           leadMinutes: null,
           minRefill: null,
-          dailyCap: null,
         },
       })
     );
     expect(bare).toContain('within 1 h (the wait margin)');
     expect(bare).toContain('the pool uses in 3 min');
     expect(bare).toContain('under 20% of a week');
-    expect(bare).toContain('At most 1 a day');
   });
 });
 

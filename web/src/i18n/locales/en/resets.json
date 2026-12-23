@@ -20,7 +20,7 @@
     "live_confirm": "Taproot will spend resets on its own when every account runs out, and spend any reset in its last hour if that still refills something. A spent reset can't be undone.",
     "live_confirm_button": "Turn on Live",
     "backstop": "Expiry backstop",
-    "backstop_hint": "Uses a reset in its last hour, even on Hold, so it doesn't expire unused.",
+    "backstop_hint": "While automatic use is Live, uses a reset in its last hour, even on Hold, if it can still give something back.",
     "refresh": "Check now",
     "refreshing": "Checking…",
     "refreshed": "Resets checked with Anthropic.",
@@ -82,17 +82,14 @@
       "lead": "Lead time (minutes)",
       "lead_hint": "Taproot may use a reset this long before the last account with quota runs out, at the current pace, so no request fails. Only resets that Anthropic allows before the limit.",
       "min_refill": "Minimum refill (%)",
-      "min_refill_hint": "Taproot never spends a reset automatically, or through the backstop, for less than this share of a week.",
-      "daily_cap": "Daily cap for default choices",
-      "daily_cap_hint": "At most this many resets a day are spent for choices left at their default.",
+      "min_refill_hint": "Taproot doesn't spend a reset on its own for less than this share of a week. The expiry backstop doesn't apply this limit.",
       "save": "Save",
       "saved": "Reset settings saved.",
       "no_changes": "Nothing changed.",
       "invalid": {
         "marginMinutes": "Wait margin must be a whole number from 0 to 720.",
         "leadMinutes": "Lead time must be a whole number from 1 to 60.",
-        "minRefillPercent": "Minimum refill must be a number from 0 to 100.",
-        "dailyCap": "Daily cap must be a whole number from 0 to 10."
+        "minRefillPercent": "Minimum refill must be a number from 0 to 100."
       }
     },
     "history": {
@@ -138,8 +135,7 @@
       },
       "limits": {
         "title": "Limits",
-        "floor": "Never for a usable refill under {{percent}} of a week (the minimum refill).",
-        "cap": "At most {{count}} a day for resets left on their default choice (the daily cap). A choice you set yourself isn't capped, and neither is the backstop.",
+        "floor": "Never for a usable refill under {{percent}} of a week (the minimum refill), except through the backstop.",
         "gap": "At least 30 minutes between two uses, counting ones you redeem by hand. The backstop doesn't wait for this.",
         "refused": "A reset Anthropic refuses isn't tried again for 6 hours."
       },
@@ -151,7 +147,7 @@
       },
       "backstop": {
         "title": "Expiry backstop",
-        "rule": "In a reset's last hour, taproot uses it whatever its choice, even Hold, if its usable refill is still at least {{percent}} of a week. It doesn't need a waiting client. Turn the backstop off to make Hold mean never."
+        "rule": "In a reset's last hour, taproot uses it whatever its choice, even Hold, if its usable refill is still at least 1% of a week. The minimum refill doesn't apply, and it doesn't need a waiting client. It works only while automatic use is Live, and it skips a reset Anthropic says can't be used. Turn the backstop off to make Hold mean never."
       },
       "reads": {
         "title": "How fresh this page is",
@@ -178,7 +174,7 @@
       "hold": "A reset on Hold isn't used when Claude is out.",
       "why": "Holding this won't save it for later. It expires before this account is likely to run out after its next weekly reset.",
       "why_next": "Holding the next one won't save it for later. It expires before this account is likely to run out after its next weekly reset.",
-      "backstop": "Taproot uses it only in its last hour, if it can still give back at least {{percent}} of a week.",
+      "backstop": "Taproot uses it only in its last hour, if it can still give something back.",
       "unused": "It expires unused unless you use it yourself."
     },
     "gives_back": "Gives back",

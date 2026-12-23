@@ -40,7 +40,6 @@ const offOverview = normalizeResetsOverview({
     marginMinutes: 10,
     leadMinutes: 30,
     minRefill: 0.25,
-    dailyCap: 2,
   },
   plan: { state: 'idle', line: 'Every account has quota.', candidate: null },
   providers: [{ provider: 'claude', burnPerHour: null, accounts: [] }],
@@ -235,7 +234,7 @@ describe('a reset row', () => {
     return { container, radio, sent, unmount: () => act(() => root.unmount()) };
   }
 
-  test("a pick saves the mode as the user's own choice, so the daily cap does not apply", async () => {
+  test("a pick saves the mode as the user's own choice", async () => {
     const onDefault = mountRow(withGrant({ mode: 'use_when_out', until: null, default: true }));
     await act(async () => onDefault.radio('Hold').click());
     expect(onDefault.sent).toEqual([
@@ -243,7 +242,7 @@ describe('a reset row', () => {
     ]);
     onDefault.unmount();
 
-    // Use when out picked by hand, even on a kind that defaults to it, stays uncapped.
+    // Use when out picked by hand, even on a kind that defaults to it, is saved.
     const held = mountRow(withGrant({ mode: 'hold', until: null, default: false }));
     await act(async () => held.radio('Use when out').click());
     expect(held.sent).toEqual([

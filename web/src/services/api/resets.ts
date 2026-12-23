@@ -49,7 +49,6 @@ export interface ResetSettings {
   leadMinutes: number | null;
   /** The least share of a week, 0..1, that taproot spends a reset for automatically. */
   minRefill: number | null;
-  dailyCap: number | null;
 }
 
 /** A `PUT /resets/settings` body: absent fields stay as they are. */
@@ -59,7 +58,6 @@ export type ResetSettingsUpdate = Partial<{
   marginMinutes: number;
   leadMinutes: number;
   minRefill: number;
-  dailyCap: number;
 }>;
 
 export interface ResetPlan {
@@ -183,7 +181,6 @@ function normalizeSettings(raw: unknown): ResetSettings {
     marginMinutes: nonNegative(s.marginMinutes),
     leadMinutes: nonNegative(s.leadMinutes),
     minRefill: fraction(s.minRefill),
-    dailyCap: nonNegative(s.dailyCap),
   };
 }
 

@@ -176,14 +176,6 @@ func TestFableDefaultsToHold(t *testing.T) {
 	}
 }
 
-func TestDailyCapAppliesToDefaultsOnly(t *testing.T) {
-	in := baseInput(account("a", 1, 100, 50, weekly("g", 50)))
-	in.DefaultFires = 1
-	mustNotFire(t, Decide(in), "waiting")
-	in.Choices[grantKey("a", "g")] = Choice{Mode: ChoiceUseWhenOut}
-	mustFire(t, Decide(in), "a", "g")
-}
-
 func TestGapAfterAFire(t *testing.T) {
 	in := baseInput(account("a", 1, 100, 50, weekly("g", 50)))
 	in.LastFire = t0.Add(-10 * time.Minute)
@@ -264,11 +256,19 @@ func TestBackstop(t *testing.T) {
 	in.Settings.Backstop = false
 	mustNotFire(t, Decide(in), "idle")
 	in.Settings.Backstop = true
+	// Under the minimum refill it still goes: kept, it would be lost.
 	in.Accounts[0].Weekly.Utilization = 0.05
-	mustNotFire(t, Decide(in), "idle")
-	// The week resets in 2 hours, so the refill could barely be used.
+	mustFire(t, Decide(in), "a", "g")
 	in.Accounts = []Account{account("a", 0.6, 2, 50, weekly("g", 0.5))}
+	mustFire(t, Decide(in), "a", "g")
+	// Not when it gives back nothing, or the share is unknown.
+	in.Accounts[0].Weekly.Utilization = 0
 	mustNotFire(t, Decide(in), "idle")
+	in.Accounts[0].Weekly = nil
+	mustNotFire(t, Decide(in), "idle")
+	// Before the last hour the minimum still holds.
+	in = baseInput(account("a", 1, 2, 50, weekly("g", 1.5)))
+	mustNotFire(t, Decide(in), "waiting")
 }
 
 func TestFiveHourBlockNeedsAGrantThatClearsIt(t *testing.T) {
@@ -324,20 +324,6 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
-// With the daily cap used up, the plan still names the next reset and says
-// why it waits, rather than claiming none is set to Use when out.
-func TestIdleLineWithTheCapUsedUp(t *testing.T) {
-	in := baseInput(account("a", 0.5, 100, 50, weekly("g", 50)))
-	in.DefaultFires = 1
-	p := Decide(in)
-	if p.Next == nil || !strings.Contains(p.Line, "limited to 1 a day") || strings.Contains(p.Line, "No reset is set") {
-		t.Fatalf("line: %s", p.Line)
-	}
-	if p.Fire != nil {
-		t.Fatal("serving pool")
-	}
-}
-
 func TestReasonDoesNotRepeatTheNames(t *testing.T) {
 	p := Decide(baseInput(account("acct", 1, 100, 50, weekly("g", 50))))
 	if p.Fire == nil || strings.Contains(p.Fire.Reason, "acct") || !strings.Contains(p.Fire.Why, "acct") {
@@ -356,7 +342,7 @@ func TestProjectedSkipsAWeekThatEndsSoon(t *testing.T) {
 	mustNotFire(t, Decide(in), "")
 }
 
-// The floor applies to every automatic use: a week resetting in an hour
+// The floor applies to every use before the last hour: a week resetting in an hour
 // gives the refill back for free.
 func TestNoAutomaticUseBelowTheMinimumRefill(t *testing.T) {
 	in := baseInput(account("a", 1, 1.1, 50, weekly("g", 480)))

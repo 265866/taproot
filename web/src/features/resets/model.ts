@@ -208,12 +208,11 @@ export function holdNote(
 export const grantName = (grant: Pick<ResetGrant, 'label' | 'kind'>, kindName: string) =>
   grant.label.trim() || kindName;
 
-/** What the Advanced form edits, in the units it shows: minutes, minutes, percent, count. */
+/** What the Advanced form edits, in the units it shows: minutes, minutes, percent. */
 export interface SettingsDraft {
   marginMinutes: string;
   leadMinutes: string;
   minRefillPercent: string;
-  dailyCap: string;
 }
 
 const draftValue = (value: number | null) => (value === null ? '' : String(value));
@@ -224,7 +223,6 @@ export function settingsDraft(settings: ResetSettings): SettingsDraft {
     leadMinutes: draftValue(settings.leadMinutes),
     minRefillPercent:
       settings.minRefill === null ? '' : String(Math.round(settings.minRefill * 1000) / 10),
-    dailyCap: draftValue(settings.dailyCap),
   };
 }
 
@@ -233,7 +231,6 @@ export const SETTINGS_LIMITS = {
   marginMinutes: { key: 'marginMinutes', min: 0, max: 720, integer: true, scale: 1 },
   leadMinutes: { key: 'leadMinutes', min: 1, max: 60, integer: true, scale: 1 },
   minRefillPercent: { key: 'minRefill', min: 0, max: 100, integer: false, scale: 100 },
-  dailyCap: { key: 'dailyCap', min: 0, max: 10, integer: true, scale: 1 },
 } as const satisfies Record<
   keyof SettingsDraft,
   { key: keyof ResetSettingsUpdate; min: number; max: number; integer: boolean; scale: number }
