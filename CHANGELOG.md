@@ -2,6 +2,12 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.14.3](https://github.com/265866/taproot/compare/taproot-v0.14.2...taproot-v0.14.3) (2026-12-23)
+
+### Fixed
+
+* **web:** say whether Claude will likely need a reset before it expires ([16db45e](https://github.com/265866/taproot/commit/16db45ee71150ce2990cb716c2896dd596d41c03))
+
 ## [0.14.2](https://github.com/265866/taproot/compare/taproot-v0.14.1...taproot-v0.14.2) (2026-12-23)
 
 ### Fixed
