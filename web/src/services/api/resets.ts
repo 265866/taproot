@@ -87,8 +87,6 @@ export interface ResetGrant {
   usableNow: boolean;
   useRequiresLimit: boolean;
   paused: boolean;
-  /** Anthropic's next grant to spend. */
-  next: boolean;
   /** How much of a week it would refill, 0..1. */
   refill: number | null;
   usable: number | null;
@@ -219,7 +217,6 @@ function normalizeGrant(raw: unknown): ResetGrant | null {
     usableNow: flag(g.usableNow),
     useRequiresLimit: flag(g.useRequiresLimit),
     paused: flag(g.paused),
-    next: flag(g.next),
     refill: fraction(g.refill),
     usable: fraction(g.usable),
     atRisk: flag(g.atRisk),

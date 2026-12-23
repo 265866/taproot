@@ -320,9 +320,10 @@
   }
 }
 
-.queued {
-  color: var(--text-tertiary);
-  font-size: var(--fs-small);
+.left {
+  color: var(--text-secondary);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
 }
 
 .readError {

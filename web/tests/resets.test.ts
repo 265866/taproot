@@ -35,7 +35,6 @@ const grant = {
   usableNow: false,
   useRequiresLimit: true,
   paused: false,
-  next: true,
   refill: 0.42,
   usable: 0.42,
   atRisk: false,
@@ -78,9 +77,8 @@ const body = {
               id: 'launch-2610-fable',
               label: '',
               kind: 'fable',
-              automatable: false,
-              refill: null,
-              next: false,
+              resetsLeft: 2,
+              refill: 0.26,
               choice: { mode: 'hold', until: null, default: true },
               blockedReason: null,
               usableNow: true,
@@ -103,7 +101,6 @@ const body = {
               label: '',
               kind: 'weekly',
               usableNow: true,
-              next: false,
               choice: { mode: 'use_when_out', until: null, default: true },
               blockedReason: 'The daily cap for default choices is used up.',
             },
@@ -342,7 +339,7 @@ describe('page model', () => {
     expect(selectedProvider([], 'claude')).toBeNull();
   });
 
-  test('shows only grants that can still be used, the next one counting those behind it', () => {
+  test('shows every grant that can still be used, whichever kind Anthropic would use next', () => {
     const now = Date.parse('2026-12-08T12:00:00Z');
     const account = normalizeResetsOverview({
       providers: [
@@ -352,29 +349,17 @@ describe('page model', () => {
             {
               authIndex: 'a1',
               grants: [
-                { ...grant, id: 'spent', resetsLeft: 0, next: false },
-                { ...grant, id: 'expired', endsAt: '2026-12-08T11:00:00Z', next: false },
-                { ...grant, id: 'next', next: true },
-                { ...grant, id: 'behind-1', next: false },
-                { ...grant, id: 'behind-2', next: false },
+                { ...grant, id: 'spent', resetsLeft: 0 },
+                { ...grant, id: 'expired', endsAt: '2026-12-08T11:00:00Z' },
+                { ...grant, id: 'weekly', kind: 'weekly' },
+                { ...grant, id: 'fable', kind: 'fable' },
               ],
             },
           ],
         },
       ],
     }).providers[0].accounts[0];
-    expect(shownGrants(account, now).map((s) => [s.grant.id, s.queued])).toEqual([['next', 2]]);
-
-    // With no next grant named, every live grant shows: the server says why each is blocked.
-    const unnamed = {
-      ...account,
-      grants: account.grants.map((g) => ({ ...g, next: false })),
-    };
-    expect(shownGrants(unnamed, now).map((s) => [s.grant.id, s.queued])).toEqual([
-      ['next', 0],
-      ['behind-1', 0],
-      ['behind-2', 0],
-    ]);
+    expect(shownGrants(account, now).map((s) => s.grant.id)).toEqual(['weekly', 'fable']);
     // A spent account shows nothing.
     expect(
       shownGrants({ ...account, grants: account.grants.filter((g) => g.id === 'spent') }, now)
@@ -508,13 +493,17 @@ describe('the Claude tab', () => {
     // Weekly limits and the manual redeem rows are gone.
     expect(html).not.toContain('Weekly 88% used');
     expect(html).not.toContain('Redeem');
-    // The planned reset leads, with its refill, the reset queued behind it, and a link to use it.
+    // The planned reset leads, with its refill, how many are left, and a link to use it.
     expect(html).toContain('42% of a week');
-    expect(html).toContain('1 more after this one');
+    expect(html).toContain('1 left');
     expect(html).toContain('href="/accounts?provider=claude&amp;manage=a1"');
     expect(html).toContain('Use now in Accounts');
-    // The Fable grant waits behind a1's full reset, so it doesn't show.
-    expect(html).not.toContain('aria-label="Fable reset on');
+    // The same account's Fable reset has its own card, count, refill, and setting.
+    expect(html).toContain('aria-label="Fable reset on a•••e@e•••.com"');
+    expect(html).toContain('2 left');
+    expect(html).toContain('26% of a week');
+    expect(html).toContain('aria-label="Automatic use of Fable reset on a•••e@e•••.com"');
+    expect(html).not.toContain('more after this one');
     // A signed-out account's reset says why taproot can't use it.
     expect(html).toContain('This account is signed out, so taproot can&#x27;t use its resets.');
     // A server blocker shows even when Anthropic says the grant is usable now.

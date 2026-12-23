@@ -22,7 +22,7 @@ interface ResetCardProps {
 export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: ResetCardProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const { account, grant, queued } = shown;
+  const { account, grant } = shown;
   const owner = mask(accountName(account, t));
   const kindName = t(`resets.kind_name.${grant.kind}`);
   const expires = formatWhen(grant.endsAt, now);
@@ -37,6 +37,9 @@ export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: Rese
       <div className={styles.cardWho}>
         <div className={styles.cardHead}>
           <h3 className={styles.cardTitle}>{kindName}</h3>
+          {grant.resetsLeft !== null && (
+            <span className={styles.left}>{t('resets.left', { count: grant.resetsLeft })}</span>
+          )}
           {nextUp && (
             <span className={`${styles.tag} ${styles.tagWarning}`}>{t('resets.next_up')}</span>
           )}
@@ -98,9 +101,6 @@ export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: Rese
             <Link className={styles.useNow} to={manageAccountLink(provider, account.authIndex)}>
               {t('resets.use_now')} <IconArrowRight size={14} aria-hidden />
             </Link>
-          )}
-          {queued > 0 && (
-            <span className={styles.queued}>{t('resets.queued', { count: queued })}</span>
           )}
         </div>
       </div>

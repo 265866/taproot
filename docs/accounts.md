@@ -41,7 +41,7 @@ When several resets could go, taproot first uses one that would otherwise expire
 
 The **expiry backstop** spends a reset, whatever its setting, in the hour before it expires, when using it still gives back at least a fifth of a week before the week resets. A reset kept past its expiry is lost.
 
-The page lists only the resets that can still be used: a spent or expired reset, and one waiting behind the reset Anthropic wants used first, are left out. To use a reset yourself, select **Use now in Accounts** beside it, which opens that account's **Manage** sheet, and select **Redeem** there.
+The page lists every reset that can still be used, each with its own setting and how many are left; spent and expired ones are left out. An account's Fable and weekly resets are separate: either can be used first. A Fable reset gives back only what Fable used of the week, so on an account with no Fable use this week it says there is nothing to give back, even at the weekly limit. To use a reset yourself, select **Use now in Accounts** beside it, which opens that account's **Manage** sheet, and select **Redeem** there.
 
 **Automatic use** is **Live** unless you turn it **Off**, which stops taproot from spending any reset on its own; Redeem still works. The line beside it says what taproot is doing now, **How it works** at the bottom of the page explains the whole policy with your settings, and **History** lists every reset used or refused, including the ones you redeemed.
 

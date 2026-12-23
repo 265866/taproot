@@ -127,7 +127,7 @@
       },
       "pick": {
         "title": "Which reset it picks",
-        "eligible": "Only resets set to Use when out, before the end you set for that, that Anthropic names as the next one for their account (or, when it names none, the account's only reset with uses left).",
+        "eligible": "Only resets set to Use when out, before the end you set for that, that Anthropic says can be used now. Each kind stands on its own: a Fable reset doesn't wait for a weekly one on the same account.",
         "refill": "Refill: how much of a week the reset gives back. A full or weekly reset gives back what the account has used of its week; a Fable reset gives back Fable's share.",
         "usable": "Usable refill: the refill, capped at what the pool can use before that account's week resets anyway (the pool's burn per hour times the hours left). A reset refills the limit but keeps the weekly reset day.",
         "risk": "At risk: the reset expires before the account's week resets plus the time the account took to fill a week last time, so keeping it would likely waste it. A reset that expires counts as at risk while taproot doesn't know those times yet.",
@@ -170,7 +170,6 @@
     "gives_back": "Gives back",
     "expires": "Expires",
     "use_now": "Use now in Accounts",
-    "queued_one": "1 more after this one",
-    "queued_other": "{{count}} more after this one"
+    "left": "{{count}} left"
   }
 }
