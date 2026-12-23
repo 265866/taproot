@@ -38,7 +38,7 @@ export function ResetCard({ provider, shown, nextUp, busy, onChoice, now }: Rese
         <div className={styles.cardHead}>
           <h3 className={styles.cardTitle}>{kindName}</h3>
           {grant.resetsLeft !== null && (
-            <span className={styles.left}>{t('resets.left', { count: grant.resetsLeft })}</span>
+            <span className={styles.note}>{t('resets.left', { count: grant.resetsLeft })}</span>
           )}
           {nextUp && (
             <span className={`${styles.tag} ${styles.tagWarning}`}>{t('resets.next_up')}</span>

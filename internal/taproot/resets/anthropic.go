@@ -83,6 +83,9 @@ type Status struct {
 	// is one the account doesn't have.
 	HasLimits bool
 	ReadAt    time.Time
+	// Stale is set once a claim on the account may have changed what this
+	// read says.
+	Stale bool
 }
 
 func (s *Status) exhausted(window string) bool {
