@@ -3,14 +3,23 @@ import { Link } from 'react-router-dom';
 import { IconArrowRight } from '@/components/ui/icons';
 import { manageAccountLink } from '@/features/dashboard/model/links';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import type { ResetChoiceUpdate } from '@/services/api/resets';
-import { accountName, formatPercent, formatWhen, type ResetStack } from '../model';
+import type { ResetChoiceUpdate, ResetSettings } from '@/services/api/resets';
+import {
+  accountName,
+  formatPercent,
+  formatWhen,
+  holdNote,
+  type ResetOutlook,
+  type ResetStack,
+} from '../model';
 import { GrantChoiceControl } from './GrantChoiceControl';
 import styles from '../ResetsPage.module.scss';
 
 interface ResetCardProps {
   provider: string;
   stack: ResetStack;
+  outlook: ResetOutlook | null;
+  settings: ResetSettings;
   /** The plan would spend one of these resets first. */
   nextUp: boolean;
   busy: boolean;
@@ -23,13 +32,23 @@ interface ResetCardProps {
  * An account's resets of one kind: how many are left, what the next one gives back and when it
  * expires, their choice, and a link to use one by hand.
  */
-export function ResetCard({ provider, stack, nextUp, busy, onChoice, now }: ResetCardProps) {
+export function ResetCard({
+  provider,
+  stack,
+  outlook,
+  settings,
+  nextUp,
+  busy,
+  onChoice,
+  now,
+}: ResetCardProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const { account, grant, grants, left } = stack;
   const owner = mask(accountName(account, t));
   const kindName = t(`resets.kind_name.${grant.kind}`);
   const expires = formatWhen(grant.endsAt, now);
+  const note = holdNote(stack, outlook, settings, now);
   const label = grant.label.trim();
   const unusable = account.state === 'signed_out' || account.state === 'disabled';
 
@@ -47,8 +66,14 @@ export function ResetCard({ provider, stack, nextUp, busy, onChoice, now }: Rese
           {nextUp && (
             <span className={`${styles.tag} ${styles.tagWarning}`}>{t('resets.next_up')}</span>
           )}
-          {grant.atRisk && (
-            <span className={`${styles.tag} ${styles.tagDanger}`}>{t('resets.at_risk')}</span>
+          {outlook && (
+            <span
+              className={
+                outlook.kind === 'not_needed' ? styles.tag : `${styles.tag} ${styles.tagWarning}`
+              }
+            >
+              {t(`resets.forecast.${outlook.kind}`)}
+            </span>
           )}
         </div>
         <p className={styles.cardOwner}>{owner}</p>
@@ -79,6 +104,16 @@ export function ResetCard({ provider, stack, nextUp, busy, onChoice, now }: Rese
               <>
                 {expires.relative}
                 <span className={styles.subline}>{expires.absolute}</span>
+                {outlook?.kind === 'needed' && (
+                  <span className={styles.subline}>
+                    {t('resets.forecast.needed_line', {
+                      time: formatWhen(outlook.at, now)?.absolute,
+                    })}
+                  </span>
+                )}
+                {outlook?.kind === 'not_needed' && (
+                  <span className={styles.subline}>{t('resets.forecast.not_needed_line')}</span>
+                )}
               </>
             ) : (
               t('resets.no_expiry')
@@ -102,6 +137,17 @@ export function ResetCard({ provider, stack, nextUp, busy, onChoice, now }: Rese
           />
         ) : (
           <p className={styles.note}>{t('resets.manual_only')}</p>
+        )}
+        {note.length > 0 && (
+          <p className={styles.note}>
+            {note
+              .map((line) =>
+                t(`resets.hold_note.${line}`, {
+                  percent: formatPercent(settings.minRefill ?? 0.2),
+                })
+              )
+              .join(' ')}
+          </p>
         )}
         <div className={styles.cardLinks}>
           {!unusable && (

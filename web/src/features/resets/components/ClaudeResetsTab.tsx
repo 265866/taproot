@@ -20,7 +20,14 @@ import {
 import { TaprootApiError } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
-import { accountName, formatWhen, holdsCandidate, providerStacks } from '../model';
+import {
+  accountName,
+  formatWhen,
+  holdsCandidate,
+  providerStacks,
+  resetOutlooks,
+  type PoolForecast,
+} from '../model';
 import type { ResetsData } from '../useResetsData';
 import { HowItWorks } from './HowItWorks';
 import { ResetCard } from './ResetCard';
@@ -32,13 +39,15 @@ interface ClaudeResetsTabProps {
   overview: ResetsOverview;
   provider: ResetProvider;
   data: ResetsData;
+  /** When Accounts forecasts the provider's pool to run out; null when it can't. */
+  forecast: PoolForecast | null;
 }
 
 /**
  * The Claude tab: the mode and what taproot is doing; how it picks a reset, with the backstop; the
  * resets that can still be used, each with its choice; Advanced settings; and the history.
  */
-export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabProps) {
+export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeResetsTabProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const now = useNow();
@@ -138,6 +147,7 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
 
   const modeOptions = RESET_MODES.map((mode) => ({ value: mode, label: t(`resets.mode.${mode}`) }));
   const stacks = providerStacks(provider, plan.candidate, now);
+  const outlooks = resetOutlooks(stacks, forecast);
   const readFailures = provider.accounts.filter((account) => account.read.error);
   const reads = provider.accounts
     .map((account) => (account.read.at ? Date.parse(account.read.at) : Number.NaN))
@@ -220,6 +230,8 @@ export function ClaudeResetsTab({ overview, provider, data }: ClaudeResetsTabPro
                 key={stack.key}
                 provider={provider.provider}
                 stack={stack}
+                outlook={outlooks.get(stack.key) ?? null}
+                settings={settings}
                 nextUp={settings.mode === 'live' && holdsCandidate(stack, plan.candidate)}
                 busy={busyChoices.has(stack.key)}
                 onChoice={(updates) => void changeChoice(stack.key, updates)}

@@ -257,16 +257,24 @@ func usableRefill(refill, burn float64, a Account, now time.Time) float64 {
 	return math.Min(refill, math.Max(0, burn*hoursUntil(a.Weekly.ResetsAt, now)))
 }
 
-// atRisk reports whether g would likely expire unused if kept: it ends
-// before its account could come back and fill up again.
+// atRisk reports whether g can't be saved for a later week: it ends before
+// its account could come back and fill up again. It says nothing about this
+// week, when the account may still run out in time to use g. Unknown times
+// count as at risk.
 func atRisk(a Account, g Grant, now time.Time) bool {
 	if g.EndsAt.IsZero() {
 		return false
 	}
-	if a.FillHours < 0 || a.Weekly == nil || a.Weekly.ResetsAt.IsZero() {
+	if !refillTimeKnown(a) {
 		return true
 	}
 	return hoursUntil(g.EndsAt, now) < hoursUntil(a.Weekly.ResetsAt, now)+a.FillHours
+}
+
+// refillTimeKnown reports whether a's next weekly reset and the time it takes
+// to fill a week are both known. The dashboard's holdNote tests the same.
+func refillTimeKnown(a Account) bool {
+	return a.FillHours >= 0 && a.Weekly != nil && !a.Weekly.ResetsAt.IsZero()
 }
 
 // blocker is why a grant cannot be spent at all right now, from its last read.
@@ -523,7 +531,7 @@ func candidates(in Input, views map[string]GrantView, situation string, hypothet
 			if a.Weekly != nil {
 				c.weekEnd = a.Weekly.ResetsAt
 			}
-			c.Why, c.Reason = whyLine(a, g, c, situation)
+			c.Why, c.Reason = whyLine(a, g, c, situation, in.Now)
 			out = append(out, c)
 		}
 	}
@@ -691,7 +699,7 @@ func idleLine(next *Candidate, byIndex map[string]Account, now time.Time, active
 	return line + "."
 }
 
-func whyLine(a Account, g Grant, c scored, situation string) (why, reason string) {
+func whyLine(a Account, g Grant, c scored, situation string, now time.Time) (why, reason string) {
 	what := "Every Claude account is out"
 	switch situation {
 	case "fable":
@@ -701,8 +709,10 @@ func whyLine(a Account, g Grant, c scored, situation string) (why, reason string
 	}
 	because := "its whole refill can be used before its week resets"
 	switch {
+	case c.atRisk && refillTimeKnown(a):
+		because = fmt.Sprintf("it expires in %s, before the account is likely to run out after its next weekly reset", roughDuration(g.EndsAt.Sub(now)))
 	case c.atRisk:
-		because = "it would otherwise expire before it's needed again"
+		because = fmt.Sprintf("it expires in %s, and taproot can't tell yet whether it would last until the account runs out again", roughDuration(g.EndsAt.Sub(now)))
 	case c.usable < c.Refill-0.01:
 		because = "it wastes the least of its refill before its week resets"
 	}

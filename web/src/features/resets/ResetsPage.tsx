@@ -1,13 +1,14 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
+import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { usePageFreshness } from '@/hooks/usePageFreshness';
 import type { ResetProvider } from '@/services/api/resets';
 import { POLL_INTERVAL_MS } from '@/utils/pollWhileVisible';
 import { ClaudeResetsTab } from './components/ClaudeResetsTab';
 import { selectedProvider } from './model';
+import { usePoolForecast } from './usePoolForecast';
 import { useResetsData } from './useResetsData';
 import styles from './ResetsPage.module.scss';
 
@@ -21,12 +22,19 @@ export function ResetsPage() {
   const data = useResetsData();
   const [chosen, setChosen] = useState<string | null>(null);
 
-  useHeaderRefresh(data.refresh, data.connected);
+  const providers = data.data?.providers ?? [];
+  const active = selectedProvider(providers, chosen);
+  const { forecast, reload: reloadForecast } = usePoolForecast(active?.provider);
+  const { refresh: refreshResets } = data;
+  const refresh = useCallback(async () => {
+    const [outcome, forecastError] = await Promise.all([refreshResets(), reloadForecast()]);
+    return outcome.status === 'ok' ? outcomeFromError(forecastError) : outcome;
+  }, [refreshResets, reloadForecast]);
+
+  useHeaderRefresh(refresh, data.connected);
   usePageFreshness(data.updatedAt, POLL_INTERVAL_MS);
 
   const loadFailure = data.error ? mask(t('resets.load_failed', { message: data.error })) : null;
-  const providers = data.data?.providers ?? [];
-  const active = selectedProvider(providers, chosen);
 
   return (
     <div className={styles.page}>
@@ -57,7 +65,12 @@ export function ResetsPage() {
             className={styles.panel}
           >
             {active.provider === 'claude' ? (
-              <ClaudeResetsTab overview={data.data} provider={active} data={data} />
+              <ClaudeResetsTab
+                overview={data.data}
+                provider={active}
+                data={data}
+                forecast={forecast}
+              />
             ) : (
               <p className={styles.hint}>
                 {t('resets.provider_unsupported', { provider: providerLabel(t, active.provider) })}

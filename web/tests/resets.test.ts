@@ -8,9 +8,12 @@ import { ClaudeResetsTab } from '@/features/resets/components/ClaudeResetsTab';
 import { HowItWorks } from '@/features/resets/components/HowItWorks';
 import { MemoryRouter } from 'react-router-dom';
 import {
+  holdNote,
+  resetOutlooks,
   selectedProvider,
   settingsDraft,
   settingsUpdate,
+  type PoolForecast,
   providerStacks,
   resetStacks,
 } from '@/features/resets/model';
@@ -404,6 +407,129 @@ describe('page model', () => {
     expect(ids({ authIndex: 'a1', grantId: 'late' })).toEqual(['late', 'soon', 'never']);
   });
 
+  describe('the forecast', () => {
+    const now = Date.parse('2026-12-23T14:00:00Z');
+    const runsOut = Date.parse('2026-12-23T21:29:00Z');
+    const horizon = Date.parse('2026-12-29T08:00:00Z');
+    const card = (id: string, endsAt: string | null, extra: object = {}, state = 'serving') =>
+      resetStacks(
+        normalizeResetsOverview({
+          providers: [
+            {
+              provider: 'claude',
+              accounts: [
+                {
+                  authIndex: id,
+                  state,
+                  weekly: { utilization: 0.5, resetsAt: '2026-12-28T00:00:00Z' },
+                  fillHours: 30,
+                  grants: [{ ...grant, id, endsAt, ...extra }],
+                },
+              ],
+            },
+          ],
+        }).providers[0].accounts[0],
+        now
+      )[0];
+    const kinds = (stacks: ReturnType<typeof card>[], emptyAt: number | null) => {
+      const outlooks = resetOutlooks(stacks, { now, emptyAt, horizon });
+      return stacks.map((s) => outlooks.get(s.key)?.kind ?? null);
+    };
+    const tomorrow = card('a', '2026-12-25T07:59:00Z', { atRisk: true });
+
+    test('a reset that outlasts the run-out is likely needed, at risk or not', () => {
+      expect([...resetOutlooks([tomorrow], { now, emptyAt: runsOut, horizon }).values()]).toEqual([
+        { kind: 'needed', at: '2026-12-23T21:29:00.000Z' },
+      ]);
+      expect(kinds([tomorrow], now)).toEqual(['out_now']);
+      // Only the first: using it refills the pool.
+      expect(kinds([tomorrow, card('b', '2026-12-28T00:00:00Z')], runsOut)).toEqual([
+        'needed',
+        null,
+      ]);
+    });
+
+    test('a card is needed when any of its resets outlasts the run-out', () => {
+      const later = card('a', '2026-12-28T00:00:00Z').grant;
+      const two = { ...tomorrow, grants: [tomorrow.grant, later] };
+      const between = Date.parse('2026-12-26T00:00:00Z');
+      expect(kinds([two], between)).toEqual(['needed']);
+      expect(kinds([two], Date.parse('2026-12-28T12:00:00Z'))).toEqual(['not_needed']);
+      const paused = { ...two, grants: [tomorrow.grant, { ...later, paused: true }] };
+      expect(kinds([paused], between)).toEqual([null]);
+    });
+
+    test('a paused reset, or one cooling down past the run-out, leaves the tag to the next', () => {
+      const held = card('b', '2026-12-28T00:00:00Z');
+      const paused = card('a', '2026-12-25T07:59:00Z', { paused: true });
+      expect(kinds([paused, held], runsOut)).toEqual([null, 'needed']);
+      const cooling = (until: string) => ({
+        ...tomorrow,
+        account: { ...tomorrow.account, cooldownUntil: until },
+      });
+      expect(kinds([cooling('2026-12-24T00:00:00Z'), held], runsOut)).toEqual([null, 'needed']);
+      expect(kinds([cooling('2026-12-23T18:00:00Z'), held], runsOut)).toEqual(['needed', null]);
+    });
+
+    test('a reset the pool outlasts is likely not needed, up to the horizon', () => {
+      expect(kinds([tomorrow], Date.parse('2026-12-27T00:00:00Z'))).toEqual(['not_needed']);
+      expect(kinds([tomorrow], Date.parse('2026-12-25T07:59:00Z'))).toEqual(['not_needed']);
+      expect(kinds([tomorrow, card('late', '2027-01-20T00:00:00Z')], null)).toEqual([
+        'not_needed',
+        null,
+      ]);
+    });
+
+    test('says nothing without a forecast, an expiry, or a usable full or weekly reset', () => {
+      expect(resetOutlooks([tomorrow], null).size).toBe(0);
+      expect(
+        kinds(
+          [
+            card('f', '2026-12-25T00:00:00Z', { kind: 'fable' }),
+            card('n', null),
+            card('s', '2026-12-25T00:00:00Z', {}, 'signed_out'),
+            card('d', '2026-12-25T00:00:00Z', {}, 'disabled'),
+          ],
+          runsOut
+        )
+      ).toEqual([null, null, null, null]);
+    });
+
+    test('only a held reset gets a note, and only when holding costs something', () => {
+      const live = { mode: 'live', backstop: true } as const;
+      const hold = { choice: { mode: 'hold', until: null, default: false } };
+      const needed = { kind: 'needed', at: '2026-12-23T21:29:00Z' } as const;
+      expect(holdNote(tomorrow, needed, live, now)).toEqual([]);
+      const held = card('a', '2026-12-25T07:59:00Z', { ...hold, atRisk: true });
+      expect(holdNote(held, needed, live, now)).toEqual(['hold', 'why', 'backstop']);
+      expect(holdNote(held, { kind: 'not_needed' }, live, now)).toEqual(['why', 'backstop']);
+      expect(holdNote({ ...held, left: 2 }, null, { ...live, backstop: false }, now)).toEqual([
+        'why_next',
+        'unused',
+      ]);
+      expect(holdNote(held, null, { ...live, mode: 'off' }, now)).toEqual(['why', 'unused']);
+      expect(holdNote(card('a', '2026-12-24T13:00:00Z', hold), null, live, now)).toEqual([
+        'backstop',
+      ]);
+      expect(holdNote(card('a', '2027-01-20T00:00:00Z', hold), null, live, now)).toEqual([]);
+      expect(holdNote(card('a', null, hold), null, live, now)).toEqual([]);
+      // Unknown times rank as at risk, which isn't enough to say so.
+      const later = { ...held, grant: { ...held.grant, endsAt: '2027-01-20T00:00:00Z' } };
+      expect(holdNote(later, null, live, now)).toEqual(['why', 'backstop']);
+      for (const unknown of [{ fillHours: null }, { weekly: null }]) {
+        const account = { ...later.account, ...unknown };
+        expect(holdNote({ ...later, account }, null, live, now)).toEqual([]);
+      }
+      // The at-risk rank measures the weekly limit, not Fable's.
+      const fable = card('a', '2027-01-20T00:00:00Z', { ...hold, kind: 'fable', atRisk: true });
+      expect(holdNote(fable, null, live, now)).toEqual([]);
+      const passed = { choice: { mode: 'use_when_out', until: '2026-12-23T13:00:00Z' } };
+      expect(holdNote(card('a', '2026-12-24T13:00:00Z', passed), null, live, now)).toEqual([
+        'backstop',
+      ]);
+    });
+  });
+
   test('a saved choice replaces only its grant', () => {
     const overview = normalizeResetsOverview(body);
     const next = withChoice(overview, 'a1', 'launch-2610-fable', {
@@ -494,7 +620,12 @@ describe('the Claude tab', () => {
       createElement(
         MemoryRouter,
         null,
-        createElement(ClaudeResetsTab, { overview, provider: overview.providers[0], data })
+        createElement(ClaudeResetsTab, {
+          overview,
+          provider: overview.providers[0],
+          data,
+          forecast: null,
+        })
       )
     );
 
@@ -540,12 +671,17 @@ describe('the Claude tab', () => {
     expect(shown).toContain('aria-label="Automatic use of Full reset on alice@example.com"');
   });
 
-  const renderOverview = (shown: typeof overview) =>
+  const renderOverview = (shown: typeof overview, forecast: PoolForecast | null = null) =>
     renderToStaticMarkup(
       createElement(
         MemoryRouter,
         null,
-        createElement(ClaudeResetsTab, { overview: shown, provider: shown.providers[0], data })
+        createElement(ClaudeResetsTab, {
+          overview: shown,
+          provider: shown.providers[0],
+          data,
+          forecast,
+        })
       )
     );
 
@@ -572,6 +708,39 @@ describe('the Claude tab', () => {
     expect(offHtml).toContain('Automatic use is off.');
     // The server still names the reset it would use, but Off spends none.
     expect(offHtml).not.toContain('Next up');
+  });
+
+  test('tags the reset Claude will likely need, and never calls it unneeded', () => {
+    const emptyAt = Date.now() + 3_600_000;
+    const html = renderOverview(overview, { now: Date.now(), emptyAt, horizon: emptyAt });
+    expect(html).toContain('>Likely needed<');
+    expect(html).toContain('Claude may run out about ');
+    expect(html).not.toContain('>Likely not needed<');
+    const lasts = renderOverview(overview, {
+      now: Date.now(),
+      emptyAt: null,
+      horizon: Date.now() + 3e10,
+    });
+    expect(lasts).toContain('>Likely not needed<');
+    expect(lasts).toContain('Claude should last until then');
+    expect(renderOverview(overview, { now: 5, emptyAt: 5, horizon: 9 })).toContain(
+      '>Claude is out<'
+    );
+  });
+
+  test('a held reset Claude will likely need says what Hold does, with the saved minimum', () => {
+    const [first, ...rest] = overview.providers[0].accounts;
+    const choice = { mode: 'hold' as const, until: null, default: false };
+    const held = { ...first, grants: [{ ...first.grants[0], choice, atRisk: true }] };
+    const shown = {
+      ...overview,
+      providers: [{ ...overview.providers[0], accounts: [held, ...rest] }],
+    };
+    const emptyAt = Date.now() + 3_600_000;
+    const html = renderOverview(shown, { now: Date.now(), emptyAt, horizon: emptyAt });
+    expect(html).toContain(
+      'A reset on Hold isn&#x27;t used when Claude is out. Holding this won&#x27;t save it for later. It expires before this account is likely to run out after its next weekly reset. Taproot uses it only in its last hour, if it can still give back at least 25% of a week.'
+    );
   });
 
   test("a signed-out account's reset has no Use now link", () => {

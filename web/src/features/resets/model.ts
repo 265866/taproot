@@ -112,6 +112,98 @@ export function providerStacks(
     );
 }
 
+/** When the provider's pool runs out, as Pool empty on Accounts says; see `accountsForecast`. */
+export interface PoolForecast {
+  /** The instant it was projected from. */
+  now: number;
+  /** Null when the pool lasts to the horizon. */
+  emptyAt: number | null;
+  horizon: number;
+}
+
+/** What the pool forecast says about a reset, from now until it expires. */
+export type ResetOutlook =
+  { kind: 'needed'; at: string } | { kind: 'out_now' } | { kind: 'not_needed' };
+
+/**
+ * The outlook of each full or weekly reset with an expiry, by stack key. Fable resets have none,
+ * because the forecast doesn't cover the Fable limit. Only one stack is needed, the first with a reset
+ * that outlasts the run-out and isn't paused or cooling down then: using it refills the pool, so the
+ * forecast says nothing about a second.
+ */
+export function resetOutlooks(
+  stacks: ResetStack[],
+  forecast: PoolForecast | null
+): Map<string, ResetOutlook> {
+  const outlooks = new Map<string, ResetOutlook>();
+  if (!forecast) return outlooks;
+  const { now, emptyAt, horizon } = forecast;
+  let needed = false;
+  for (const { key, account, grant, grants } of stacks) {
+    const ends = endsMs(grant);
+    if (
+      (grant.kind !== 'full' && grant.kind !== 'weekly') ||
+      !Number.isFinite(ends) ||
+      account.state === 'signed_out' ||
+      account.state === 'disabled'
+    )
+      continue;
+    const outlasting = emptyAt === null ? [] : grants.filter((g) => endsMs(g) > emptyAt);
+    if (emptyAt !== null && outlasting.length > 0) {
+      const cooldownEnds = account.cooldownUntil ? Date.parse(account.cooldownUntil) : 0;
+      if (needed || cooldownEnds > emptyAt || outlasting.every((g) => g.paused)) continue;
+      needed = true;
+      outlooks.set(
+        key,
+        emptyAt <= now
+          ? { kind: 'out_now' }
+          : { kind: 'needed', at: new Date(emptyAt).toISOString() }
+      );
+    } else if (emptyAt !== null || ends <= horizon) {
+      outlooks.set(key, { kind: 'not_needed' });
+    }
+  }
+  return outlooks;
+}
+
+const HOLD_NOTE_WITHIN_MS = 24 * 3_600_000;
+
+/** A sentence under a held reset, as its key in `resets.hold_note`. */
+export type HoldNoteLine = 'hold' | 'why' | 'why_next' | 'backstop' | 'unused';
+
+/**
+ * What holding costs, for a held reset that Claude will likely need, that can't be saved for a
+ * later week, or that expires within a day. Empty for any other.
+ */
+export function holdNote(
+  { account, grant, left }: Pick<ResetStack, 'account' | 'grant' | 'left'>,
+  outlook: ResetOutlook | null,
+  settings: Pick<ResetSettings, 'mode' | 'backstop'>,
+  nowMs: number
+): HoldNoteLine[] {
+  if (
+    !grant.automatable ||
+    !grant.choice ||
+    usedWhenOut(grant, nowMs) ||
+    account.state === 'signed_out' ||
+    account.state === 'disabled'
+  )
+    return [];
+  const wanted = outlook?.kind === 'needed' || outlook?.kind === 'out_now';
+  // At risk counts from the weekly limit, which says little about when Fable's is reached again.
+  const cantSave =
+    grant.atRisk &&
+    grant.kind !== 'fable' &&
+    account.fillHours !== null &&
+    Boolean(account.weekly?.resetsAt);
+  if (!wanted && !cantSave && endsMs(grant) - nowMs > HOLD_NOTE_WITHIN_MS) return [];
+  const lines: HoldNoteLine[] = [];
+  if (wanted) lines.push('hold');
+  if (cantSave) lines.push(left !== null && left > 1 ? 'why_next' : 'why');
+  lines.push(settings.mode === 'live' && settings.backstop ? 'backstop' : 'unused');
+  return lines;
+}
+
 /** The grant's display name: its own label, else its kind's name key. */
 export const grantName = (grant: Pick<ResetGrant, 'label' | 'kind'>, kindName: string) =>
   grant.label.trim() || kindName;

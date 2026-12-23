@@ -91,6 +91,29 @@ func TestAtRiskBeatsFurthestWindow(t *testing.T) {
 	mustFire(t, Decide(baseInput(a, b)), "b", "gb")
 }
 
+// The reason names the expiry, and claims a later need only when the
+// account's times are known. Both cases rank as at risk.
+func TestAtRiskReason(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fill float64
+		want string
+	}{
+		"known":   {54, "it expires in 30 h, before the account is likely to run out after its next weekly reset"},
+		"unknown": {-1, "it expires in 30 h, and taproot can't tell yet whether it would last until the account runs out again"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := Decide(baseInput(account("a", 1, 20, tc.fill, weekly("g", 30))))
+			mustFire(t, p, "a", "g")
+			if !p.Grants[grantKey("a", "g")].AtRisk {
+				t.Fatal("want at risk")
+			}
+			if !strings.Contains(p.Fire.Why, tc.want) || !strings.Contains(p.Fire.Reason, tc.want) {
+				t.Fatalf("want %q in both sentences:\n%s\n%s", tc.want, p.Fire.Why, p.Fire.Reason)
+			}
+		})
+	}
+}
+
 // The user's accounts on Dec 8: the full reset is at risk and refills a
 // whole week; the Fable reset refills a quarter and lasts until March.
 func TestUsersDecember(t *testing.T) {
