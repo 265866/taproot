@@ -44,6 +44,8 @@ const (
 
 	// backstopWithin is how long before a reset expires the backstop may use it.
 	backstopWithin = time.Hour
+	// backstopMinRefill is the least the backstop uses a reset for.
+	backstopMinRefill = 0.01
 	// fireGap is the shortest time between two automatic uses, so one
 	// outage cannot chain through every reset before readings catch up.
 	fireGap = 30 * time.Minute
@@ -62,13 +64,12 @@ type Settings struct {
 	Margin    time.Duration
 	Lead      time.Duration
 	MinRefill float64
-	DailyCap  int
 }
 
 // DefaultSettings ship with the feature: live, since resets on their default
 // choice are spent only when every account is out.
 func DefaultSettings() Settings {
-	return Settings{Mode: ModeLive, Backstop: true, Margin: time.Hour, Lead: 3 * time.Minute, MinRefill: 0.2, DailyCap: 1}
+	return Settings{Mode: ModeLive, Backstop: true, Margin: time.Hour, Lead: 3 * time.Minute, MinRefill: 0.2}
 }
 
 // Choice is one reset's setting.
@@ -132,9 +133,6 @@ type Input struct {
 	// LastFire is the latest claim sent or failed before sending, manual
 	// ones included.
 	LastFire time.Time
-	// DefaultFires counts automatic uses of resets on their default choice
-	// in the last 24 hours, which DailyCap bounds.
-	DefaultFires int
 	// Recent lists grants spent in the last day, which a read may not show yet.
 	Recent map[string]bool
 	// Refused lists grants Anthropic refused in the last few hours.
@@ -373,9 +371,6 @@ func Decide(in Input) Plan {
 	if situation == "" {
 		plan.State = "idle"
 		plan.Line = idleLine(plan.Next, byIndex, now, anyActive(in, plan.Grants))
-		if plan.Next != nil && plan.Next.Default && in.DefaultFires >= in.Settings.DailyCap {
-			plan.Line += fmt.Sprintf(" Resets on their default setting are limited to %d a day and that's used up, so it waits unless you set it to Use when out yourself.", in.Settings.DailyCap)
-		}
 		return plan
 	}
 	if !until.IsZero() && until.Sub(now) <= in.Settings.Margin {
@@ -485,9 +480,6 @@ func candidates(in Input, views map[string]GrantView, situation string, hypothet
 			key := grantKey(a.AuthIndex, g.ID)
 			v := views[key]
 			if !v.Automatable || v.Blocked != "" || !v.Choice.active(in.Now) || in.Recent[key] {
-				continue
-			}
-			if !hypothetical && v.Choice.Default && in.DefaultFires >= in.Settings.DailyCap {
 				continue
 			}
 			refill := v.Refill
@@ -630,7 +622,8 @@ func anyActive(in Input, views map[string]GrantView) bool {
 }
 
 // backstop picks a reset that expires within the hour and still refills
-// enough to matter, whatever its choice: kept, it would be lost.
+// anything, whatever its choice: kept, it would be lost. The minimum refill
+// doesn't apply, because there is no better use left to save it for.
 func backstop(in Input, views map[string]GrantView) *Candidate {
 	if !in.Settings.Backstop {
 		return nil
@@ -651,7 +644,7 @@ func backstop(in Input, views map[string]GrantView) *Candidate {
 				continue
 			}
 			usable := usableRefill(v.Refill, in.Burn, a, in.Now)
-			if v.Refill < 0 || usable < in.Settings.MinRefill {
+			if usable < backstopMinRefill {
 				continue
 			}
 			if best == nil || g.EndsAt.Before(best.endsAt) {

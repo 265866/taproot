@@ -140,13 +140,7 @@ export function ResetCard({
         )}
         {note.length > 0 && (
           <p className={styles.note}>
-            {note
-              .map((line) =>
-                t(`resets.hold_note.${line}`, {
-                  percent: formatPercent(settings.minRefill ?? 0.2),
-                })
-              )
-              .join(' ')}
+            {note.map((line) => t(`resets.hold_note.${line}`)).join(' ')}
           </p>
         )}
         <div className={styles.cardLinks}>

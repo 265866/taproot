@@ -18,7 +18,6 @@ export function HowItWorks({ settings }: { settings: ResetSettings }) {
     wait: formatMinutes(settings.marginMinutes ?? 60),
     lead: formatMinutes(settings.leadMinutes ?? 3),
     percent: formatPercent(settings.minRefill ?? 0.2),
-    count: settings.dailyCap ?? 1,
   };
   const section = (key: string, items: string[]) => (
     <section className={styles.howSection}>
@@ -43,7 +42,7 @@ export function HowItWorks({ settings }: { settings: ResetSettings }) {
         'third',
         'forecast',
       ])}
-      {section('limits', ['floor', 'cap', 'gap', 'refused'])}
+      {section('limits', ['floor', 'gap', 'refused'])}
       {section('claim', ['fresh', 'journal', 'unknown'])}
       {section('backstop', ['rule'])}
       {section('reads', ['interval', 'check'])}

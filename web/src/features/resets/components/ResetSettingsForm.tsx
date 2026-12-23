@@ -19,7 +19,6 @@ const FIELDS: { field: keyof SettingsDraft; label: string; hint: string }[] = [
   { field: 'marginMinutes', label: 'margin', hint: 'margin_hint' },
   { field: 'leadMinutes', label: 'lead', hint: 'lead_hint' },
   { field: 'minRefillPercent', label: 'min_refill', hint: 'min_refill_hint' },
-  { field: 'dailyCap', label: 'daily_cap', hint: 'daily_cap_hint' },
 ];
 
 /**

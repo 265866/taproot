@@ -73,12 +73,11 @@ type settingsJSON struct {
 	MarginMinutes int     `json:"marginMinutes"`
 	LeadMinutes   int     `json:"leadMinutes"`
 	MinRefill     float64 `json:"minRefill"`
-	DailyCap      int     `json:"dailyCap"`
 }
 
 func settingsOut(st Settings) settingsJSON {
 	return settingsJSON{Mode: st.Mode, Backstop: st.Backstop, MarginMinutes: int(st.Margin / time.Minute), LeadMinutes: int(st.Lead / time.Minute),
-		MinRefill: st.MinRefill, DailyCap: st.DailyCap}
+		MinRefill: st.MinRefill}
 }
 
 type choiceJSON struct {
@@ -288,7 +287,6 @@ func (s *Service) handleSettings(c *gin.Context) {
 		MarginMinutes *int     `json:"marginMinutes"`
 		LeadMinutes   *int     `json:"leadMinutes"`
 		MinRefill     *float64 `json:"minRefill"`
-		DailyCap      *int     `json:"dailyCap"`
 	}
 	if !decodeStrict(c, &body) {
 		return
@@ -330,13 +328,6 @@ func (s *Service) handleSettings(c *gin.Context) {
 			return
 		}
 		next.MinRefill = *body.MinRefill
-	}
-	if body.DailyCap != nil {
-		if *body.DailyCap < 0 || *body.DailyCap > 10 {
-			writeError(c, http.StatusBadRequest, "invalid_body", "dailyCap: want 0 to 10")
-			return
-		}
-		next.DailyCap = *body.DailyCap
 	}
 	if err := s.repo.saveSettings(c.Request.Context(), next, s.now()); err != nil {
 		internalError(c, err)

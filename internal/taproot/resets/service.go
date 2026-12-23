@@ -616,9 +616,6 @@ func (s *Service) input(ctx context.Context, now time.Time) (Input, error) {
 		if refusedClaim && now.Sub(c.CreatedAt) < holdAfterRefusal {
 			in.Refused[key] = true
 		}
-		if c.Trigger == "auto" && c.ByDefault && !refusedClaim && c.State != claimFailed {
-			in.DefaultFires++
-		}
 		if c.State == claimAbandoned {
 			if until := c.UpdatedAt.Add(pauseAfterUnknown); until.After(in.PausedUntil) {
 				in.PausedUntil = until

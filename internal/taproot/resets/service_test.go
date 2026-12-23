@@ -217,7 +217,7 @@ func newTestServiceOn(t *testing.T, db *store.DB, mode string) *testService {
 	svc.client.origin = srv.URL
 	svc.auths = ts.manager
 	if mode != "" {
-		if err := svc.repo.saveSettings(context.Background(), Settings{Mode: mode, Backstop: true, Margin: time.Hour, Lead: 3 * time.Minute, MinRefill: 0.2, DailyCap: 1}, t0); err != nil {
+		if err := svc.repo.saveSettings(context.Background(), Settings{Mode: mode, Backstop: true, Margin: time.Hour, Lead: 3 * time.Minute, MinRefill: 0.2}, t0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -289,6 +289,24 @@ func TestDefaultIsLiveAndOldDryRunRecordsDontCount(t *testing.T) {
 	if _, err := ts.svc.repo.insertClaim(context.Background(), claimRecord{RequestID: "sim-1", AuthIndex: "acct-a", GrantID: "full-1", Trigger: "auto",
 		ByDefault: true, DryRun: true, State: claimSimulated, Refill: 1, CreatedAt: t0.Add(-time.Minute), UpdatedAt: t0.Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
+	}
+	ts.step(t, 0)
+	ts.step(t, time.Second)
+	if n := len(ts.api.sent()); n != 1 {
+		t.Fatalf("claims: %d", n)
+	}
+}
+
+// A reset on its default choice is used however many went in the last day, once
+// the gap since the last has passed.
+func TestDefaultChoiceHasNoDailyCap(t *testing.T) {
+	ts := newTestService(t, "")
+	for k, age := range []time.Duration{31 * time.Minute, 5 * time.Hour, 7 * time.Hour} {
+		at := t0.Add(-age)
+		if _, err := ts.svc.repo.insertClaim(context.Background(), claimRecord{RequestID: fmt.Sprint("used-", k), AuthIndex: "acct-a", GrantID: fmt.Sprint("old-", k), Trigger: "auto",
+			ByDefault: true, State: claimSettled, Result: "reset", Refill: 1, CreatedAt: at, UpdatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ts.step(t, 0)
 	ts.step(t, time.Second)
@@ -524,7 +542,7 @@ func TestSettingsAndChoicesAPI(t *testing.T) {
 	if w = serve(t, ts, http.MethodPut, "/resets/settings", `{"mode": "live", "marginMinutes": 30}`); w.Code != http.StatusOK {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	for _, bad := range []string{`{"mode": "on"}`, `{"leadMinutes": 0}`, `{"minRefill": 2}`, `{"dailyCap": -1}`, `{"bogus": 1}`} {
+	for _, bad := range []string{`{"mode": "on"}`, `{"leadMinutes": 0}`, `{"minRefill": 2}`, `{"bogus": 1}`} {
 		if w = serve(t, ts, http.MethodPut, "/resets/settings", bad); w.Code != http.StatusBadRequest {
 			t.Fatalf("%s: %d", bad, w.Code)
 		}
