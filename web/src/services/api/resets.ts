@@ -90,6 +90,10 @@ export interface ResetGrant {
   /** How much of a week it would refill, 0..1. */
   refill: number | null;
   usable: number | null;
+  /**
+   * It expires before its account is likely to run out in a later week, or the server can't tell.
+   * It says nothing about this week.
+   */
   atRisk: boolean;
   /** Null when the server sent none or one this dashboard cannot read. */
   choice: ResetChoice | null;

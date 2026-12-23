@@ -33,7 +33,16 @@ export function HowItWorks({ settings }: { settings: ResetSettings }) {
   return (
     <div className={styles.how}>
       {section('when', ['out', 'projected', 'fable', 'demand'])}
-      {section('pick', ['eligible', 'refill', 'usable', 'risk', 'first', 'second', 'third'])}
+      {section('pick', [
+        'eligible',
+        'refill',
+        'usable',
+        'risk',
+        'first',
+        'second',
+        'third',
+        'forecast',
+      ])}
       {section('limits', ['floor', 'cap', 'gap', 'refused'])}
       {section('claim', ['fresh', 'journal', 'unknown'])}
       {section('backstop', ['rule'])}

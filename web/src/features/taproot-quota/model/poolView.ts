@@ -21,6 +21,10 @@ export type BurnWindowHours = (typeof BURN_WINDOWS_HOURS)[number];
 export const FUTURE_USAGE = { same: 1, heavy: 1.5, light: 0.5, none: 0 } as const;
 export type FutureUsage = keyof typeof FUTURE_USAGE;
 
+/** What the Accounts page opens with, and what every other page's forecast uses. */
+export const DEFAULT_BURN_HOURS: BurnWindowHours = 3;
+export const DEFAULT_FUTURE: FutureUsage = 'same';
+
 export interface PoolViewOptions {
   now: number;
   range: DateRange;

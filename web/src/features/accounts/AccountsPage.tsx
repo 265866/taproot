@@ -29,7 +29,12 @@ import { ProviderCard } from '@/features/taproot-quota/components/ProviderCard';
 import type { ChartView } from '@/features/taproot-quota/model/chart';
 import { accountName } from '@/features/taproot-quota/model/format';
 import { liveEntriesByAuthIndex, liveEntriesByProvider } from '@/features/taproot-quota/model/live';
-import type { BurnWindowHours, FutureUsage } from '@/features/taproot-quota/model/poolView';
+import {
+  DEFAULT_BURN_HOURS,
+  DEFAULT_FUTURE,
+  type BurnWindowHours,
+  type FutureUsage,
+} from '@/features/taproot-quota/model/poolView';
 import { defaultRange, type DateRange } from '@/features/taproot-quota/model/range';
 import { useQuotaData } from '@/features/taproot-quota/useQuotaData';
 import { REFRESHABLE_PROVIDERS, useQuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
@@ -92,8 +97,8 @@ export function AccountsPage() {
     return provider ? normalizeProviderKey(provider) : 'all';
   });
   const [view, setView] = useState<ChartView>('remaining');
-  const [burnHours, setBurnHours] = useState<BurnWindowHours>(3);
-  const [future, setFuture] = useState<FutureUsage>('same');
+  const [burnHours, setBurnHours] = useState<BurnWindowHours>(DEFAULT_BURN_HOURS);
+  const [future, setFuture] = useState<FutureUsage>(DEFAULT_FUTURE);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selecting, setSelecting] = useState(false);

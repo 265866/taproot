@@ -130,10 +130,11 @@
         "eligible": "Only resets set to Use when out, before the end you set for that, that Anthropic says can be used now. Each kind stands on its own: a Fable reset doesn't wait for a weekly one on the same account.",
         "refill": "Refill: how much of a week the reset gives back. A full or weekly reset gives back what the account has used of its week; a Fable reset gives back Fable's share.",
         "usable": "Usable refill: the refill, capped at what the pool can use before that account's week resets anyway (the pool's burn per hour times the hours left). A reset refills the limit but keeps the weekly reset day.",
-        "risk": "At risk: the reset expires before the account's week resets plus the time the account took to fill a week last time, so keeping it would likely waste it. A reset that expires counts as at risk while taproot doesn't know those times yet.",
-        "first": "First choice: a reset at risk, the one that expires soonest.",
+        "risk": "Can't be saved for later: the reset expires before its account is likely to run out after its next weekly reset. Taproot works that out from when the account's week resets and how long the account took to fill a week last time. Until it knows those times, any reset with an expiry counts.",
+        "first": "First choice: a reset that can't be saved for later, the one that expires soonest.",
         "second": "Then: a reset whose whole refill can be used before its week resets. Among those, the smallest that lasts until an account comes back on its own, keeping bigger ones for later; if none lasts that long, the biggest. A tie goes to the account whose week resets later.",
-        "third": "Otherwise: the reset that wastes the least of its refill."
+        "third": "Otherwise: the reset that wastes the least of its refill.",
+        "forecast": "Likely needed and Likely not needed are a forecast, for full and weekly resets. They compare the reset's expiry with the Pool empty time on Accounts, at that page's default settings. Only the first reset on this page that expires after that time is tagged Likely needed, because using it probably means the next one isn't needed. Taproot doesn't decide by this forecast, and the backstop can still use a reset tagged Likely not needed."
       },
       "limits": {
         "title": "Limits",
@@ -166,7 +167,20 @@
     },
     "card_label": "{{name}} on {{account}}",
     "next_up": "Next up",
-    "at_risk": "Expires before it's needed",
+    "forecast": {
+      "needed": "Likely needed",
+      "needed_line": "Claude may run out about {{time}}",
+      "out_now": "Claude is out",
+      "not_needed": "Likely not needed",
+      "not_needed_line": "Claude should last until then"
+    },
+    "hold_note": {
+      "hold": "A reset on Hold isn't used when Claude is out.",
+      "why": "Holding this won't save it for later. It expires before this account is likely to run out after its next weekly reset.",
+      "why_next": "Holding the next one won't save it for later. It expires before this account is likely to run out after its next weekly reset.",
+      "backstop": "Taproot uses it only in its last hour, if it can still give back at least {{percent}} of a week.",
+      "unused": "It expires unused unless you use it yourself."
+    },
     "gives_back": "Gives back",
     "expires": "Expires",
     "next_expires": "Next one expires",
