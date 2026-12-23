@@ -2,6 +2,14 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.14.1](https://github.com/265866/taproot/compare/taproot-v0.14.0...taproot-v0.14.1) (2026-12-23)
+
+### Fixed
+
+* **taproot:** use a Fable reset without waiting for the weekly one ([32ec0ba](https://github.com/265866/taproot/commit/32ec0ba68dc5beb59837aee8468f089f771e7a53))
+* **web:** show every reset on its own card with how many are left ([f135c02](https://github.com/265866/taproot/commit/f135c0265962c8c685b20dd05499e1650dbdb38b))
+* **taproot:** read an account's resets again before using a second one ([b4f51ed](https://github.com/265866/taproot/commit/b4f51edadb4c008ed6cdeaa604ed58c94a41d0fe))
+
 ## [0.14.0](https://github.com/265866/taproot/compare/taproot-v0.13.0...taproot-v0.14.0) (2026-12-22)
 
 ### Added
