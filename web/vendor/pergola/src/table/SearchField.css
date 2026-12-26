@@ -84,4 +84,11 @@
       min-height: var(--pg-touch);
     }
   }
+
+  @media (pointer: coarse) {
+    /* With its room for a finger it is as tall as the field, whose border counts too. */
+    .pg-search > .pg-search-clear {
+      margin: 7px 8px;
+    }
+  }
 }

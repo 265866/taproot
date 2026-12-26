@@ -30,7 +30,8 @@ function source(key: string, fallback: string): string {
 `;
 }
 
-const literal = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
+/** Text as an expression in a script that is written into a page. */
+export const literal = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 /**
  * A script that sets the theme before the first paint. Put it in a `<script>` in `<head>`, before

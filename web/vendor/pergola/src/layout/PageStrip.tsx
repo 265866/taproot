@@ -1,4 +1,12 @@
-import { type ReactElement, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  memo,
+  type ReactElement,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { IconButton } from "../controls/IconButton";
 import { toTime } from "../hooks/format";
 import { UpdatedAgo } from "../hooks/UpdatedAgo";
@@ -30,6 +38,9 @@ export interface PageStripProps {
   /** Before the time: a switch, or the app's connection state. */
   stripEnd?: ReactNode | undefined;
 }
+
+/** The page's data changes far more often than what this says of it. */
+const Stamp = memo(UpdatedAgo);
 
 /** The thin bar that stays at the top of a page. `Page` draws it. */
 export function PageStrip({
@@ -133,7 +144,7 @@ export function PageStrip({
         {updatedAt === undefined ? null : (
           <>
             <span className="pg-strip-time">
-              <UpdatedAgo
+              <Stamp
                 at={updatedAt}
                 loading={busy}
                 failed={broken}
@@ -142,7 +153,7 @@ export function PageStrip({
               />
             </span>
             <span className="pg-strip-time-short">
-              <UpdatedAgo
+              <Stamp
                 at={updatedAt}
                 loading={busy}
                 failed={broken}

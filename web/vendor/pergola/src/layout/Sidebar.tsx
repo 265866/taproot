@@ -1,6 +1,7 @@
 import {
   type FocusEvent,
   type MouseEvent,
+  memo,
   type PointerEvent,
   type ReactElement,
   type ReactNode,
@@ -13,9 +14,10 @@ import { useLabels } from "../provider/context";
 import { Link } from "../provider/link";
 import { useText } from "../provider/text";
 import type { ThemeChoice } from "../theme/script";
+import { alike } from "./alike";
 import { hasBadge, NavBadge } from "./NavBadge";
 import { findCurrent, type Nav, type NavItem, toGroups } from "./nav";
-import { ThemeSwitch } from "./ThemeSwitch";
+import { ThemeButton } from "./ThemeButton";
 
 /** Content of the app's own. The function form learns whether the sidebar is only icons. */
 export type SidebarSlot = ReactNode | ((state: { collapsed: boolean }) => ReactNode);
@@ -62,7 +64,14 @@ export function toBrand(brand: string | Brand): Brand {
   return typeof brand === "string" ? { name: brand } : brand;
 }
 
-function NavLink({ item, current }: { item: NavItem; current: NavItem | null }): ReactElement {
+/** `current` is null for a link that it does not concern, which then does not draw again when it changes. */
+const NavLink = memo(function NavLink({
+  item,
+  current,
+}: {
+  item: NavItem;
+  current: NavItem | null;
+}): ReactElement {
   const text = useText();
   const inside = item.items?.includes(current as NavItem) ?? false;
   const badge = hasBadge(item.badge) ? item.badge : undefined;
@@ -100,7 +109,40 @@ function NavLink({ item, current }: { item: NavItem; current: NavItem | null }):
       ) : null}
     </li>
   );
-}
+}, alike);
+
+/** The links. An app draws its frame again with every answer. */
+const Links = memo(function Links({
+  nav,
+  currentPath,
+}: {
+  nav: Nav;
+  currentPath: string;
+}): ReactElement {
+  const labels = useLabels();
+  const text = useText();
+  const current = findCurrent(nav, currentPath);
+  return (
+    <nav className="pg-nav" aria-label={labels.mainNavigation}>
+      {toGroups(nav).map((group, index) => (
+        <div className="pg-nav-group" key={group.title ?? `group-${index}`}>
+          {group.title ? <h2 className="pg-nav-title">{text(group.title)}</h2> : null}
+          <ul className="pg-nav-list">
+            {group.items.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                current={item === current || item.items ? current : null}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}, alike);
+
+const Theme = memo(ThemeButton);
 
 /** The sidebar inside `AppShell`. On a phone the same element slides in as a drawer. */
 export function Sidebar({
@@ -122,7 +164,6 @@ export function Sidebar({
   const text = useText();
   const [tip, setTip] = useState<{ text: string; top: number } | null>(null);
   const { name, mark, href = "/" } = toBrand(brand);
-  const current = nav ? findCurrent(nav, currentPath) : null;
   // The drawer is wide enough for words, so it ignores the saved width.
   const narrow = collapsed && !menuOpen;
   const fill = (slot: SidebarSlot) =>
@@ -173,20 +214,7 @@ export function Sidebar({
       </div>
       {sidebarTop ? <div className="pg-sidebar-top">{fill(sidebarTop)}</div> : null}
       <div className="pg-sidebar-scroll">
-        {nav && nav.length > 0 ? (
-          <nav className="pg-nav" aria-label={labels.mainNavigation}>
-            {toGroups(nav).map((group, index) => (
-              <div className="pg-nav-group" key={group.title ?? `group-${index}`}>
-                {group.title ? <h2 className="pg-nav-title">{text(group.title)}</h2> : null}
-                <ul className="pg-nav-list">
-                  {group.items.map((item) => (
-                    <NavLink key={item.href} item={item} current={current} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        ) : null}
+        {nav && nav.length > 0 ? <Links nav={nav} currentPath={currentPath} /> : null}
         {sidebarBody ? <div className="pg-sidebar-body">{fill(sidebarBody)}</div> : null}
       </div>
       {sidebarFooter || version || themeSwitch ? (
@@ -196,7 +224,7 @@ export function Sidebar({
             <div className="pg-sidebar-foot-line">
               {version ? <span className="pg-sidebar-version">{version}</span> : null}
               {themeSwitch ? (
-                <ThemeSwitch choices={themeSwitch === true ? undefined : themeSwitch} />
+                <Theme choices={themeSwitch === true ? undefined : themeSwitch} />
               ) : null}
             </div>
           ) : null}

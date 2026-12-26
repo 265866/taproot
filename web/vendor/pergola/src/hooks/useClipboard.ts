@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Text, or something that produces it. A promise is allowed, and the write still starts in the click. */
 export type CopySource = string | (() => string | Promise<string>);
@@ -6,60 +6,114 @@ export type CopySource = string | (() => string | Promise<string>);
 export interface UseClipboard {
   /** "copied" and "failed" last two seconds. */
   state: "idle" | "copied" | "failed";
-  /** Copies. Resolves to whether it worked, and never claims success it cannot confirm. */
+  /**
+   * Copies. Resolves to whether it worked, and never claims success it cannot confirm. A page has one clipboard,
+   * so it is false too when a newer copy took its place, wherever on the page. The state then stays "idle".
+   */
   copy: (source: CopySource) => Promise<boolean>;
   reset: () => void;
 }
 
 const SHOWN_FOR = 2000;
 
+/** A function is often written anew each time a part is drawn, so another one says nothing by itself. */
+const isSameSource = (one: CopySource | undefined, other: CopySource | undefined): boolean =>
+  one === other || (typeof one === "function" && typeof other === "function");
+
+/**
+ * Counts how often something else came to be offered. A result belongs to the turn in which it was asked for, so
+ * a text that comes back does not bring it along. The ref says which turn it is now, and none once it is gone.
+ */
+export function useTurn(offered: CopySource | undefined): {
+  turn: number;
+  now: RefObject<number>;
+} {
+  const [seen, setSeen] = useState({ offered, turn: 0 });
+  const isSame = isSameSource(seen.offered, offered);
+  const turn = isSame ? seen.turn : seen.turn + 1;
+  if (!isSame) setSeen({ offered, turn });
+  const now = useRef(turn);
+  useLayoutEffect(() => {
+    now.current = turn;
+    return () => {
+      now.current = -1;
+    };
+  });
+  return { turn, now };
+}
+
+/** A page has one clipboard, so all of its copies are counted together. Only the newest writes or says anything. */
+let newest = 0;
+/** Takes back what the last copy still says, in whichever part that is. */
+let unsay = () => {};
+
+/** The number of the newest copy, for a part that has to know whether that is still its own. */
+export const newestCopy = (): number => newest;
+
 /**
  * Copies text. It also works on plain HTTP, where the browser has no clipboard API, and inside a
  * dialog. Focus stays where it was.
+ *
+ * Give it what is offered to be copied now, and the state is "idle" as soon as that becomes another text. Without
+ * that, call `reset()` when the text changes, and also when it is a function, because one looks like the next.
  */
-export function useClipboard(): UseClipboard {
-  const [state, setState] = useState<UseClipboard["state"]>("idle");
+export function useClipboard(offered?: CopySource): UseClipboard {
+  const { turn, now } = useTurn(offered);
+  const [result, setResult] = useState<{ state: "copied" | "failed"; turn: number } | null>(null);
   /** Counts copies and resets, so only the newest one shows its result. */
-  const turn = useRef(0);
+  const count = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const reset = useCallback(() => {
-    turn.current += 1;
+    count.current += 1;
     clearTimeout(timer.current);
-    setState("idle");
+    setResult(null);
   }, []);
 
   const copy = useCallback(
     async (source: CopySource) => {
       // Back to idle first, so copying twice says "Copied" twice.
       reset();
-      const mine = turn.current;
-      const copied = await copyText(source);
-      if (turn.current === mine) {
-        setState(copied ? "copied" : "failed");
-        timer.current = setTimeout(() => setState("idle"), SHOWN_FOR);
+      const [mine, asked] = [count.current, now.current];
+      const copying = copyText(source);
+      const number = newest;
+      const copied = await copying;
+      if (count.current === mine && number === newest) {
+        setResult({ state: copied ? "copied" : "failed", turn: asked });
+        const forget = () => {
+          clearTimeout(timer.current);
+          setResult(null);
+        };
+        timer.current = setTimeout(forget, SHOWN_FOR);
+        unsay = forget;
       }
       return copied;
     },
-    [reset],
+    [reset, now],
   );
 
   useEffect(
     () => () => {
-      turn.current += 1;
+      count.current += 1;
       clearTimeout(timer.current);
     },
     [],
   );
 
-  return { state, copy, reset };
+  return { state: result?.turn === turn ? result.state : "idle", copy, reset };
 }
 
-/** The same outside React. Call it straight from a click. */
+/** The same outside React. Call it straight from a click. False also when a newer copy took its place. */
 export async function copyText(source: CopySource): Promise<boolean> {
+  newest += 1;
+  const mine = newest;
+  const isNewest = () => mine === newest;
+  unsay();
+  unsay = () => {};
   try {
     const made = typeof source === "string" ? source : source();
-    return typeof made === "string" ? await copyNow(made) : await copyLater(made);
+    const copied = typeof made === "string" ? copyNow(made, isNewest) : copyLater(made, isNewest);
+    return (await copied) && isNewest();
   } catch {
     return false;
   }
@@ -68,7 +122,7 @@ export async function copyText(source: CopySource): Promise<boolean> {
 // Browsers leave `navigator.clipboard` out on plain HTTP, whatever its type says.
 const getClipboard = () => navigator.clipboard as Partial<Clipboard> | undefined;
 
-async function copyNow(text: string): Promise<boolean> {
+async function copyNow(text: string, isNewest: () => boolean): Promise<boolean> {
   const clipboard = getClipboard();
   if (clipboard?.writeText) {
     try {
@@ -78,14 +132,18 @@ async function copyNow(text: string): Promise<boolean> {
       // Refused, such as in a frame without the permission. The older way may still be allowed.
     }
   }
-  return copyByEvent(text);
+  return isNewest() && copyByEvent(text);
 }
 
-async function copyLater(promise: Promise<string>): Promise<boolean> {
+async function copyLater(promise: Promise<string>, isNewest: () => boolean): Promise<boolean> {
   const clipboard = getClipboard();
   if (clipboard?.write && typeof ClipboardItem === "function") {
     try {
-      const blob = promise.then((text) => new Blob([text], { type: "text/plain" }));
+      const blob = promise.then((text) => {
+        // The write has begun with the click, and ends only when it gets no text.
+        if (!isNewest()) throw new Error("A newer copy has taken its place");
+        return new Blob([text], { type: "text/plain" });
+      });
       blob.catch(() => {});
       // Safari only allows a write that starts in the click, so it gets the promise and not the text.
       await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
@@ -94,7 +152,8 @@ async function copyLater(promise: Promise<string>): Promise<boolean> {
       // An older browser that takes no promises here, or a refusal.
     }
   }
-  return copyNow(await promise);
+  const text = await promise;
+  return isNewest() && copyNow(text, isNewest);
 }
 
 /**

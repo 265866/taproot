@@ -87,6 +87,18 @@
     flex-basis: 220px;
   }
 
+  .pg-setting > .pg-setting-control[data-width="sm"] {
+    flex-basis: 160px;
+  }
+
+  .pg-setting > .pg-setting-control[data-width="md"] {
+    flex-basis: 280px;
+  }
+
+  .pg-setting > .pg-setting-control[data-width="lg"] {
+    flex-basis: 440px;
+  }
+
   .pg-setting-control[data-fact] {
     color: var(--pg-text-muted);
     text-align: end;
@@ -104,7 +116,8 @@
       align-self: auto;
     }
 
-    .pg-setting-control,
+    .pg-setting > .pg-setting-control,
+    .pg-setting > .pg-setting-control[data-width],
     .pg-setting-control:has(> .pg-text-field-group, > .pg-number-field, > .pg-combobox) {
       flex: none;
       align-items: flex-start;

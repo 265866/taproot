@@ -3,6 +3,78 @@
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may break things,
 and says so here.
 
+## 0.1.2 - 2026-12-26
+
+### Added
+
+- DataTable: `cardColumns="fit"` puts cards beside each other where they have 300px each.
+- DataTable columns: `before`, an icon in front, and `under`, a quieter second line. Both are outside the row's link.
+- `static.css`: `pg-prose` for running text, lists, code and plain tables without a class on each, with `data-page` and
+  `pg-prose-wide`. The file grows by 4 KB, or 0.7 KB with brotli.
+- `drawPage`: a page whose first script cannot be loaded, or throws before the app has started, says so, with a link
+  that loads it again. `loadFailed` changes the words or turns it off.
+- `drawPage`: a sidebar that the reader folded is folded from the first paint. `sidebarKey` is for an `AppShell` with
+  a `collapsedKey`.
+- `drawPage` also returns `parts`, for a page that the app's own build makes.
+- SettingRow: `controlWidth`, for a field that holds more or less than 220px does.
+- The item of `phoneItems` that opens the menu takes a `shortLabel` for the bar. Its `label` is then the accessible name.
+- `useClipboard(offered)` takes what is offered to be copied now, and forgets the result for another text.
+
+### Changed
+
+- PageHeader on a phone: when every action is in the menu, its button stands beside the title, not on a line of its own.
+- `drawPage` writes other scripts into the page than before. Take the hashes that it returns, as LOADING.md says.
+- A page costs less to start and to draw again. Links of `AppShell` that say the same as before, and the
+  placeholder rows of a table, are no longer drawn with each change of the app's data. So give `AppShell` a
+  new object for a link that changed, and never change one in place.
+- `UpdatedAgo`, and so a `Page` with `updatedAt`, gets ready to write dates while the first data is on its
+  way. The first date took longer than all else a page draws with its data. Not in Safari.
+- On a phone, the browser lays out what is in the menu when it is first opened, and no longer with the page.
+- `drawPage()` runs each of the other `scripts` by itself, in the order given and before the first, so the
+  browser takes input between them. The one that starts the app stays the first in the list, as in
+  `["/app.js", "/react.js", "/pergola.js"]`. Leave out what it does not import from the start, such as a page that
+  loads later, because it would run now.
+- `drawPage()` holds a form until React has taken it over, and no longer only until the scripts have loaded. A form that
+  React does not draw, such as one inside `dangerouslySetInnerHTML`, stays held.
+- On a touch screen, small buttons take more room. Each keeps the 44px that a finger needs free around it, with a margin of
+  6 or 8px on every side of an IconButton or CopyButton, so two of them stand 12 to 16px further apart. Links and
+  toggles in a Badge, "Show more" under a LineClamp, and the parts of a Headline that filter keep it above and under
+  them. Rows, cards, fields and the bars of the library use their own padding for it, so most stay as they were. With a
+  mouse nothing changes. Check places where several icon buttons fill a narrow line.
+- An `onClick` or another handler on an IconButton with `href` is typed for the element that is drawn, an anchor or a
+  button. One that uses what only a button has no longer compiles there, and would have thrown. Ask first, with
+  `event.currentTarget instanceof HTMLButtonElement`. A handler that says itself that it is for a button still compiles.
+- A drawn page with an `UpdatedAgo` gets ready to write dates while its scripts are on their way.
+
+### Fixed
+
+- On a touch screen, a tap on the edge of a small button could press the one beside it, because both reached out over
+  the gap. No two targets share any room now, and what is drawn is always its own.
+- FormField includes the word "optional" in the description of its control.
+- Combobox, Select and Menu answer PageUp and PageDown, by eight items. In a Combobox without a search field, a space
+  chooses.
+- A NumberField in a `FormField` or `SettingRow` that shows an `error` sends its number again when it is left. While
+  the row is `saving`, neither leaving nor Enter sends the same number twice. Escape ends the try.
+- An early edit of a NumberField that was left before the script came is reported once, not twice.
+- IconButton keeps an app's `title`, and with `href` also its `id`, `data-*`, `aria-*` and handlers.
+- Tabs and a SegmentedControl on one line keep the chosen one in view when counts come later, until the reader scrolls.
+- A SegmentedControl of links with `overflow="scroll"` no longer draws them over each other, and one at the end of a
+  section's line breaks no word on a phone.
+- The sort menu above a table's cards cuts no name on a narrow phone.
+- Escape with Shift, Control, Alt or Command does not close a dialog, a menu or a list. It is left to the app.
+- The newest copy wins on the whole page. An older one that still waits for its text writes nothing, says nothing, and
+  calls neither `onCopied` nor `onFailed`; `copy()` and `copyText()` then resolve to false. "Copied" goes from the
+  button before as another one is pressed.
+- CopyButton says "Copied" only of the value and the press that it was for. When `value` changes, or the button goes,
+  it is as if it was never pressed. A function as `value` is called once for a press. One function looks like the next
+  to it, so give the button a `key` for what the function copies.
+- After a refusal, SignInScreen moves the focus and selects text only if the reader has not typed since, nor left the
+  place, not even for a moment.
+- A callout or an error in plain English no longer downloads the font for accented letters.
+- A long version stays inside the sidebar, and LoadMore has room around it in the frame of a section.
+- SettingRow and FormField write a `<label>` only around a control that can have one. The words of a fact, or of a
+  group of buttons, are a `<span>` with the same class.
+
 ## 0.1.1 - 2026-12-26
 
 ### Fixed

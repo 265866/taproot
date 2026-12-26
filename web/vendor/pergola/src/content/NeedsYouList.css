@@ -198,9 +198,9 @@
       height: var(--pg-touch);
     }
 
-    /* The head is shorter than a finger. The space around it counts as part of it. */
-    .pg-needs-toggle.pg-cover::after {
-      inset: -6px 0;
+    /* All of it is pressed, so it is as tall as a finger needs, and reaches into nothing under it. */
+    .pg-needs-head:has(> .pg-needs-meta > .pg-needs-toggle) {
+      min-height: var(--pg-touch);
     }
   }
 

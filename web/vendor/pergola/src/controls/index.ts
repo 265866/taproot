@@ -25,7 +25,7 @@ export {
   focusFirstInvalid,
   useFieldControl,
 } from "./FormField";
-export { IconButton, type IconButtonProps } from "./IconButton";
+export { IconButton, type IconButtonProps, type IconLinkProps } from "./IconButton";
 export { LinkButton, type LinkButtonProps } from "./LinkButton";
 export {
   Menu,

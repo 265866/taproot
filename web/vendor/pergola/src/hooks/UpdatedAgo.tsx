@@ -1,4 +1,4 @@
-import { type ReactElement, useContext } from "react";
+import { type ReactElement, useContext, useEffect } from "react";
 import { cx } from "../lib/cx";
 import { IconAlert } from "../lib/icons";
 import type { Moment } from "../lib/types";
@@ -46,7 +46,7 @@ export function UpdatedAgo({
   verb,
   className,
 }: UpdatedAgoProps): ReactElement {
-  const { labels, format: settings } = useContext(PergolaContext);
+  const { labels, format: settings, clock } = useContext(PergolaContext);
   const text = useText();
   const time = toTime(at);
   // A read can end after the clock's last tick. It is never in the future.
@@ -60,6 +60,17 @@ export function UpdatedAgo({
     },
     `${time} ${waits}`,
   );
+  // One call for both, or a bundler keeps every form a date can take.
+  const full = (at: number) => formatDate(at, "full", { settings });
+  const isEmpty = time === null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `full` stands for the settings.
+  useEffect(() => {
+    // The first date a page writes takes longer than all else it draws with its data. While the data is on its
+    // way there is time for that. Safari has no idle time to ask for, and does it with the data.
+    if (isEmpty) {
+      window.requestIdleCallback?.(() => full(clock.get()));
+    }
+  }, [isEmpty, clock, settings]);
   const reason = failed && error ? text(error) : undefined;
   const word = text(verb ?? labels.updated);
   // The full form already says that it failed. The compact one only has an icon and a color.
@@ -93,9 +104,7 @@ export function UpdatedAgo({
     return failed ? `${labels.updateFailed}, ${word} ${age}` : `${word} ${age}`;
   };
   const every = interval && !compact ? ` · ${text(interval)}` : undefined;
-  const title = [reason, `${word} ${formatDate(time, "full", { settings })}`]
-    .filter(Boolean)
-    .join(" · ");
+  const title = [reason, `${word} ${full(time)}`].filter(Boolean).join(" · ");
   // biome-ignore lint/complexity/noUselessFragments: the part always returns an element.
   if (shown === "") return <></>;
   return shell(

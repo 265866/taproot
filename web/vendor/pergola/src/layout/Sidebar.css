@@ -182,6 +182,7 @@
 
   .pg-sidebar-version {
     margin-inline-end: auto;
+    overflow-wrap: anywhere;
     color: var(--pg-text-faint);
     font-size: var(--pg-fs-caption);
     font-variant-numeric: tabular-nums;
@@ -219,10 +220,18 @@
       opacity: 1;
     }
 
+    /* The room that the button keeps for a finger is the head's own. */
+    .pg-sidebar-close {
+      margin-block: -6px;
+      margin-inline-end: -6px;
+    }
+
+    /* Mostly over the page's edge, where nothing is, and short of the app's name beside it. */
     .pg-sidebar-handle::before {
       content: "";
       position: absolute;
-      inset: -12px;
+      inset-block: -13px;
+      inset-inline: -2px -19px;
     }
   }
 
@@ -387,6 +396,11 @@
         visibility 0s var(--pg-move);
     }
 
+    /* Nobody has seen or reached what is in the drawer yet, so the page starts without laying it out. */
+    .pg-shell[data-menu-unused][data-phone-below="768"] > .pg-sidebar {
+      content-visibility: hidden;
+    }
+
     .pg-shell[data-layout="sidebar"][data-phone-below="768"][data-menu-open] > .pg-sidebar {
       visibility: visible;
       transform: none;
@@ -420,6 +434,11 @@
       transition:
         transform var(--pg-move) var(--pg-ease),
         visibility 0s var(--pg-move);
+    }
+
+    /* Nobody has seen or reached what is in the drawer yet, so the page starts without laying it out. */
+    .pg-shell[data-menu-unused][data-phone-below="1024"] > .pg-sidebar {
+      content-visibility: hidden;
     }
 
     .pg-shell[data-layout="sidebar"][data-phone-below="1024"][data-menu-open] > .pg-sidebar {

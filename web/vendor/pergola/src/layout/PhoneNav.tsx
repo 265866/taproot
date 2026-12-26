@@ -9,7 +9,10 @@ import type { NavItem } from "./nav";
 /** An item of the phone bar that opens the sidebar's drawer, such as "More". */
 export interface PhoneMenuItem {
   opensMenu: true;
+  /** Its name. It shows too, unless there is a `shortLabel`. */
   label: string;
+  /** The word on the bar, when the name says more: "Storage" for "More pages, showing Storage". */
+  shortLabel?: string | undefined;
   icon?: NavItem["icon"];
   badge?: NavItem["badge"];
   /** Lights it up. Defaults to true while the bar shows no other current page. */
@@ -21,7 +24,7 @@ export type PhoneNavItem = NavItem | PhoneMenuItem;
 export interface PhoneNavProps {
   items: readonly PhoneNavItem[];
   current: NavItem | null;
-  onOpenMenu: () => void;
+  onOpenMenu: (open: boolean) => void;
   menuOpen: boolean;
 }
 
@@ -33,7 +36,8 @@ export function PhoneNav({ items, current, onOpenMenu, menuOpen }: PhoneNavProps
     <nav className="pg-phone-bar" aria-label={labels.mainNavigation} inert={menuOpen}>
       {items.map((item) => {
         const badge = hasBadge(item.badge) ? item.badge : undefined;
-        const word = text(("shortLabel" in item ? item.shortLabel : undefined) ?? item.label);
+        const word = text(item.shortLabel ?? item.label);
+        const isButton = "opensMenu" in item;
         const inside = (
           <>
             <span className="pg-phone-bar-icon">
@@ -44,11 +48,20 @@ export function PhoneNav({ items, current, onOpenMenu, menuOpen }: PhoneNavProps
                 </span>
               ) : null}
             </span>
-            <span className="pg-phone-bar-label">{word}</span>
+            {isButton && word !== text(item.label) ? (
+              <>
+                <span className="pg-sr-only">{text(item.label)}</span>
+                <span className="pg-phone-bar-label" aria-hidden="true">
+                  {word}
+                </span>
+              </>
+            ) : (
+              <span className="pg-phone-bar-label">{word}</span>
+            )}
             {badge ? <span className="pg-sr-only">{text(badge.label)}</span> : null}
           </>
         );
-        if ("opensMenu" in item) {
+        if (isButton) {
           return (
             <button
               key="menu"
@@ -57,7 +70,7 @@ export function PhoneNav({ items, current, onOpenMenu, menuOpen }: PhoneNavProps
               aria-haspopup="dialog"
               aria-expanded={menuOpen}
               data-current={(item.current ?? current === null) || undefined}
-              onClick={onOpenMenu}
+              onClick={() => onOpenMenu(true)}
             >
               {inside}
             </button>

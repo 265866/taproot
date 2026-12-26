@@ -179,6 +179,17 @@
       row-gap: var(--pg-space-2);
     }
 
+    /* A finger needs more than the line. That room is between two lines of them, and before what comes under. */
+    .pg-headline-row:has(.pg-headline-toggle) {
+      row-gap: calc(var(--pg-touch) - 1lh);
+      margin-bottom: calc((var(--pg-touch) - 1lh) / 2);
+    }
+
+    /* What is cut off is not pressed either. */
+    .pg-headline-parts:has(.pg-headline-toggle) {
+      clip-path: inset(-12px -6px -6px -4px);
+    }
+
     .pg-headline-toggle::after {
       content: "";
       position: absolute;

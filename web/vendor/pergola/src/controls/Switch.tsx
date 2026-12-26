@@ -3,7 +3,7 @@ import { Spinner } from "../content/Spinner";
 import { cx } from "../lib/cx";
 import type { ControlSize } from "../lib/types";
 import { useText } from "../provider/text";
-import { isGiven, useField } from "./field";
+import { isGiven, useOwnField } from "./field";
 
 export interface SwitchProps {
   checked: boolean;
@@ -41,7 +41,7 @@ export function Switch({
   stateText,
 }: SwitchProps): ReactElement {
   const text = useText();
-  const field = useField()?.control;
+  const field = useOwnField()?.control;
   const ownId = useId();
   const id = field?.id ?? ownId;
   const stateId = `${ownId}state`;

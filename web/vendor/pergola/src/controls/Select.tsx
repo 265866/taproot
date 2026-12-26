@@ -16,7 +16,7 @@ import { IconCheck, IconChevronDown } from "../lib/icons";
 import type { ControlSize } from "../lib/types";
 import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
-import { FieldContext, isGiven, useField } from "./field";
+import { FieldContext, isGiven, useOwnField } from "./field";
 import { type OptionGroup, toGroups } from "./options";
 import {
   type Held,
@@ -93,7 +93,7 @@ export function Select<Value extends string = string>({
 }: SelectProps<Value>): ReactElement {
   const labels = useLabels();
   const text = useText();
-  const field = useField();
+  const field = useOwnField();
   const touch = useMediaQuery(TOUCH_QUERY, true);
   const [open, setOpen] = useState(false);
   const [by, setBy] = useState<OpenedBy>("pointer");

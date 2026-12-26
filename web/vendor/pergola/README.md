@@ -16,7 +16,7 @@ keeps its own router, data and server.
 ## Install
 
 ```sh
-bun add github:265866/pergola#v0.1.1
+bun add github:265866/pergola#v0.1.2
 ```
 
 React 19 and `react-dom` are peer dependencies.
@@ -112,6 +112,9 @@ does not.
 @custom-variant dark (&:where([data-pg-mode="dark"] *));
 ```
 
+`bun-plugin-tailwind` reads every `@import` itself. To use the file that `pergola-css` writes, import it by its name,
+`@import "./pergola.css";`, because a plugin of your own never sees the import.
+
 If the app has a reset or element styles outside a layer, they beat every layer. Put them in one:
 `@import "./old.css" layer(base);`.
 
@@ -161,7 +164,8 @@ To avoid a flash, set them before the first paint. Either serve the file:
 ```
 
 or put `themeScript({ storageKey: "app.theme" })` from `pergola/theme-script` in an inline `<script>`.
-The text never changes for the same options, so a policy can allow it by hash. Give the provider the same
+The text never changes for the same options, so a policy can allow it by hash. A Vite config runs in Node, which reads
+no TypeScript from `node_modules`, so take the text of `node_modules/pergola/theme-init.js` there. Give the provider the same
 key: `<PergolaProvider theme={{ storageKey: "app.theme" }}>`.
 
 ## Fetching less
@@ -241,12 +245,33 @@ hash. Give the provider `serverNow` and `timeZone`, or a time may read different
 ## Pages without JavaScript
 
 `pergola/static.css` is one file with the theme and the styles of buttons, fields, callouts and sign-in
-cards. Link it, or put it inline.
+cards, and of running text. Link it, or put it inline.
 
 ```html
 <button class="pg-button" data-variant="primary" data-size="md">
   <span class="pg-button-label">Sign in</span>
 </button>
+```
+
+For documentation, `pg-prose` styles the plain elements inside it that have no class: headings, lists, code, tables.
+So text made from Markdown needs no more than this around it. `data-page` puts it in the middle of the page, and
+`pg-prose-wide` lets a wide table scroll by itself:
+
+```html
+<main class="pg-prose" data-page>
+  <h1>Reading the numbers</h1>
+  <p>Ask with <code>GET /api/items</code>, and send the key you were given.</p>
+  <div class="pg-prose-wide" role="region" aria-label="Fields" tabindex="0">
+    <table>
+      <thead>
+        <tr><th>Field</th><th>What it holds</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><code>name</code></th><td>The item's name.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
 ```
 
 ## Copy instead of install

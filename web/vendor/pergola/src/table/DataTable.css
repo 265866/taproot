@@ -302,6 +302,38 @@
     margin-inline-start: auto;
   }
 
+  /* An icon in front, and a quieter line under the words. Each is cut by itself, where cells are cut. */
+  .pg-table-stack {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .pg-table-before {
+    display: flex;
+    margin-inline-end: 7px;
+  }
+
+  .pg-table-main,
+  .pg-table-under {
+    grid-column: 2;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+    text-overflow: ellipsis;
+  }
+
+  .pg-table-under {
+    padding-bottom: 5px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  .pg-table-stack:has(> .pg-table-under) > :not(.pg-table-under) {
+    padding-top: 5px;
+  }
+
   /* A small switch or box would hang from the text line instead. */
   :where(.pg-table-cell) > :where(:enabled, :has(:enabled)) {
     vertical-align: middle;
@@ -505,6 +537,8 @@
 
   .pg-table-sort-menu {
     display: none;
+    /* On a narrow phone the direction goes under the name, which would be cut beside it. */
+    flex-wrap: wrap;
     gap: var(--pg-space-2);
     padding: var(--pg-space-2) var(--pg-table-edge);
     border-bottom: 1px solid var(--pg-line);
@@ -608,14 +642,24 @@
       display: block;
     }
 
+    /* The room that icon buttons keep for a finger is the row's, up to its edges. */
+    .pg-table-cell[data-kind="actions"] {
+      padding-block: 0;
+    }
+
+    .pg-table-cell[data-kind="actions"]:has(> .pg-icon-button:last-child) {
+      margin-inline-end: -8px;
+    }
+
     .pg-table-undo {
       position: relative;
+      margin-block: calc((var(--pg-touch) - 1lh) / 2);
     }
 
     .pg-table-undo::before {
       content: "";
       position: absolute;
-      inset: -13px -10px;
+      inset: calc(50% - var(--pg-touch) / 2) -10px;
     }
   }
 
@@ -678,7 +722,9 @@
     }
 
     .pg-table-row > .pg-table-cell[data-line="none"],
-    .pg-table-row > .pg-table-cell[data-line]:empty {
+    .pg-table-row > .pg-table-cell[data-line]:empty,
+    .pg-table-row
+      > .pg-table-cell[data-line]:has(> .pg-table-stack > .pg-table-main:only-child:empty) {
       display: none;
     }
 
@@ -762,6 +808,45 @@
       width: 104px;
       margin-inline: -116px 0;
       text-align: start;
+    }
+
+    .pg-table-row > .pg-table-cell > .pg-table-stack > * {
+      padding-block: 0;
+    }
+
+    /*
+     * Beside each other. A line of 1px is in each gap, drawn by the card before it, so that one column
+     * looks as it does without this, and nothing is drawn where a card is missing.
+     */
+    .pg-table-box[data-card-columns="fit"] .pg-table-body {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      gap: 1px;
+      overflow: clip;
+    }
+
+    .pg-table-box[data-card-columns="fit"] .pg-table-body > * {
+      align-content: start;
+      margin-top: 0;
+      border-top: 0;
+      box-shadow: 1px 1px 0 var(--pg-line);
+    }
+
+    .pg-table-box[data-card-columns="fit"] .pg-table-body > [data-selected] {
+      box-shadow:
+        1px 1px 0 var(--pg-line),
+        inset 2px 0 0 var(--pg-accent);
+    }
+
+    .pg-table-box[data-card-columns="fit"]
+      .pg-table-body
+      > :is(.pg-table-group, .pg-table-below, .pg-table-note),
+    .pg-table-box[data-card-columns="fit"] .pg-table-row:has(+ .pg-table-below) {
+      grid-column: 1 / -1;
+    }
+
+    .pg-table-box[data-card-columns="fit"] .pg-table-row:has(+ .pg-table-below) {
+      box-shadow: none;
     }
 
     .pg-table-group {

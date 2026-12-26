@@ -1,5 +1,11 @@
 import { type ReactElement, useRef, useState } from "react";
-import { type CopySource, type UseClipboard, useClipboard } from "../hooks/useClipboard";
+import {
+  type CopySource,
+  newestCopy,
+  type UseClipboard,
+  useClipboard,
+  useTurn,
+} from "../hooks/useClipboard";
 import { IconCheck, IconCopy } from "../lib/icons";
 import type { ControlSize } from "../lib/types";
 import { useLabels } from "../provider/context";
@@ -9,7 +15,10 @@ import { DialogFrame } from "./DialogFrame";
 import { IconButton } from "./IconButton";
 
 export interface CopyButtonProps {
-  /** Exactly what is copied. Never read from the page. */
+  /**
+   * Exactly what is copied. Never read from the page. With another text the button is as if it was never pressed.
+   * It cannot tell one function from another, so give it a `key` for what the function copies.
+   */
   value: CopySource;
   /** What is copied, for the accessible name: "Copy address". Defaults to the "copy" label. */
   label?: string | undefined;
@@ -19,6 +28,10 @@ export interface CopyButtonProps {
   /** Hides it until its row has the pointer or focus. Touch screens always show it. */
   quiet?: boolean | undefined;
   disabledReason?: string | undefined;
+  /**
+   * Not called when the button has gone by then, has another `value`, or something else was copied on the page. The
+   * same goes for `onFailed`.
+   */
   onCopied?: (() => void) | undefined;
   /**
    * Copying is blocked. Without this, the button shows the whole value in a selected field, to copy
@@ -27,9 +40,27 @@ export interface CopyButtonProps {
   onFailed?: (() => void) | undefined;
 }
 
+/** What it makes is made once, and an error too. Asked again for the same press, it might be another key. */
+function once<Made>(make: () => Made): () => Made {
+  let again: (() => Made) | null = null;
+  return () => {
+    if (!again) {
+      try {
+        const made = make();
+        again = () => made;
+      } catch (error) {
+        again = () => {
+          throw error;
+        };
+      }
+    }
+    return again();
+  };
+}
+
 /** Copies a value and says whether it worked, in place and to a screen reader. */
 export function CopyButton(props: CopyButtonProps): ReactElement {
-  return <CopyControl {...props} clipboard={useClipboard()} />;
+  return <CopyControl {...props} clipboard={useClipboard(props.value)} />;
 }
 
 export interface CopyControlProps extends CopyButtonProps {
@@ -51,8 +82,9 @@ export function CopyControl({
   const labels = useLabels();
   const text = useText();
   const [times, setTimes] = useState(0);
-  const [byHand, setByHand] = useState<string | null>(null);
+  const [byHand, setByHand] = useState<{ text: string; turn: number } | null>(null);
   const [open, setOpen] = useState(false);
+  const { turn, now } = useTurn(value);
   const field = useRef<HTMLTextAreaElement>(null);
   const copied = clipboard.state === "copied";
   const name = label ?? labels.copy;
@@ -60,7 +92,14 @@ export function CopyControl({
   const icon = copied ? <IconCheck size={iconSize} /> : <IconCopy size={iconSize} />;
 
   const copy = async () => {
-    if (await clipboard.copy(value)) {
+    const source = typeof value === "function" ? once(value) : value;
+    const copying = clipboard.copy(source);
+    const number = newestCopy();
+    // Another value may stand here by now, or something else was copied. What came of this one is no longer news.
+    const isOver = () => now.current !== turn || newestCopy() !== number;
+    const isCopied = await copying;
+    if (isOver()) return;
+    if (isCopied) {
       setTimes((count) => count + 1);
       onCopied?.();
       return;
@@ -70,7 +109,9 @@ export function CopyControl({
       return;
     }
     try {
-      setByHand(typeof value === "function" ? await value() : value);
+      const text = await (typeof source === "function" ? source() : source);
+      if (isOver()) return;
+      setByHand({ text, turn });
       setOpen(true);
     } catch {
       // There is no value to show either. The state "failed" is all there is to say.
@@ -95,7 +136,7 @@ export function CopyControl({
       {byHand === null ? null : (
         <DialogFrame
           size="sm"
-          open={open}
+          open={open && byHand.turn === turn}
           onClose={() => setOpen(false)}
           onClosed={() => setByHand(null)}
           closeOnOutside
@@ -108,7 +149,7 @@ export function CopyControl({
             ref={field}
             readOnly
             rows={3}
-            value={byHand}
+            value={byHand.text}
             aria-label={text(name)}
             onFocus={(event) => event.currentTarget.select()}
           />

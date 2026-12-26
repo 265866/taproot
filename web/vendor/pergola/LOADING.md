@@ -18,6 +18,7 @@ the data at 2.1 instead of 2.7. A later visit shows its data at 0.9 seconds inst
 | 5. `drawPage`                          | The frame at 0.7 seconds instead of 2.0                  |
 | 6. Keep the last data                  | Data half a second sooner on a later visit               |
 | 7. The last release as a dictionary    | 0.1 KB of script after a small release, in Chrome        |
+| 8. A start in short turns              | Input waits for 28 ms on a first visit instead of 107    |
 
 ## 1. Compression and caching
 
@@ -98,18 +99,52 @@ const { html, hashes } = await drawPage({
 - Addresses in the styles have to start with a slash, because the page has another address than the
   stylesheet had. `drawPage` refuses others. Vite writes them so. With Bun and the fonts left out of the
   stylesheet, put them right first: `css.replaceAll("./fonts/", "/assets/fonts/")`.
-- Start the app with `hydrateRoot(root, <App />)` in place of `createRoot(root).render(<App />)`.
+- Start the app with `hydrateRoot(root, <App />)` in place of `createRoot(root).render(<App />)`, best the way
+  step 8 shows.
+- `scripts` begins with the one that starts the app. After it come the files that it imports from the start, React
+  ahead of what needs it: `["/assets/app.js", "/assets/react.js", "/assets/pergola.js"]`. The page runs those before
+  the first one, each by itself. So leave out pages that load later, and whatever the first one does not import.
 - Draw one page for each address, because the title and the marked link differ. Send any other address the
   plain page, and choose by `root.firstChild` which way to start.
 - The security policy needs both hashes: `script-src 'self' <hashes.script>; style-src 'self'
   <hashes.style>`. For `style-src 'self'` alone, give `stylesheets: ["/assets/app.css"]` in place of `css`.
-  The first paint then waits for one more request.
-- Until the script has come, a form in the page sends nothing, so an early Enter does not load another page.
+  The first paint then waits for one more request. The hashes change with the address of the first script, so take
+  them anew for each page and build.
+- With `script-src 'self'` alone the browser refuses the short scripts in the page. The theme, the widths and a folded
+  sidebar are then wrong until the app starts, an early Enter sends the form, and a failed start says nothing. If your
+  server cannot send hashes, put those scripts in files, as shown below.
+- Until React has taken over a form, it sends nothing, so an early Enter does not load another page.
   What was typed or chosen by then in a field of the library reaches the app as the script starts. For an
-  `<input>` of your own, read its value yourself when it is first drawn.
+  `<input>` of your own, read its value yourself when it is first drawn. A browser may have filled several fields
+  by then, and all of them report in one go. So a form kept in one object needs
+  `setForm((form) => ({ ...form, [name]: value }))`: with `setForm({ ...form, [name]: value })` only the last one stays.
+- When the first script cannot be loaded, or it or a file it imports throws before the app has started, the page says
+  so at its top, with a link that loads it again. `loadFailed` takes the words in the page's language,
+  `{ text, reload }`, or false for a message of your own. If a function of your own starts the app after waiting
+  for something, end it with `.catch(reportError)`, or nobody hears that it failed.
+- The page is drawn as the reader left the sidebar, folded or not. Give `sidebarKey` if the `AppShell` has a
+  `collapsedKey` of its own.
+- For a page that your own build makes, with its own tags for icons and scripts, put `parts.head` in its
+  `<head>`, right after `<meta charset="utf-8">`, and `parts.body` first in its `<body>`. The hashes are the same. That
+  page brings its own styles and script tags: first the files that the app's script imports, then that script.
 - The page has no `style` attribute. A short script sets those styles before the first paint. React's
-  development build compares the attribute's text and warns once. The production build does not.
+  development build compares the attribute's text and warns once, also of a folded sidebar. The production build does not.
 - Everyone gets the same page. Never draw a person's name or data into it.
+
+For a policy of `script-src 'self'` alone, this moves the short scripts into files. They stay where they are in the
+page, without `defer`, because they have to run before the first paint:
+
+```ts
+const files: Record<string, string> = {};
+const page = html.replace(/<script>([\s\S]*?)<\/script>/g, (_, text: string) => {
+  const name = `/assets/start-${Bun.hash(text).toString(36)}.js`;
+  files[name] = text;
+  return `<script src="${name}"></script>`;
+});
+for (const [name, text] of Object.entries(files)) await Bun.write(`dist${name}`, text);
+```
+
+Send them like the other files with a hash in their name. The first paint waits for them.
 
 ## 6. The last data
 
@@ -179,3 +214,42 @@ whole file.
 
 3. When a request accepts `dcz`, and its `available-dictionary` is `:<that hash in base64>:`, answer with the
    file and `content-encoding: dcz`.
+
+## 8. A start in short turns
+
+A page takes no input while a script runs. With a processor six times slower, an app with eight rows held it
+up for 107 ms on a first visit and for 141 on a later one, five visits each. With what follows it was 28 and 4,
+and the data came within 0.1 seconds of before. Over HTTP/1.1 the first paint came 0.1 seconds later, because one more script then
+shares the line with the styles.
+
+**Let React take over in slices.** Inside `startTransition` it stops every few milliseconds for whatever was
+pressed. What somebody types meanwhile still reaches the app.
+
+```tsx
+const root = document.getElementById("root");
+if (root?.firstChild) startTransition(() => void hydrateRoot(root, <App />));
+else if (root) createRoot(root).render(<App />);
+```
+
+**Run React by itself.** With React in a file of its own (step 4), give it a tag ahead of the app's. The browser
+then runs two short scripts, and takes input between them. `drawPage` writes the page so.
+
+```html
+<script type="module" crossorigin src="/assets/react.js"></script>
+<script type="module" crossorigin src="/assets/app.js"></script>
+```
+
+Do not cut the start up with `import()`. The browser finds each of those files late, and the data came 1.3
+seconds later on a first visit, or 0.6 with all of them preloaded.
+
+**Get ready to write dates.** The first date takes about 35 ms, in one piece. A `Page` with `updatedAt` sees to
+that while it waits for its data, and `drawPage` sooner, while the scripts are on their way. A page of your own
+does it with this, whose hash the security policy needs:
+
+```html
+<script>window.requestIdleCallback?.(() => new Intl.DateTimeFormat().format())</script>
+```
+
+**Draw as many lines as will come.** A `Headline` keeps one line for its `detail` while it loads. On a phone four
+facts take two, and everything below moves as they come. Give it a `detail` of the usual length that is there and
+not seen, with `visibility: hidden` and `aria-hidden`. The layout shift went from 0.016 to 0.

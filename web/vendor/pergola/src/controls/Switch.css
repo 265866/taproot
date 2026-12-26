@@ -134,7 +134,14 @@
       inset: calc((100% - var(--pg-touch)) / 2) 0;
     }
 
-    .pg-switch[data-size="sm"] > .pg-switch-row > .pg-switch-track::before {
+    /* Alone it is too narrow. With words beside it, those are pressed too. */
+    .pg-switch[data-size="sm"] > .pg-switch-row > .pg-switch-track:not(:has(~ .pg-switch-label)) {
+      margin-inline: calc((var(--pg-touch) - 28px) / 2);
+    }
+
+    .pg-switch[data-size="sm"]
+      > .pg-switch-row
+      > .pg-switch-track:not(:has(~ .pg-switch-label))::before {
       inset-inline: calc((100% - var(--pg-touch)) / 2);
     }
   }

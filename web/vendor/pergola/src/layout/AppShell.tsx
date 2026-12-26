@@ -1,4 +1,5 @@
 import {
+  memo,
   type ReactElement,
   type ReactNode,
   useCallback,
@@ -9,6 +10,7 @@ import {
   useState,
 } from "react";
 import { useLayer } from "../provider/layers";
+import { alike } from "./alike";
 import { countAttention, findCurrent, toGroups } from "./nav";
 import { PhoneNav, type PhoneNavItem } from "./PhoneNav";
 import { Sidebar, type SidebarProps, toBrand } from "./Sidebar";
@@ -47,6 +49,9 @@ export interface AppShellProps extends SidebarProps {
 
 const MAX_BAR = 5;
 
+/** The bar is on every page, and hardly ever changes with the page's data. */
+const PhoneBar = memo(PhoneNav, alike);
+
 /** Fields that take Control+B as bold. */
 const isEditor = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.isContentEditable;
@@ -71,6 +76,7 @@ export function AppShell({
   const { nav = [], currentPath, brand } = sidebar;
   const [collapsed, setCollapsed] = useStoredFlag(collapsedKey, defaultCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuUsed, setMenuUsed] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
@@ -92,7 +98,10 @@ export function AppShell({
   const openMenu = useCallback(
     (open: boolean) => {
       if (open && !hasMenu) return;
-      if (open) opener.current = document.activeElement;
+      if (open) {
+        opener.current = document.activeElement;
+        setMenuUsed(true);
+      }
       setMenuOpen(open);
     },
     [hasMenu],
@@ -108,6 +117,7 @@ export function AppShell({
     if (!menuOpen) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || !isTop()) return;
+      if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
       event.preventDefault();
       setMenuOpen(false);
     };
@@ -181,6 +191,7 @@ export function AppShell({
         data-phone-nav={phone === "bar" && barHidden ? "none" : phone}
         data-phone-below={phoneBelow}
         data-menu-open={menuOpen || undefined}
+        data-menu-unused={(hasMenu && !menuUsed) || undefined}
       >
         <SkipLink inert={menuOpen} />
         {hasBanner ? (
@@ -201,11 +212,11 @@ export function AppShell({
           {children}
         </main>
         {phone === "bar" && !barHidden ? (
-          <PhoneNav
+          <PhoneBar
             items={items}
             current={findCurrent(phoneItems ? phoneItems.filter(isLink) : nav, currentPath)}
             menuOpen={menuOpen}
-            onOpenMenu={() => openMenu(true)}
+            onOpenMenu={openMenu}
           />
         ) : null}
         {overlays}

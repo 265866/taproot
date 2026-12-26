@@ -17,6 +17,7 @@ import { EmptyState } from "../content/EmptyState";
 import { ErrorState } from "../content/ErrorState";
 import { Skeleton } from "../content/Skeleton";
 import { Button } from "../controls/Button";
+import { isGiven } from "../controls/field";
 import { Select } from "../controls/Select";
 import { IconArrowDown, IconArrowUp, IconChevronRight, IconChevronsUpDown } from "../lib/icons";
 import { keep } from "../lib/keep";
@@ -68,6 +69,13 @@ export interface TableColumn<Row> {
   /** The header as plain text, for the sort menu and screen readers, when `header` is an element. */
   name?: string | undefined;
   cell: (row: Row) => ReactNode;
+  /**
+   * In front of the cell's content, such as an icon. In the first column it is outside the row's link, so
+   * it is not part of the link's name.
+   */
+  before?: ((row: Row) => ReactNode) | undefined;
+  /** A quieter line under the content, such as a note. It is outside the row's link too. */
+  under?: ((row: Row) => ReactNode) | undefined;
   /**
    * "number" aligns to the end with even digits. "code" uses the code font. "muted" is for facts
    * that matter less. "actions" holds buttons and never cuts them. Defaults to "text".
@@ -168,6 +176,11 @@ export interface DataTableProps<Row> {
    * and lets it scroll sideways, with an edge that shows there is more. Defaults to 560.
    */
   cardsBelow?: 480 | 560 | 640 | 720 | 960 | 1120 | false | undefined;
+  /**
+   * "fit" puts cards beside each other, as many as have 300px each. A row with a line `below` keeps the
+   * whole width. Defaults to 1, one under the other.
+   */
+  cardColumns?: 1 | "fit" | undefined;
   /** Keeps the header in view under the page strip. Defaults to true. */
   stickyHeader?: boolean | undefined;
   /** The first read is running. Shows placeholder rows under the real header. */
@@ -192,7 +205,7 @@ const nameOf = ({ name, header, id }: Pick<TableColumn<never>, "name" | "header"
   name ?? (typeof header === "string" && header !== "" ? header : id);
 
 /** What a header needs to know of its column. It takes any row's column, because it reads no row. */
-type HeadColumn = Omit<TableColumn<never>, "cell" | "sortValue">;
+type HeadColumn = Omit<TableColumn<never>, "cell" | "before" | "under" | "sortValue">;
 
 /** What a press on the header asks for next. */
 const nextSort = (
@@ -391,6 +404,27 @@ function TableRow<Row>({ row, state, columns, places, cuts }: RowProps<Row>): Re
   const current = selected ? "true" : undefined;
   const linked = mode === "cells" && href !== undefined;
 
+  const linkTo = (address: string, words: ReactNode) => (
+    <Link className="pg-table-link" href={address} external={external} aria-current={current}>
+      {words}
+      {external ? <span className="pg-sr-only"> {labels.newTab}</span> : null}
+    </Link>
+  );
+  /**
+   * For a column that may have something before or under its cells, both outside a link. The boxes are there
+   * also without either, or what has focus in the cell would be made anew as one comes.
+   */
+  const around = (column: TableColumn<Row>, main: ReactNode) => {
+    const [before, under] = [column.before?.(row), column.under?.(row)];
+    return (
+      <div className="pg-table-stack">
+        {isGiven(before) ? <div className="pg-table-before">{text(before)}</div> : null}
+        <div className="pg-table-main">{main}</div>
+        {isGiven(under) ? <div className="pg-table-under">{text(under)}</div> : null}
+      </div>
+    );
+  };
+
   let content: ReactNode;
   if (removed) {
     content = (
@@ -420,23 +454,15 @@ function TableRow<Row>({ row, state, columns, places, cuts }: RowProps<Row>): Re
         "data-label": place?.labelled ? text(nameOf(column)) : undefined,
         title: cuts && plain && !wrap && kind !== "code" ? String(shown) : undefined,
       };
-      if (index > 0) {
-        return (
-          <td key={id} {...ROLE.cell} {...cell}>
-            {shown}
-          </td>
-        );
-      }
-      return (
+      const main = index > 0 || href === undefined ? shown : linkTo(href, shown);
+      const inside = column.before || column.under ? around(column, main) : main;
+      return index > 0 ? (
+        <td key={id} {...ROLE.cell} {...cell}>
+          {inside}
+        </td>
+      ) : (
         <th key={id} {...ROLE.rowheader} {...cell} scope="row">
-          {href === undefined ? (
-            shown
-          ) : (
-            <Link className="pg-table-link" href={href} external={external} aria-current={current}>
-              {shown}
-              {external ? <span className="pg-sr-only"> {labels.newTab}</span> : null}
-            </Link>
-          )}
+          {inside}
         </th>
       );
     });
@@ -593,19 +619,15 @@ function WideRow({ span, children }: { span: number; children: ReactNode }): Rea
 
 const PLACEHOLDER_WIDTHS = ["72%", "54%", "63%", "46%"];
 
-function PlaceholderRows<Row>({
-  count,
-  columns,
-  places,
-}: {
-  count: number;
-  columns: readonly TableColumn<Row>[];
-  places: readonly PlacedCell[];
-}): ReactElement[] {
+function drawPlaceholders<Row>(
+  count: number,
+  columns: readonly TableColumn<Row>[],
+  places: readonly PlacedCell[],
+): ReactElement[] {
   return Array.from({ length: count }, (_, row) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: placeholders are identical and never move.
     // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a placeholder row takes no focus.
-    <tr key={row} className="pg-table-row" data-mode="cells" aria-hidden="true">
+    <tr key={`wait:${row}`} className="pg-table-row" data-mode="cells" aria-hidden="true">
       {columns.map(({ id, kind = "text", priority }, index) => (
         <td
           key={id}
@@ -615,10 +637,11 @@ function PlaceholderRows<Row>({
           data-line={places[index]?.line}
           data-side={places[index]?.side}
         >
-          <Skeleton
-            className="pg-table-placeholder"
-            width={PLACEHOLDER_WIDTHS[(row + index) % PLACEHOLDER_WIDTHS.length]}
-          />
+          {/* Called, not drawn as a part of its own: a page starts with one in every cell. */}
+          {Skeleton({
+            className: "pg-table-placeholder",
+            width: PLACEHOLDER_WIDTHS[(row + index) % PLACEHOLDER_WIDTHS.length],
+          })}
         </td>
       ))}
     </tr>
@@ -674,6 +697,7 @@ export function DataTable<Row>({
   sortHref,
   presorted = false,
   cardsBelow = 560,
+  cardColumns = 1,
   stickyHeader = true,
   loading = false,
   loadingRows = 5,
@@ -736,15 +760,23 @@ export function DataTable<Row>({
   // Rows out of view may wait: there are many, and each is made for one line, so its height is known
   // before it is drawn.
   const isLong =
-    total > LONG && !sideways && columns.every(({ kind, wrap }) => !wrap && kind !== "code");
+    total > LONG &&
+    !sideways &&
+    columns.every(({ kind, wrap, under }) => !wrap && !under && kind !== "code");
   const failed = error !== null && error !== undefined;
   const waiting = total === 0 && loading && !failed;
   const showsGroups = total > 0 || (!failed && !waiting && !filtered && (groups?.length ?? 0) > 0);
 
+  // The same elements as long as it waits, so an app that draws itself again meanwhile draws none of them.
+  const placeholders = useMemo(
+    () => (waiting ? drawPlaceholders(loadingRows, columns, places) : []),
+    [waiting, loadingRows, columns, places],
+  );
+
   // One flat list in one body: a row that moves to another group keeps its element, and so its text.
   let list: readonly ReactNode[] = [];
   if (waiting) {
-    list = [<PlaceholderRows key="wait" count={loadingRows} columns={columns} places={places} />];
+    list = placeholders;
   } else if (groups && showsGroups) {
     list = groups.flatMap((group) => [
       <GroupRow key={`group:${group.id}`} group={group} columns={columns} places={places} />,
@@ -843,6 +875,7 @@ export function DataTable<Row>({
       data-density={density}
       data-long={isLong || undefined}
       data-cards={sideways ? "never" : cardsBelow}
+      data-card-columns={cardColumns === "fit" ? "fit" : undefined}
       data-stale={(total > 0 && (stale || failed)) || undefined}
       aria-busy={loading || undefined}
     >

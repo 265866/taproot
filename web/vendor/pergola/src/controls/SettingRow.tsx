@@ -6,7 +6,7 @@ import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
 import { Button } from "./Button";
 import type { FieldControlProps } from "./FormField";
-import { FieldContext, isGiven } from "./field";
+import { FieldContext, isGiven, useClaims } from "./field";
 
 export interface SettingRowProps {
   label: string;
@@ -18,6 +18,11 @@ export interface SettingRowProps {
   error?: ReactNode | undefined;
   /** Goes back to the default. Shows a small button. */
   onReset?: (() => void) | undefined;
+  /**
+   * The width of a field in it: 160, 280 or 440px, and never more than 55% of the row. Defaults to 220px. On a
+   * phone a field is as wide as the row.
+   */
+  controlWidth?: "sm" | "md" | "lg" | undefined;
   /** An id for a link to this setting. */
   anchor?: string | undefined;
   /** The control, or a plain value for a fact that cannot change. It is wired to the label. */
@@ -34,6 +39,7 @@ export function SettingRow({
   state = "idle",
   error,
   onReset,
+  controlWidth,
   anchor,
   children,
 }: SettingRowProps): ReactElement {
@@ -61,6 +67,9 @@ export function SettingRow({
     return () => clearTimeout(timer);
   }, [recent]);
 
+  const { claim, isClaimed } = useClaims();
+  const Label = isClaimed && !isFact ? "label" : "span";
+  const isSaving = state === "saving";
   const field = useMemo(
     () => ({
       control: {
@@ -71,24 +80,26 @@ export function SettingRow({
       } satisfies FieldControlProps,
       labelId,
       hasError: failed,
+      isSaving,
+      claim,
     }),
-    [id, labelId, describedBy, failed],
+    [id, labelId, describedBy, failed, isSaving, claim],
   );
 
   return (
     <div className="pg-setting" id={anchor}>
       <div className="pg-setting-words">
         <div className="pg-setting-head">
-          {isFact ? (
-            <span className="pg-setting-label">{text(label)}</span>
-          ) : (
-            <label className="pg-setting-label" id={labelId} htmlFor={id}>
-              {text(label)}
-            </label>
-          )}
+          <Label
+            className="pg-setting-label"
+            id={labelId}
+            {...(Label === "label" ? { htmlFor: id } : {})}
+          >
+            {text(label)}
+          </Label>
           {isGiven(tag) ? <span className="pg-setting-tag">{text(tag)}</span> : null}
           <span className="pg-setting-state" role="status" data-state={state}>
-            {state === "saving" ? (
+            {isSaving ? (
               <>
                 <Spinner size={11} /> {labels.saving}
               </>
@@ -114,7 +125,7 @@ export function SettingRow({
           <span className="pg-setting-reset">
             <Button
               variant="link"
-              disabled={state === "saving"}
+              disabled={isSaving}
               aria-label={labels.actionOn(labels.useDefault, text(label))}
               onClick={onReset}
             >
@@ -123,7 +134,7 @@ export function SettingRow({
           </span>
         ) : null}
       </div>
-      <div className="pg-setting-control" data-fact={isFact || undefined}>
+      <div className="pg-setting-control" data-fact={isFact || undefined} data-width={controlWidth}>
         <FieldContext value={field}>{isFact ? text(children) : children}</FieldContext>
       </div>
     </div>

@@ -1,12 +1,4 @@
-import {
-  type ReactElement,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactElement, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import type { FormatSettings } from "../hooks/format";
 import { createThemeStore, type ThemeOptions } from "../theme/store";
 import { createClock } from "./clock";
@@ -37,9 +29,11 @@ const NO_THEME_OPTIONS: ThemeOptions = {};
 /** Keeps `data-theme` on `<html>` in step while no part is reading the theme. */
 function ThemeKeeper(): null {
   const { theme } = useContext(PergolaContext);
-  useSyncExternalStore(theme.subscribe, theme.get, theme.getServer);
+  useEffect(() => theme.subscribe(() => {}), [theme]);
   return null;
 }
+/** One element for good, so it is not drawn again with the app. */
+const THEME_KEEPER = <ThemeKeeper />;
 
 /** Put one around the whole app. Every prop is optional. */
 export function PergolaProvider(props: PergolaProviderProps): ReactElement {
@@ -66,7 +60,7 @@ export function PergolaProvider(props: PergolaProviderProps): ReactElement {
 
   return (
     <PergolaContext value={value}>
-      <ThemeKeeper />
+      {THEME_KEEPER}
       {children}
     </PergolaContext>
   );

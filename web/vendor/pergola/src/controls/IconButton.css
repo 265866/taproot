@@ -12,12 +12,26 @@
     height: var(--pg-control-sm);
   }
 
-  /* The drawing stays small. This is what a finger hits. */
+  /*
+   * The drawing stays small, and a finger hits 44px. Its margin keeps all of that free, so no two of them ever lie
+   * over each other, or over the edge of something else that is pressed.
+   */
   @media (pointer: coarse) {
+    .pg-icon-button {
+      --pg-icon-button-reach: calc((var(--pg-touch) - var(--pg-control)) / 2);
+
+      margin: var(--pg-icon-button-reach);
+    }
+
+    .pg-icon-button[data-size="sm"] {
+      --pg-icon-button-reach: calc((var(--pg-touch) - var(--pg-control-sm)) / 2);
+    }
+
+    /* From the inside of its border. */
     .pg-icon-button::before {
       content: "";
       position: absolute;
-      inset: calc((100% - var(--pg-touch)) / 2);
+      inset: calc(-1px - var(--pg-icon-button-reach));
     }
   }
 

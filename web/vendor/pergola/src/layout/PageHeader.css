@@ -95,6 +95,11 @@
       flex-basis: auto;
     }
 
+    /* Three dots alone take no line of their own. The title wraps beside them. */
+    .pg-page-header[data-phone-menu] > .pg-page-header-main {
+      flex: 1 1 0;
+    }
+
     .pg-page-header-end {
       flex: 1 1 100%;
     }
@@ -111,6 +116,10 @@
 
     .pg-shell[data-phone-below="1024"] .pg-page-header-main {
       flex-basis: auto;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-page-header[data-phone-menu] > .pg-page-header-main {
+      flex: 1 1 0;
     }
 
     .pg-shell[data-phone-below="1024"] .pg-page-header-end {

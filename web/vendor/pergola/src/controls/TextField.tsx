@@ -15,7 +15,7 @@ import { useEarly, useHydrating } from "../lib/hydrating";
 import type { ControlSize } from "../lib/types";
 import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
-import { isGiven, useField } from "./field";
+import { isGiven, useOwnField } from "./field";
 import { useBothRefs } from "./refs";
 
 export interface TextFieldProps
@@ -103,7 +103,7 @@ export function TextField({
 }: TextFieldProps): ReactElement {
   const labels = useLabels();
   const text = useText();
-  const field = useField()?.control;
+  const field = useOwnField()?.control;
   const listId = useId();
   const reasonId = useId();
   const input = useRef<HTMLInputElement>(null);

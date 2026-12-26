@@ -121,7 +121,10 @@ export function PageHeader({
   };
 
   return (
-    <div className="pg-page-header">
+    <div
+      className="pg-page-header"
+      data-phone-menu={(actions.length > 0 && phone.size === 0) || undefined}
+    >
       <div className="pg-page-header-main">
         {icon ? <span className="pg-page-header-icon">{icon}</span> : null}
         <div className="pg-page-header-text">

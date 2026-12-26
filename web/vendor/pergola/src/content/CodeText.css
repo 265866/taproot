@@ -110,4 +110,12 @@
     min-width: 100%;
     white-space: pre;
   }
+
+  @media (pointer: coarse) {
+    /* The button's own room is the padding. */
+    .pg-code-head {
+      padding-block: 0;
+      padding-inline-end: 0;
+    }
+  }
 }

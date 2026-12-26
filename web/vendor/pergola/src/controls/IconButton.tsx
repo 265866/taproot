@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode, Ref } from "react";
+import type { DOMAttributes, ReactElement, ReactNode, Ref } from "react";
 import { Spinner } from "../content/Spinner";
 import { cx } from "../lib/cx";
 import { Link } from "../provider/link";
@@ -13,7 +13,7 @@ export interface IconButtonProps
   > {
   /** A button, or an anchor with `href` while it is neither busy nor disabled. */
   ref?: Ref<HTMLAnchorElement | HTMLButtonElement> | undefined;
-  /** What it does. The accessible name, and the tooltip. */
+  /** What it does. The accessible name, and the tooltip unless there is a `title`. */
   label: string;
   /** 16px for "md" and 14px for "sm" look right. */
   icon: ReactNode;
@@ -31,7 +31,26 @@ export interface IconButtonProps
   download?: boolean | string | undefined;
 }
 
+type Drawn = HTMLAnchorElement | HTMLButtonElement;
+
+/** The type of a method, which also takes a handler that says itself that its element is a button. */
+type HandlerOf<Event> = { handle(event: Event): void }["handle"];
+
+/**
+ * With an address, a handler gets the anchor, or the button while that cannot be followed. Ask which before
+ * using what only a button has: `event.currentTarget instanceof HTMLButtonElement`.
+ */
+export type IconLinkProps = {
+  [Name in keyof IconButtonProps]: Name extends keyof DOMAttributes<Drawn>
+    ? DOMAttributes<Drawn>[Name] extends ((event: infer Event) => void) | undefined
+      ? HandlerOf<Event> | undefined
+      : IconButtonProps[Name]
+    : IconButtonProps[Name];
+};
+
 /** A square button with only an icon. It is drawn at 28 or 32px and answers to a 44px touch. */
+export function IconButton(props: IconButtonProps & { href?: undefined }): ReactElement;
+export function IconButton(props: IconLinkProps): ReactElement;
 export function IconButton({
   ref,
   label,
@@ -46,9 +65,11 @@ export function IconButton({
   external,
   download,
   className,
+  title,
   ...rest
-}: IconButtonProps): ReactElement {
-  const name = useText()(label);
+}: IconLinkProps): ReactElement {
+  const text = useText();
+  const name = text(label);
   const kept = useKeptFocus(ref);
   const classes = cx("pg-icon-button", className);
   const content = (
@@ -60,8 +81,23 @@ export function IconButton({
     </>
   );
   if (href !== undefined && !disabled && !busy) {
+    // What only a button has.
+    const {
+      type,
+      form,
+      formAction,
+      formEncType,
+      formMethod,
+      formNoValidate,
+      formTarget,
+      name: _name,
+      value,
+      pressed,
+      ...shared
+    } = rest;
     return (
       <Link
+        {...shared}
         ref={kept}
         href={href}
         external={external}
@@ -70,7 +106,7 @@ export function IconButton({
         data-variant={variant}
         data-size={size}
         aria-label={name}
-        title={name}
+        title={text(title) ?? name}
       >
         {content}
       </Link>
@@ -86,7 +122,7 @@ export function IconButton({
       className={classes}
       aria-label={name}
       aria-busy={busy || undefined}
-      title={name}
+      title={text(title) ?? name}
     >
       {content}
     </Button>

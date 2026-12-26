@@ -21,7 +21,7 @@ import { IconCheck, IconChevronDown, IconPlus, IconSearch } from "../lib/icons";
 import type { ControlSize } from "../lib/types";
 import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
-import { FieldContext, isGiven, useField } from "./field";
+import { FieldContext, isGiven, useOwnField } from "./field";
 import { markPlace, returnTo } from "./focus";
 import { type OptionGroup, toGroups } from "./options";
 import {
@@ -126,7 +126,7 @@ type Choices = ReturnType<typeof useChoices>;
 function useChoices(props: ComboboxBase, filter = matches) {
   const labels = useLabels();
   const text = useText();
-  const field = useField();
+  const field = useOwnField();
   const [open, setOpen] = useState(props.defaultOpen ?? false);
   // Null until someone types. A closed field always shows what is chosen.
   const [typed, setTyped] = useState<string | null>(null);
@@ -465,7 +465,8 @@ function keys(
   }
   const { values, lit } = list.drawn.current;
   const at = lit === null ? -1 : values.indexOf(lit);
-  if (key === "Enter") {
+  // Nothing can be typed where there is no search field, so a space chooses, as in a Select.
+  if (key === "Enter" || (key === " " && field.readOnly)) {
     // Text that is taken as it is may also send the form.
     if (at !== -1 || !free) event.preventDefault();
     if (at === -1) setOpen(false);
@@ -474,7 +475,8 @@ function keys(
   }
   // Home and End move in the text, when there is any.
   if ((key === "Home" || key === "End") && field.value !== "") return;
-  const leaves = free && at === (key === "ArrowUp" ? 0 : values.length - 1);
+  const leaves =
+    free && ((key === "ArrowUp" && at === 0) || (key === "ArrowDown" && at === values.length - 1));
   const next = moveTo(key, at, values.length, true);
   if (next === null) return;
   event.preventDefault();

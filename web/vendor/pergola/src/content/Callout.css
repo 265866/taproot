@@ -132,4 +132,11 @@
       flex-basis: 100%;
     }
   }
+
+  @media (pointer: coarse) {
+    /* The room that the button keeps for a finger is the callout's padding. */
+    .pg-callout-close {
+      margin-inline-end: -12px;
+    }
+  }
 }

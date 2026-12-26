@@ -80,12 +80,20 @@
     }
   }
 
+  /* Drawn small, with room around it for a finger, so that two lines of them do not share any. */
   @media (pointer: coarse) {
+    .pg-badge[href],
+    .pg-badge[aria-pressed] {
+      justify-content: center;
+      min-width: var(--pg-touch);
+      margin-block: calc((var(--pg-touch) - 18px) / 2);
+    }
+
     .pg-badge[href]::after,
     .pg-badge[aria-pressed]::after {
       content: "";
       position: absolute;
-      inset: calc(50% - 22px) min(0px, calc(50% - 22px));
+      inset: calc(50% - var(--pg-touch) / 2) 0;
     }
   }
 }
