@@ -10,7 +10,7 @@ export interface Shot {
   /** Written as <name>.png and <name>-mobile.png. */
   name: string;
   route: string;
-  theme?: 'dark' | 'light';
+  theme?: 'dark' | 'white';
   /** Desktop viewport height; the default is 900. */
   height?: number;
   /** On a desktop, grow the viewport to the page's whole height. */
@@ -49,8 +49,7 @@ export function shotsFor(scenario: Scenario, detailRequestId?: string): Shot[] {
           route: '/accounts',
           act: async (page) => {
             await page.getByRole('button', { name: 'Manage' }).first().click();
-            // On a phone the closed navigation drawer is a dialog too.
-            await page.locator('[role="dialog"]:not(#main-navigation)').waitFor();
+            await page.getByRole('dialog').waitFor();
           },
         },
         { name: 'usage-overview', route: '/usage?tab=overview&range=30d' },
@@ -67,7 +66,7 @@ export function shotsFor(scenario: Scenario, detailRequestId?: string): Shot[] {
         { name: 'backups', route: '/backups' },
         { name: 'access', route: '/access', height: 1480 },
         { name: 'settings', route: '/settings' },
-        { name: 'accounts-light', route: '/accounts', theme: 'light' },
+        { name: 'accounts-light', route: '/accounts', theme: 'white' },
       ];
   }
 }

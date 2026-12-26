@@ -156,10 +156,10 @@ const sizes: Size[] = [
   },
 ];
 
-/** Grows the viewport to the height of the desktop shell's scroll container, so nothing is below the fold. */
+/** Grows the viewport to the height of the page, so nothing is below the fold. */
 async function growToPage(page: Page) {
   const viewport = page.viewportSize();
-  const height = await page.evaluate(() => document.querySelector('.content')?.scrollHeight ?? 0);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
   if (!viewport || height <= viewport.height) return;
   await page.setViewportSize({ width: viewport.width, height });
   await waitUntilSettled(page);
@@ -172,12 +172,12 @@ try {
       const theme = shot.theme ?? 'dark';
       const context = await browser.newContext({
         ...size.options(shot),
-        colorScheme: theme,
+        colorScheme: theme === 'white' ? 'light' : 'dark',
         reducedMotion: 'reduce',
         timezoneId: 'Etc/UTC',
       });
       await context.addInitScript((t) => {
-        localStorage.setItem('cli-proxy-theme', JSON.stringify({ state: { theme: t }, version: 0 }));
+        localStorage.setItem('cli-proxy-theme', t);
       }, theme);
       const page = await context.newPage();
       await page.goto(`${pageOrigin}/#${shot.route}`);
