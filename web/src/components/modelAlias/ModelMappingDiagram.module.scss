@@ -26,7 +26,7 @@
   padding: 20px 0;
   user-select: none;
 
-  @media (max-width: 768px) {
+  @media (max-width: $breakpoint-mobile) {
     // Give mobile extra horizontal room to reduce line overlap; users can swipe to scroll.
     min-width: max(100%, 960px);
     padding: 12px 0;
@@ -248,7 +248,7 @@
   border: 1px solid var(--border-color);
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 9999;
+  z-index: $z-over-modal;
   min-width: 120px;
   overflow: hidden;
   padding: 4px 0;
@@ -309,7 +309,7 @@
   border-radius: $radius-md;
   background: var(--bg-secondary);
 
-  @media (max-width: 768px) {
+  @media (max-width: $breakpoint-mobile) {
     grid-template-columns: 1fr;
     align-items: flex-start;
   }

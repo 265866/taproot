@@ -6,7 +6,6 @@
     "verdict": {
       "loading": "Checking the server…",
       "unknown": "Status unknown",
-      "error": "Couldn't read the server's status: {{message}}",
       "see_failures": "See failures"
     },
     "window": {
@@ -77,7 +76,6 @@
       "title": "Recent failures",
       "caption": "{{count}} in {{window}}",
       "open_logs": "Open in Request Logs",
-      "open_logs_short": "Request Logs",
       "none": "No failed client requests.",
       "none_in_window": "No failed client requests in this window.",
       "time": "Time",
@@ -88,7 +86,6 @@
       "attempts": "Attempts",
       "open_one": "Open the {{time}} request in Request Logs",
       "no_log": "No request log is stored for this request",
-      "row_label": "{{time}}, {{device}}, {{model}}, status {{status}}: {{error}}. Open in Request Logs",
       "unknown_device": "Unknown device"
     },
     "top": {
@@ -105,8 +102,6 @@
     },
     "needs": {
       "title": "Needs you",
-      "count_one": "{{count}} item",
-      "count_other": "{{count}} items",
       "clear": "Nothing needs you",
       "clear_detail": "Account, access, backup, and alert problems show up here.",
       "clear_first_run": "Nothing needs you yet",
@@ -135,18 +130,16 @@
       "short_accounts": "Accounts",
       "short_logs": "App log",
       "short_docs": "Help",
-      "opens_new_tab": "(opens in a new tab)",
       "read_server_log": "File logging is off, so the app log tab is empty. Read the server's own log instead: its standard output, or journalctl -u taproot under systemd.",
       "enable_done": "Enabled.",
       "enable_gone": "This account's credential file is gone. Open Accounts to check.",
       "backup_done": "Backed up ({{size}}).",
-      "resolved_was": "Was: {{title}}",
-      "action_failed": "That didn't work."
+      "action_failed": "That didn't work.",
+      "unclear": "The server didn't say whether that worked. Check the list, which was just read again."
     },
     "pools": {
       "title": "Pools",
       "caption": "right now; burn over last 3 h",
-      "caption_short": "right now",
       "open_accounts": "Accounts",
       "accounts_one": "{{count}} account",
       "accounts_other": "{{count}} accounts",
@@ -186,14 +179,7 @@
       "lasts_week": "Lasts the next 8 days",
       "out_now": "Out of quota now",
       "runs_out_at": "Runs out about {{time}}",
-      "runs_out_before_reset": "Runs out about {{time}}, before the reset",
-      "burn_cell": "Burn, 3 h",
-      "burn_cell_value": "{{pct}} / h",
-      "lasts_past_reset_short": "After reset",
-      "lasts_week_short": "8+ days",
-      "out_now_short": "Out now",
-      "runs_out_at_short": "~{{time}}",
-      "runs_out_before_reset_short": "~{{time}}"
+      "runs_out_before_reset": "Runs out about {{time}}, before the reset"
     },
     "setup": {
       "title": "Set up taproot",
@@ -215,10 +201,7 @@
       "codex_title": "Codex · ~/.codex/config.toml",
       "address_loopback": "This address works only on the server itself. On other devices, use the server's Tailscale name, such as {{example}}.",
       "address_proxy": "This looks like a proxy's address, such as tailscale serve. A proxy on the server makes every caller look like the server itself; publish taproot's port on its Tailscale address instead (see Troubleshooting in the docs).",
-      "copy": "Copy",
       "copy_label": "Copy the {{title}} snippet",
-      "copied": "Copied",
-      "copy_failed": "Couldn't copy; select the text instead",
       "devices_title": "Approve devices",
       "devices_text": "Give a tailnet device Admin on Access to open the dashboard from it. Other devices ask for access on first use; approve them there.",
       "devices_done": "A device has Admin. Other tailnet devices ask for access on first use; approve them on Access.",
@@ -234,17 +217,7 @@
       "in_hours_other": "in about {{count}} h",
       "in_hours_minutes": "in about {{hours}} h {{minutes}} min",
       "in_days_one": "in about {{count}} day",
-      "in_days_other": "in about {{count}} days",
-      "short_in_minutes": "in {{count}} min",
-      "short_in_hours": "in {{count}} h",
-      "short_in_days": "in {{count}} d",
-      "just_now": "just now",
-      "minutes_ago_one": "{{count}}m ago",
-      "minutes_ago_other": "{{count}}m ago",
-      "hours_ago_one": "{{count}}h ago",
-      "hours_ago_other": "{{count}}h ago",
-      "days_ago_one": "{{count}}d ago",
-      "days_ago_other": "{{count}}d ago"
+      "in_days_other": "in about {{count}} days"
     }
   }
 }

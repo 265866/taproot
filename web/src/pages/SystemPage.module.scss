@@ -329,7 +329,7 @@
   text-overflow: ellipsis;
 }
 
-@media (max-width: 768px) {
+@media (max-width: $breakpoint-mobile) {
   .aboutLogo {
     width: 92px;
     height: 92px;

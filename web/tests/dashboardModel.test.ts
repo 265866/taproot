@@ -15,7 +15,6 @@ import {
 } from '@/features/dashboard/model/window';
 import {
   formatAccounts,
-  formatAge,
   formatClock,
   formatCost,
   formatIn,
@@ -45,11 +44,6 @@ import { modelProvider, providerColor, providerLabel } from '@/features/dashboar
 import type { AccessDevices } from '@/services/api/taproot';
 import { normalizePools } from '@/services/api/taprootStatus';
 import { waitingText } from '@/features/dashboard/model/views';
-import {
-  RESULT_TTL_MS,
-  resolvedResults,
-  type FixRun,
-} from '@/features/dashboard/model/attentionActions';
 import { maskAccountName, maskEmails } from '@/utils/emailMask';
 
 const t = i18n.t.bind(i18n);
@@ -197,10 +191,6 @@ describe('formatting', () => {
     expect(formatIn(now + 45 * MIN, now, t)).toBe('in about 45 min');
     expect(formatIn(now + 30_000, now, t)).toBe('in about a minute');
     expect(formatIn(now - MIN, now, t)).toBe('now');
-    expect(formatAge(now - 44 * MIN, now, t)).toBe('44m ago');
-    expect(formatAge(now - 2 * HOUR, now, t)).toBe('2h ago');
-    expect(formatAge(now - 3 * 24 * HOUR, now, t)).toBe('3d ago');
-    expect(formatAge(now, now, t)).toBe('just now');
   });
 
   test('"in about" rounds down, as the server\'s attention text does', () => {
@@ -501,32 +491,6 @@ describe('recent failures follow the window', () => {
     expect(failuresInWindow(rows, '24h', now)).toEqual(rows.slice(0, 4));
     expect(failuresInWindow(rows, '7d', now)).toEqual(rows);
     expect(failuresInWindow([], '7d', now)).toEqual([]);
-  });
-});
-
-describe('inline fix results', () => {
-  const done = (at: number): FixRun => ({
-    kind: 'done',
-    title: 'Backups',
-    message: 'Backed up',
-    at,
-  });
-
-  test('show while their item is gone, for ten minutes', () => {
-    const now = Date.UTC(2026, 11, 10, 12);
-    const runs = { backup: done(now), other: done(now) };
-    expect(resolvedResults(runs, [{ id: 'other' }], now).map(([id]) => id)).toEqual(['backup']);
-    expect(resolvedResults(runs, [], now + RESULT_TTL_MS - 1)).toHaveLength(2);
-    expect(resolvedResults(runs, [], now + RESULT_TTL_MS)).toEqual([]);
-    expect(RESULT_TTL_MS).toBe(10 * MIN);
-  });
-
-  test('running and failed fixes are not results', () => {
-    const runs: Record<string, FixRun> = {
-      a: { kind: 'running', title: 'A' },
-      b: { kind: 'failed', title: 'B', message: 'no' },
-    };
-    expect(resolvedResults(runs, [], 0)).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const readSource = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = readSource('src/features/taproot-logs/appLogs/AppLogsPanel.tsx');
 const styles = readSource('src/features/taproot-logs/appLogs/AppLogsPanel.module.scss');
-const layout = readSource('src/styles/layout.scss');
+const wrapper = readSource('src/components/layout/LegacyPage.module.scss');
 
 // Structural guards complement the browser viewport/interaction checks. They do not
 // assert browser layout. The contract: the log viewer is the one element that scrolls the
@@ -22,13 +22,14 @@ describe('log workspace layout contract', () => {
     expect(styles).not.toMatch(/calc\(100vh\s*-/);
     expect(styles).not.toMatch(/\n\s*(?:height|min-height|max-height):\s*(?:360|420|480)px/);
     // Desktop: the app log page is a fixed-height workspace and the viewer takes what is left.
-    expect(layout).toMatch(/&\.content-logs\s*\{\s*overflow: hidden;/);
+    expect(wrapper).toMatch(
+      /&\[data-fit='screen'\] \{\s*@media \(min-width: 768px\) \{[^}]*height: calc\(100dvh - var\(--pg-sticky-top\)\);[^}]*overflow: hidden;/
+    );
   });
 
   test('phones scroll the page and give the viewer a viewport-sized height of its own', () => {
     // Under the header, tabs, banner, and filters, the space left on a phone is a few lines.
-    expect(layout).toMatch(/&\.content-logs\s*\{\s*overflow: visible;\s*\}/);
-    const phone = styles.slice(styles.indexOf('@media (max-width: 768px)'));
+    const phone = styles.slice(styles.indexOf('@media (max-width: $breakpoint-mobile)'));
     const card = phone.match(/\.logCard:not\(\.logCardFullscreen\) \{([^}]+)\}/)?.[1] ?? '';
     expect(card).toContain('flex: none');
     expect(card).toContain('height: calc(100dvh - var(--header-height)');

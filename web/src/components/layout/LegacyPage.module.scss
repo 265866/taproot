@@ -1,0 +1,43 @@
+.page {
+  // Text for screen readers in a wide table is placed by this box, which cuts what is past its edge.
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: $spacing-lg;
+  // Pergola keeps this much room for a headline, and the page has its own heading.
+  margin-top: calc(-2 * var(--pg-gap));
+  padding: 6px 28px 40px;
+  overflow-x: clip;
+  color: var(--text-primary);
+  font-family: $font-family;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+
+  // Focus lands on a new page's heading, which is no control.
+  h1:focus {
+    outline: none;
+  }
+
+  @media (max-width: $breakpoint-mobile) {
+    padding: 16px 16px $spacing-lg;
+  }
+
+  // Phones scroll the log page like any other, and the viewer keeps a height of its own.
+  &[data-fit='screen'] {
+    @media (min-width: 768px) {
+      flex: none;
+      height: calc(100dvh - var(--pg-sticky-top));
+      padding-bottom: 24px;
+      overflow: hidden;
+    }
+  }
+
+  &[data-fit='bleed'] {
+    flex: none;
+    gap: 0;
+    height: calc(100dvh - var(--pg-sticky-top));
+    padding: 0;
+    overflow: hidden;
+  }
+}

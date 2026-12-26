@@ -782,10 +782,8 @@ describe('route and sidebar wiring', () => {
     expect(readFileSync('src/router/MainRoutes.tsx', 'utf8')).toContain(
       '{ path: ROUTES.resets, element: <ResetsPage /> }'
     );
-    const layout = readFileSync('src/components/layout/MainLayout.tsx', 'utf8');
-    expect(layout).toContain(
-      "link('accounts', 'nav.accounts'),\n        link('resets', 'nav.resets'),"
-    );
+    const layout = readFileSync('src/components/layout/navigation.tsx', 'utf8');
+    expect(layout).toContain("['dashboard', 'accounts', 'resets', 'usage', 'requestLogs']");
     expect(en.nav.resets).toBe('Resets');
     expect(en.resets.live_confirm).toBe(
       "Taproot will spend resets on its own when every account runs out, and spend any reset in its last hour if that still refills something. A spent reset can't be undone."

@@ -87,8 +87,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     outDir: 'dist',
-    // Icons stay inlined in the chunks that use them; only hashed JS and CSS files are emitted.
-    assetsInlineLimit: 100000000,
+    // Icons stay inlined in the chunks that use them; only hashed JS, CSS, and font files are emitted.
+    assetsInlineLimit: (file) => !file.endsWith('.woff2'),
     chunkSizeWarningLimit: 100000000,
     // One stylesheet, loaded with the page, so a lazy page never renders unstyled.
     cssCodeSplit: false,

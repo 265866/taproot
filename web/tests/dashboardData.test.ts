@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, jest, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
-import { compileString } from 'sass';
 import '@/i18n';
+import { withApp } from './helpers/withApp';
 import type { AccessDevices } from '@/services/api/taproot';
 import {
   normalizePools,
@@ -280,18 +278,16 @@ describe('polling', () => {
 
 describe('the verdict', () => {
   const render = (status: Parameters<typeof Verdict>[0]['status']) =>
-    renderToStaticMarkup(
-      createElement(MemoryRouter, null, createElement(Verdict, { status, onRetry: () => {} }))
-    );
+    renderToStaticMarkup(withApp(createElement(Verdict, { status, onRetry: () => {} })));
 
   test('degraded and down link to the last 15 minutes of failures; normal does not', () => {
     const degraded = normalizeStatus({ state: 'degraded', headline: 'Degraded: 6% failing' });
     expect(render({ data: degraded, error: null })).toContain(
       'href="/request-logs?range=15m&amp;status=error"'
     );
-    expect(render({ data: normalizeStatus({ state: 'down' }), error: null })).toContain(
-      'See failures'
-    );
+    expect(
+      render({ data: normalizeStatus({ state: 'down', headline: 'Down' }), error: null })
+    ).toContain('See failures');
     expect(render({ data: STATUS, error: null })).not.toContain('See failures');
   });
 
@@ -313,59 +309,5 @@ describe('the verdict', () => {
       error: null,
     });
     expect(html).not.toContain('alice@example.com');
-  });
-});
-
-describe('the verdict sits at the top of the rail below the rail breakpoint, and of the page above it', () => {
-  const SRC = new URL('../src/', import.meta.url);
-  const file = 'features/dashboard/DashboardPage.module.scss';
-  const css = compileString(
-    `@use "@/styles/variables.scss" as *;\n${readFileSync(new URL(file, SRC), 'utf8')}`,
-    {
-      url: new URL(file, SRC),
-      importers: [
-        { findFileUrl: (url) => (url.startsWith('@/') ? new URL(url.slice(2), SRC) : null) },
-      ],
-      logger: { warn: () => undefined },
-    }
-  ).css;
-  const QUERY = /@media \(min-width: 1192px\) \{/g;
-  const insideQuery = (at: number) =>
-    [...css.matchAll(QUERY)].some((match) => {
-      let depth = 0;
-      for (let i = match.index; i < css.length; i += 1) {
-        if (css[i] === '{') depth += 1;
-        if (css[i] === '}' && --depth === 0) return match.index < at && at < i;
-      }
-      return false;
-    });
-  const rules = (selector: string) =>
-    [...css.matchAll(new RegExp(`${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'g'))].map(
-      (m) => ({ body: m[1], wide: insideQuery(m.index) })
-    );
-
-  test('narrow: the rail copy shows and the page copy is display:none', () => {
-    const page = rules('.page .verdictInPage').filter((r) => !r.wide);
-    expect(page.map((r) => r.body.trim())).toEqual(['display: none;']);
-    expect(
-      rules('.rail .verdictInRail')
-        .filter((r) => !r.wide)
-        .some((r) => r.body.includes('display'))
-    ).toBe(false);
-  });
-
-  test('wide: the two swap, only inside the min-width query', () => {
-    expect(
-      rules('.page .verdictInPage')
-        .filter((r) => r.wide)
-        .map((r) => r.body.trim())
-    ).toEqual(['display: flex;']);
-    expect(
-      rules('.rail .verdictInRail')
-        .filter((r) => r.wide)
-        .map((r) => r.body.trim())
-    ).toEqual(['display: none;']);
-    // A fractional zoomed width falls between `max-width: 1191px` and `min-width: 1192px`.
-    expect(css).not.toMatch(/max-width: 1191/);
   });
 });

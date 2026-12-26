@@ -1,51 +1,57 @@
 import { describe, expect, test } from 'bun:test';
-import { validTheme } from '@/stores/useThemeStore';
+import { themeScript } from 'pergola/theme-script';
+import { THEME_OPTIONS } from '@/stores/useThemeStore';
+import { STORAGE_KEY_THEME } from '@/utils/constants';
 import { THEMES, contrast, mustColor, over, readWeb } from './helpers/themeTokens';
 
+const script = readWeb('index.html').match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
+
 /** Runs index.html's inline theme script against a stored value and a system preference. */
-function firstFrameTheme(stored: string | null, systemDark = false): string | null {
-  const html = readWeb('index.html');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-  if (!script) throw new Error('index.html has no inline theme script');
-  let attribute: string | null = 'dark';
-  const documentElement = {
-    setAttribute: (_name: string, value: string) => (attribute = value),
-    removeAttribute: () => (attribute = null),
-  };
+function firstFrame(stored: string | null, systemDark = false) {
+  const attributes: Record<string, string> = {};
   new Function('localStorage', 'matchMedia', 'document', script)(
-    { getItem: () => stored },
+    { getItem: (key: string) => (key === STORAGE_KEY_THEME ? stored : null) },
     () => ({ matches: systemDark }),
-    { documentElement }
+    {
+      documentElement: {
+        setAttribute: (name: string, value: string) => void (attributes[name] = value),
+      },
+    }
   );
-  return attribute;
+  return [attributes['data-theme'], attributes['data-pg-mode']];
 }
 
-const persisted = (theme: string) => JSON.stringify({ state: { theme }, version: 0 });
+/** What versions before Pergola stored. */
+const persisted = (theme: string, resolvedTheme = theme === 'dark' ? 'dark' : 'light') =>
+  JSON.stringify({ state: { theme, resolvedTheme }, version: 0 });
 
 describe('first frame theme', () => {
-  test('paints the stored theme before the app loads', () => {
-    expect(firstFrameTheme(persisted('light'))).toBeNull();
-    expect(firstFrameTheme(persisted('white'))).toBe('white');
-    expect(firstFrameTheme(persisted('dark'))).toBe('dark');
-    expect(firstFrameTheme(persisted('auto'), false)).toBe('white');
-    expect(firstFrameTheme(persisted('auto'), true)).toBe('dark');
+  test("is Pergola's own script, with the key and the default that the provider has", () => {
+    const lines = (text: string) => text.split('\n').map((line) => line.trim());
+    expect(lines(script).filter(Boolean)).toEqual(
+      lines(themeScript(THEME_OPTIONS)).filter(Boolean)
+    );
+    expect(THEME_OPTIONS).toMatchObject({ storageKey: 'cli-proxy-theme', defaultChoice: 'dark' });
+  });
+
+  test('paints what older versions stored, and the paper theme as the light one', () => {
+    expect(firstFrame(persisted('light'))).toEqual(['light', 'light']);
+    expect(firstFrame(persisted('white'))).toEqual(['light', 'light']);
+    expect(firstFrame(persisted('dark'))).toEqual(['dark', 'dark']);
+    expect(firstFrame(persisted('auto', 'dark'), false)).toEqual(['auto', 'light']);
+    expect(firstFrame(persisted('auto', 'light'), true)).toEqual(['auto', 'dark']);
+  });
+
+  test('paints what Pergola stores', () => {
+    expect(firstFrame('light')).toEqual(['light', 'light']);
+    expect(firstFrame('dark')).toEqual(['dark', 'dark']);
+    expect(firstFrame('auto', true)).toEqual(['auto', 'dark']);
   });
 
   test('falls back to dark for a missing, unknown, or broken value', () => {
-    expect(firstFrameTheme(null)).toBe('dark');
-    expect(firstFrameTheme(persisted('bogus'))).toBe('dark');
-    expect(firstFrameTheme('{not json')).toBe('dark');
-  });
-
-  test('the store ignores an unknown stored theme the same way', () => {
-    expect(validTheme('bogus')).toBe('dark');
-    expect(validTheme('light')).toBe('light');
-  });
-
-  test('native controls follow the theme', () => {
-    const themes = readWeb('src/styles/themes.scss');
-    expect(themes).toContain('color-scheme: light;');
-    expect(themes).toContain('color-scheme: dark;');
+    for (const stored of [null, persisted('bogus', 'bogus'), '{not json']) {
+      expect(firstFrame(stored)).toEqual(['dark', 'dark']);
+    }
   });
 });
 
@@ -83,16 +89,6 @@ describe('error text and danger buttons meet WCAG AA', () => {
 });
 
 describe('focus rings', () => {
-  test('header, theme menu, and sidebar toggle rings use the 3:1 accent outline', () => {
-    const layout = readWeb('src/styles/layout.scss');
-    const focusRules = [...layout.matchAll(/&:focus-visible \{([^}]*)\}/g)].map((m) => m[1]);
-    expect(focusRules.length).toBeGreaterThan(4);
-    for (const rule of focusRules) {
-      expect(rule).not.toMatch(/outline: none/);
-      expect(rule).toMatch(/outline: 2px solid var\(--accent\)/);
-    }
-  });
-
   for (const [mode, tokens] of Object.entries(THEMES)) {
     test(`${mode}: the accent ring reaches 3:1 against the page`, () => {
       const ratio = contrast(mustColor(tokens, 'accent'), mustColor(tokens, 'bg-secondary'));

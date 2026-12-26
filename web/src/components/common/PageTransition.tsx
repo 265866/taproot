@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import { animate } from 'motion/mini';
 import {
@@ -6,14 +6,13 @@ import {
   PageTransitionLayerContext,
   type LayerStatus,
 } from './PageTransitionLayer';
-import { enterScrollOffset, resolvePageScrollContainer } from './pageScrollContainer';
+import { enterScrollOffset } from './pageScroll';
 import './PageTransition.scss';
 
 interface PageTransitionProps {
   render: (location: Location) => ReactNode;
   getRouteOrder?: (pathname: string) => number | null;
   getTransitionVariant?: (fromPathname: string, toPathname: string) => TransitionVariant;
-  scrollContainerRef?: React.RefObject<HTMLElement | null>;
 }
 
 // Premium personality: enter > exit, decelerate-in / accelerate-out.
@@ -48,6 +47,13 @@ const buildIosTransform = (xPercent: number, y: number, scale = 1) =>
     ? `translate3d(${xPercent}%, ${y}px, 0px)`
     : `translate3d(${xPercent}%, ${y}px, 0px) scale(${scale})`;
 
+/**
+ * What moves in a layer: its page without the strip, which stands still while pages change under it.
+ * Pergola's `Page` draws both.
+ */
+const movingPart = (layer: HTMLElement | null) =>
+  layer?.querySelector<HTMLElement>('.pg-page-body') ?? layer;
+
 const clearLayerStyles = (element: HTMLElement | null) => {
   if (!element) return;
   element.style.removeProperty('transform');
@@ -76,7 +82,6 @@ export function PageTransition({
   render,
   getRouteOrder,
   getTransitionVariant,
-  scrollContainerRef,
 }: PageTransitionProps) {
   const location = useLocation();
   const currentLayerRef = useRef<HTMLDivElement>(null);
@@ -106,11 +111,6 @@ export function PageTransition({
   const currentLayerLocation = currentLayer?.location;
   const currentLayerPathname = currentLayerLocation?.pathname;
 
-  const resolveScrollContainer = useCallback(() => {
-    if (typeof document === 'undefined') return null;
-    return resolvePageScrollContainer(scrollContainerRef?.current, document.scrollingElement);
-  }, [scrollContainerRef]);
-
   useLayoutEffect(() => {
     if (isAnimating) return;
     if (currentLayerPathname === location.pathname) {
@@ -123,8 +123,7 @@ export function PageTransition({
       }
       return;
     }
-    const scrollContainer = resolveScrollContainer();
-    const exitScrollOffset = scrollContainer?.scrollTop ?? 0;
+    const exitScrollOffset = window.scrollY;
     exitScrollOffsetRef.current = exitScrollOffset;
     scrollPositionsRef.current.set(currentLayerKey, exitScrollOffset);
 
@@ -243,7 +242,6 @@ export function PageTransition({
     currentLayerPathname,
     getRouteOrder,
     getTransitionVariant,
-    resolveScrollContainer,
     layers,
   ]);
 
@@ -253,18 +251,18 @@ export function PageTransition({
 
     if (!currentLayerRef.current) return;
 
-    const currentLayerEl = currentLayerRef.current;
-    const exitingLayerEl = exitingLayerRef.current;
+    const currentLayerEl = movingPart(currentLayerRef.current);
+    const exitingLayerEl = movingPart(exitingLayerRef.current);
+    if (!currentLayerEl) return;
     const transitionVariant = transitionVariantRef.current;
 
     clearLayerStyles(currentLayerEl);
     clearLayerStyles(exitingLayerEl);
 
-    const scrollContainer = resolveScrollContainer();
     const exitScrollOffset = exitScrollOffsetRef.current;
     const enterScrollOffset = enterScrollOffsetRef.current;
-    if (scrollContainer && exitScrollOffset !== enterScrollOffset) {
-      scrollContainer.scrollTo({ top: enterScrollOffset, left: 0, behavior: 'auto' });
+    if (exitScrollOffset !== enterScrollOffset) {
+      window.scrollTo({ top: enterScrollOffset, left: 0, behavior: 'auto' });
     }
 
     const transitionDirection = transitionDirectionRef.current;
@@ -430,7 +428,7 @@ export function PageTransition({
       cancelled = true;
       activeAnimations.forEach((animation) => animation.stop());
     };
-  }, [isAnimating, resolveScrollContainer]);
+  }, [isAnimating]);
 
   return (
     <div

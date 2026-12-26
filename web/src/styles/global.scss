@@ -1,39 +1,31 @@
 /**
  * 全局样式
+ *
+ * Pergola's stylesheet, which main.tsx loads first, draws the page and its own parts. These are the
+ * styles of the pages and shared parts that have not moved to it yet.
  */
 
 @use './variables.scss' as *;
-@use './mixins.scss' as *;
 @use './reset.scss';
-@use './themes.scss';
+@use './brand.scss';
+@use './legacyTokens.scss';
 @use './components.scss';
 @use './layout.scss';
 
-body {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  transition:
-    background-color $transition-normal,
-    color $transition-normal;
+// What older sheets, lists, and bars draw outside the app's root keeps the type they were made for.
+:where(body > :not(#root, [class^='pg-'], [class*=' pg-'], script)) {
+  font-family: $font-family;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-html.modal-open,
-body.modal-open {
+// The window scrolls. See `lockScroll`; Pergola's dialogs have a lock of their own.
+html.modal-open {
   overflow: hidden;
 }
 
-body.modal-open .content {
-  overflow: hidden;
-}
-
-// Phones scroll the document, not .content, so the lock leaves .content as it is. Hidden overflow
-// would make it the sticky header's scroller and carry the header off under the backdrop, and its
-// stable scrollbar gutter would narrow the page, which also redraws every chart on it.
-@media (max-width: $breakpoint-mobile) {
-  body.modal-open .content {
-    overflow: visible;
-    scrollbar-gutter: auto;
-  }
+html.modal-open-gutter {
+  scrollbar-gutter: stable;
 }
 
 // 滚动条样式
@@ -43,14 +35,14 @@ body.modal-open .content {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-secondary);
+  background: var(--pg-page);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-primary);
+  background: var(--pg-line-strong);
   border-radius: $radius-full;
 
   &:hover {
-    background: var(--border-hover);
+    background: var(--pg-line-hover);
   }
 }

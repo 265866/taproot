@@ -85,7 +85,7 @@ export function AccountsPage() {
   const clock = useNow();
   const navigate = useNavigate();
   // `$breakpoint-mobile`: phones get the View sheet, and Refresh all moves into the ⋯ menu.
-  const phone = useMediaQuery('(max-width: 768px)');
+  const phone = useMediaQuery('(max-width: 767.98px)');
   const metricBeside = useMediaQuery('(min-width: 375px)');
 
   const [range, setRange] = useState<DateRange>(() => defaultRange(Date.now()));

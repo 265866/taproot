@@ -17,7 +17,7 @@
   --usage-grid: var(--border-color);
 }
 
-:global([data-theme='dark']) .vizRoot {
+:global([data-pg-mode='dark']) .vizRoot {
   --usage-series-1: #026991;
   --usage-series-2: #379dbc;
   --usage-series-3: #884671;
@@ -202,7 +202,7 @@
   }
 }
 
-:global([data-theme='dark']) .dateInput {
+:global([data-pg-mode='dark']) .dateInput {
   color-scheme: dark;
 }
 

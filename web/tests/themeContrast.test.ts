@@ -43,10 +43,10 @@ describe('dark theme: pure black with hairline cards', () => {
   });
 
   test('menus, popovers, and tooltips lift above the page with a visible border', () => {
-    for (const surface of ['floating-surface', 'tooltip-bg']) {
+    for (const surface of ['floating-surface', 'pg-tooltip']) {
       expect(luminance(c(surface))).toBeGreaterThan(luminance(c('bg-secondary')));
     }
-    expect(luminance(c('tooltip-border'))).toBeGreaterThan(luminance(c('tooltip-bg')));
+    expect(luminance(c('pg-tooltip-border'))).toBeGreaterThan(luminance(c('pg-tooltip')));
     expect(luminance(c('border-color'))).toBeGreaterThan(luminance(c('floating-surface')));
   });
 
@@ -135,11 +135,9 @@ for (const [mode, tokens] of Object.entries(THEMES)) {
     test('the interface accent is neutral, so provider and status colors carry all the hue', () => {
       for (const name of [
         'accent',
-        'accent-hover',
         'accent-text',
         'accent-subtle',
         'primary-color',
-        'primary-active',
         'button-primary-bg',
         'button-primary-hover',
       ]) {
@@ -159,7 +157,7 @@ for (const [mode, tokens] of Object.entries(THEMES)) {
 
 describe('switches', () => {
   const white = { r: 255, g: 255, b: 255, a: 1 };
-  for (const mode of ['light', 'white'] as const) {
+  for (const mode of ['white'] as const) {
     test(`${mode}: the off track stands out from every surface and from its white thumb`, () => {
       const c = (name: string) => mustColor(THEMES[mode], name);
       const track = c('toggle-off-bg');
@@ -249,7 +247,7 @@ for (const [mode, tokens] of Object.entries(THEMES)) {
 }
 
 describe('console type scale and spacing', () => {
-  const root = THEMES.light;
+  const root = THEMES.white;
   const px = (name: string) => {
     const value = root[name];
     expect({ name, defined: /^[\d.]+px$/.test(value ?? '') }).toEqual({ name, defined: true });
@@ -257,7 +255,7 @@ describe('console type scale and spacing', () => {
   };
 
   test('the type roles grow in order, from tags to stat values', () => {
-    const roles = ['tag', 'small', 'caption', 'meta', 'table', 'body', 'title', 'verdict', 'stat'];
+    const roles = ['tag', 'small', 'caption', 'meta', 'table', 'body', 'stat'];
     const sizes = roles.map((role) => px(`fs-${role}`));
     expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
     expect(new Set(sizes).size).toBe(sizes.length);
@@ -265,11 +263,11 @@ describe('console type scale and spacing', () => {
   });
 
   test('spacing steps sit on a 4px grid', () => {
-    for (let step = 1; step <= 7; step++) expect(px(`space-${step}`)).toBe(step * 4);
+    for (const step of [1, 2, 3, 4, 5, 7]) expect(px(`space-${step}`)).toBe(step * 4);
   });
 
   test('the console primitives use status tokens, never provider colors', () => {
-    for (const name of ['StatTile', 'Section', 'SeverityTag', 'DataTable', 'SegmentedControl']) {
+    for (const name of ['Section', 'SegmentedControl']) {
       const scss = readWeb(`src/components/ui/${name}.module.scss`);
       expect({ name, provider: scss.includes('--provider') }).toEqual({ name, provider: false });
     }

@@ -52,7 +52,7 @@ export function TaprootUsagePage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const showEmails = useShowEmails();
   // `$breakpoint-mobile`: phones choose the view from a menu and the rest from the Options sheet.
-  const phone = useMediaQuery('(max-width: 768px)');
+  const phone = useMediaQuery('(max-width: 767.98px)');
   const rangeLabelId = useId();
   const groupLabelId = useId();
   const { mask: maskEmails } = useEmailMask();

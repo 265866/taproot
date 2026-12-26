@@ -1,12 +1,10 @@
 import type { TFunction } from 'i18next';
-import type { StatusTone } from '@/components/ui/status';
+import type { Tone } from 'pergola';
 import type { Pool, RequestTotals } from '@/services/api/taprootStatus';
 import { formatAccounts, formatClock } from './format';
 
 /** The verdict's thresholds, applied to the window: 5% of at least 20 warns, 50% is down. */
-export function failedTone(
-  totals: Pick<RequestTotals, 'requests' | 'failed'>
-): StatusTone | undefined {
+export function failedTone(totals: Pick<RequestTotals, 'requests' | 'failed'>): Tone | undefined {
   if (totals.requests < 20 || totals.failed === 0) return undefined;
   const rate = totals.failed / totals.requests;
   if (rate >= 0.5) return 'danger';

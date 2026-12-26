@@ -1,7 +1,7 @@
 /**
  * Drives the option primitives in a DOM (happy-dom): the phone bottom sheet (a modal dialog that
  * traps Tab, closes on Escape, Done, or the backdrop, and gives focus back), the desktop choice
- * menu and popover, the radio list, and the Dashboard's compact Needs-you rows. The sheet leaves
+ * menu and popover, and the radio list. The sheet leaves
  * history alone, so the system back gesture leaves the page as with every other modal.
  */
 import { afterAll, afterEach, describe, expect, jest, test } from 'bun:test';
@@ -17,13 +17,10 @@ const { BottomSheet, SheetButton, SheetGroup } = await import('@/components/ui/B
 const { ChoiceMenu, PopoverButton, PopoverGroup } = await import('@/components/ui/Dropdown');
 const { RadioList } = await import('@/components/ui/RadioList');
 const { SegmentedControl } = await import('@/components/ui/SegmentedControl');
-const { normalizeAttention } = await import('@/services/api/taprootStatus');
-const { NeedsYou } = await import('@/features/dashboard/components/NeedsYou');
 const { ViewControls } = await import('@/features/accounts/components/ViewControls');
 const { defaultRange } = await import('@/features/taproot-quota/model/range');
-const { useKeepFocus } = await import('@/features/dashboard/hooks/useKeepFocus');
 const { useUsageParams } = await import('@/features/taproot-usage/hooks/useUsageParams');
-const { useEffect, useRef } = await import('react');
+const { useEffect } = await import('react');
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
@@ -324,97 +321,6 @@ describe("the Accounts View sheet's groups", () => {
   });
 });
 
-describe('the compact Needs-you rows', () => {
-  const attention = {
-    data: normalizeAttention({
-      items: [
-        {
-          id: 'a',
-          kind: 'account_signed_out',
-          severity: 'blocking',
-          title: 'Codex: an account is signed out',
-          detail: 'Refresh token rejected.',
-          subject: { type: 'account', id: 'x' },
-          action: { type: 'sign_in', target: 'codex' },
-        },
-        {
-          id: 'b',
-          kind: 'backup_overdue',
-          severity: 'overdue',
-          title: 'Last backup was 31 h ago',
-          detail: 'The scheduled run failed.',
-          action: { type: 'backup_now' },
-        },
-        {
-          id: 'c',
-          kind: 'device_waiting',
-          severity: 'waiting',
-          title: 'A device asks for access',
-          action: { type: 'review_access' },
-        },
-      ],
-    }),
-    error: null,
-  };
-  const render = () =>
-    mount(
-      createElement(NeedsYou, {
-        attention,
-        firstRun: false,
-        loggingToFile: true,
-        nowMs: 0,
-        onRetry: () => {},
-        fixes: { runs: {}, run: async () => {} },
-        compact: true,
-      })
-    );
-  const expanders = (host: HTMLElement) =>
-    Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'));
-  const detailOf = (button: HTMLButtonElement) =>
-    document.getElementById(button.getAttribute('aria-controls')!)!;
-
-  test('the first opens on its own, the rest stay closed, and a row without detail is no button', () => {
-    const view = render();
-    const [first, second] = expanders(view.host);
-    expect(expanders(view.host)).toHaveLength(2);
-    expect(first.getAttribute('aria-expanded')).toBe('true');
-    expect(detailOf(first).hidden).toBe(false);
-    expect(detailOf(first).textContent).toContain('Refresh token rejected.');
-    expect(second.getAttribute('aria-expanded')).toBe('false');
-    expect(detailOf(second).hidden).toBe(true);
-    view.unmount();
-  });
-
-  test('a tap opens and closes a row in place, keeping focus on it', () => {
-    const view = render();
-    const [first, second] = expanders(view.host);
-    second.focus();
-    click(second);
-    expect(second.getAttribute('aria-expanded')).toBe('true');
-    expect(detailOf(second).hidden).toBe(false);
-    expect(document.activeElement).toBe(second);
-    click(first);
-    expect(first.getAttribute('aria-expanded')).toBe('false');
-    expect(detailOf(first).hidden).toBe(true);
-    view.unmount();
-  });
-
-  test('fixes show the short label and keep the full one in their name', () => {
-    const view = render();
-    const signIn = Array.from(view.host.querySelectorAll('a')).find(
-      (a) => a.textContent === 'Sign in'
-    )!;
-    expect(signIn.getAttribute('aria-label')).toBe(
-      'Sign in again: Codex: an account is signed out'
-    );
-    const backUp = Array.from(view.host.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Back up'
-    )!;
-    expect(backUp.getAttribute('aria-label')).toBe('Back up now: Last backup was 31 h ago');
-    view.unmount();
-  });
-});
-
 describe('the bottom sheet and history', () => {
   const opener = () => document.getElementById('opener')!;
   const closers = [
@@ -461,12 +367,9 @@ describe('the bottom sheet and history', () => {
   test('a sheet that unmounts while open, as when back leaves its page, releases the scroll lock', () => {
     const view = mount(createElement(SheetHarness));
     click(opener());
-    expect(document.body.style.position).toBe('fixed');
-    expect(document.body.classList.contains('modal-open')).toBe(true);
+    expect(document.documentElement.classList.contains('modal-open')).toBe(true);
     view.unmount();
-    expect(document.body.style.position).toBe('');
-    expect(document.body.style.overflow).toBe('');
-    expect(document.body.classList.contains('modal-open')).toBe(false);
+    expect(document.documentElement.classList.contains('modal-open')).toBe(false);
     expect(sheet()).toBeNull();
   });
 
@@ -501,80 +404,6 @@ describe('the bottom sheet and history', () => {
     expect(
       view.host.querySelector('button[aria-haspopup="dialog"]')!.getAttribute('aria-expanded')
     ).toBe('false');
-    view.unmount();
-  });
-});
-
-describe('the compact Needs-you rows as items come and go', () => {
-  const item = (id: string, title: string) => ({
-    id,
-    kind: 'backup_overdue',
-    severity: 'overdue',
-    title,
-    detail: `${title} detail`,
-    action: { type: 'backup_now' },
-  });
-  test('the row first shown at the top opens; when it leaves, the next does not open on its own', () => {
-    const control = { setItems: (_items: ReturnType<typeof item>[]) => {} };
-    function Changing() {
-      const [items, set] = useState([item('a', 'First'), item('b', 'Second')]);
-      useEffect(() => {
-        control.setItems = set;
-      }, [set]);
-      return createElement(NeedsYou, {
-        attention: { data: normalizeAttention({ items }), error: null },
-        firstRun: false,
-        loggingToFile: true,
-        nowMs: 0,
-        onRetry: () => {},
-        fixes: { runs: {}, run: async () => {} },
-        compact: true,
-      });
-    }
-    const view = mount(createElement(Changing));
-    const states = () =>
-      Array.from(view.host.querySelectorAll('button[aria-expanded]')).map((b) =>
-        b.getAttribute('aria-expanded')
-      );
-    expect(states()).toEqual(['true', 'false']);
-    act(() => control.setItems([item('b', 'Second')]));
-    expect(states()).toEqual(['false']);
-    view.unmount();
-  });
-});
-
-describe('keeping the keyboard on its control when the Digest layout switches', () => {
-  test('a fix button remounted in the compact row takes the focus back', () => {
-    const control = { setCompact: (_compact: boolean) => {} };
-    function Page() {
-      const [compact, set] = useState(false);
-      useEffect(() => {
-        control.setCompact = set;
-      }, [set]);
-      const page = useRef<HTMLDivElement>(null);
-      const rail = useKeepFocus(page, compact);
-      const fix = createElement(
-        'button',
-        { 'aria-label': 'Back up now: Backup' },
-        compact ? 'Back up' : 'Back up now'
-      );
-      return createElement(
-        'div',
-        { ref: page },
-        createElement(
-          'div',
-          { ref: rail },
-          compact ? createElement('span', null, fix) : createElement('p', null, fix)
-        )
-      );
-    }
-    const view = mount(createElement(Page));
-    const before = view.host.querySelector('button')!;
-    before.focus();
-    act(() => control.setCompact(true));
-    const after = view.host.querySelector('button')!;
-    expect(after).not.toBe(before);
-    expect(document.activeElement).toBe(after);
     view.unmount();
   });
 });

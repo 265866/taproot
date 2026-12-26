@@ -117,7 +117,7 @@ describe('app log viewer', () => {
   });
 
   test('phones wrap each line under its time, whatever the wrap setting', () => {
-    const phone = styles.slice(styles.indexOf('@media (max-width: 768px)'));
+    const phone = styles.slice(styles.indexOf('@media (max-width: $breakpoint-mobile)'));
     expect(phone).toMatch(/\n {2}\.logRow \{\n {4}grid-template-columns: 1fr;/);
     expect(phone).toMatch(/\n {2}\.rowMain \{\n {4}flex-wrap: wrap;\n {4}white-space: normal;/);
   });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { enterScrollOffset } from '@/components/common/pageScrollContainer';
+import { enterScrollOffset } from '@/components/common/pageScroll';
 import { isRouterHistoryEntry, locationFromHash } from '@/hooks/useUnsavedChangesGuard';
 import { ADMIN_REVOKED_EVENT, reportAccessDenial } from '@/services/api/accessEvents';
 import { createTaprootClient } from '@/services/api/taproot';

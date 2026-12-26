@@ -9,8 +9,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { IconChevronDown } from '@/components/ui/icons';
-import { Section } from '@/components/ui/Section';
+import { Collapsible, DataTable, Section, type TableColumn } from 'pergola';
 import { useTouchReadout } from '@/hooks/useTouchReadout';
 import type { UsageBucket } from '@/services/api/taproot';
 import { sectionState, type Read, type WindowSummary } from '../hooks/useDashboardData';
@@ -31,6 +30,11 @@ const PAD = { left: 30, right: 38, top: 16, bottom: 22 };
 export const COMPACT_WIDTH = 560;
 /** The tooltip's CSS min-width, its width until it has laid out. */
 const TOOLTIP_MIN_WIDTH = 160;
+/**
+ * What the three number columns leave of the table. A table that scrolls sideways is as wide as its
+ * text on one line, so a share would push the numbers off a phone rather than wrap the times.
+ */
+const TIME_WIDTH = 'max(72px, 100cqi - 220px)';
 
 /**
  * Tracks an element's content width; 0 until it has laid out (and under server rendering). A
@@ -87,18 +91,16 @@ export function TrafficChart({ summary, onRetry }: TrafficChartProps) {
     [data, compact]
   );
 
-  const legend = data ? <Legend summary={data} model={model} /> : null;
   const totalShown = model?.bars.reduce((sum, bar) => sum + bar.requests, 0) ?? 0;
 
   return (
     <Section
       title={t('dashboard.traffic.title')}
       caption={t(`dashboard.traffic.caption_${bucket}`)}
-      action={<div className={styles.legendWide}>{legend}</div>}
+      action={data ? <Legend summary={data} model={model} /> : undefined}
       {...sectionState(summary, !data)}
       onRetry={onRetry}
       skeleton={<div className={styles.skeleton} />}
-      className={styles.section}
     >
       {model && data ? (
         <div ref={touchRef} className={styles.body}>
@@ -139,42 +141,74 @@ export function TrafficChart({ summary, onRetry }: TrafficChartProps) {
               <p className={styles.empty}>{t('dashboard.traffic.no_requests')}</p>
             ) : null}
           </div>
-          <div className={styles.legendNarrow}>{legend}</div>
-          <details className={styles.tableToggle}>
-            <summary>
-              {t('dashboard.traffic.table_toggle')}
-              <IconChevronDown size={14} aria-hidden="true" />
-            </summary>
-            <div className={styles.tableScroll}>
-              <table className={styles.table}>
-                <caption className="visually-hidden">{chartSummary(model, bucket, t)}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('dashboard.traffic.table_when')}</th>
-                    <th scope="col">{t('dashboard.traffic.table_requests')}</th>
-                    <th scope="col">{t('dashboard.traffic.table_failed')}</th>
-                    <th scope="col">{t('dashboard.traffic.table_rate')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {model.bars.map((bar) => (
-                    <tr key={bar.startMs}>
-                      <th scope="row">
-                        {barRangeLabel(bar, bucket)}
-                        {bar.partial ? ` (${t(`dashboard.traffic.in_progress_${bucket}`)})` : ''}
-                      </th>
-                      <td>{formatCount(bar.requests)}</td>
-                      <td>{formatCount(bar.failed)}</td>
-                      <td>{formatShare(bar.rate) ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
+          <Collapsible look="text" summary={t('dashboard.traffic.table_toggle')}>
+            <BarTable model={model} bucket={bucket} summaryText={chartSummary(model, bucket, t)} />
+          </Collapsible>
         </div>
       ) : null}
     </Section>
+  );
+}
+
+const barKey = (bar: ChartBar) => String(bar.startMs);
+
+/** The bars' numbers as rows. */
+function BarTable({
+  model,
+  bucket,
+  summaryText,
+}: {
+  model: ChartModel;
+  bucket: UsageBucket;
+  summaryText: string;
+}) {
+  const { t } = useTranslation();
+  const columns = useMemo(
+    (): TableColumn<ChartBar>[] => [
+      {
+        id: 'when',
+        header: t('dashboard.traffic.table_when'),
+        width: TIME_WIDTH,
+        wrap: true,
+        cell: (bar) =>
+          `${barRangeLabel(bar, bucket)}${
+            bar.partial ? ` (${t(`dashboard.traffic.in_progress_${bucket}`)})` : ''
+          }`,
+      },
+      {
+        id: 'requests',
+        header: t('dashboard.traffic.table_requests'),
+        kind: 'number',
+        width: '50px',
+        cell: (bar) => formatCount(bar.requests),
+      },
+      {
+        id: 'failed',
+        header: t('dashboard.traffic.table_failed'),
+        kind: 'number',
+        width: '38px',
+        cell: (bar) => formatCount(bar.failed),
+      },
+      {
+        id: 'rate',
+        header: t('dashboard.traffic.table_rate'),
+        kind: 'number',
+        width: '68px',
+        cell: (bar) => formatShare(bar.rate) ?? '—',
+      },
+    ],
+    [t, bucket]
+  );
+  return (
+    <DataTable
+      label={summaryText}
+      density="compact"
+      columns={columns}
+      rows={model.bars}
+      rowKey={barKey}
+      cardsBelow={false}
+      stickyHeader={false}
+    />
   );
 }
 

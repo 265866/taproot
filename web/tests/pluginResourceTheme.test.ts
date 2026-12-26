@@ -6,7 +6,6 @@ const readSource = (path: string) => readFileSync(new URL(`../${path}`, import.m
 // Source contracts only: these do not verify iframe painting in a browser.
 describe('plugin resource theme backgrounds', () => {
   const page = readSource('src/features/plugins/PluginResourcePage.module.scss');
-  const layout = readSource('src/styles/layout.scss');
 
   for (const selector of ['page', 'frame']) {
     test(`${selector} uses the theme background`, () => {
@@ -16,10 +15,10 @@ describe('plugin resource theme backgrounds', () => {
     });
   }
 
-  test('plugin shell and transition layers use the theme background', () => {
-    const block = layout.match(/&\.main-content-plugin-resource\s*\{([\s\S]*?)\n {2}\}/)?.[1];
-    expect(block).toBeDefined();
-    expect(block?.match(/background: var\(--bg-secondary\);/g)).toHaveLength(2);
-    expect(block).not.toMatch(/#fff(?:fff)?\b/i);
+  test('the layers around it paint no background of their own, so the theme shows through', () => {
+    const transition = readSource('src/components/common/PageTransition.scss');
+    const wrapper = readSource('src/components/layout/LegacyPage.module.scss');
+    expect(wrapper).not.toContain('background');
+    expect(transition.match(/background: [^;]+;/g)).toEqual(['background: var(--pg-page);']);
   });
 });

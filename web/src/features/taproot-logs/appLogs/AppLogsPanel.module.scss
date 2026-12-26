@@ -608,7 +608,7 @@
   }
 }
 
-@media (min-width: 769px) and (max-width: 1100px) {
+@media (min-width: 768px) and (max-width: 1100px) {
   .filterPanelLabel {
     display: none;
   }
@@ -617,7 +617,7 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: $breakpoint-mobile) {
   .container {
     --log-control-height: 36px;
     gap: 16px;

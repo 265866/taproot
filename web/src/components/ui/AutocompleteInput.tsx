@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { IconChevronDown } from './icons';
+import { DROPDOWN_Z_INDEX } from './selectPosition';
 
 interface AutocompleteInputProps {
   label?: string;
@@ -102,7 +103,7 @@ export function AutocompleteInput({
         left: rect.left,
         width: rect.width,
         maxHeight: Math.max(0, Math.min(200, opensUp ? rect.top - 14 : spaceBelow)),
-        zIndex: 2010,
+        zIndex: DROPDOWN_Z_INDEX,
       });
     };
     updateDropdownStyle();

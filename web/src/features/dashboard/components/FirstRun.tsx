@@ -1,9 +1,14 @@
-import { useId, useState } from 'react';
-import { Link } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TaprootMark } from '@/components/common/TaprootMark';
-import { IconArrowRight, IconCheck } from '@/components/ui/icons';
-import { copyToClipboard } from '@/utils/clipboard';
+import {
+  CodeBlock,
+  CodeText,
+  CopyButton,
+  IconCheck,
+  LinkButton,
+  StatusDot,
+  StatusLabel,
+} from 'pergola';
 import {
   addressHint,
   claudeCodeSnippet,
@@ -27,39 +32,22 @@ interface FirstRunProps {
   hint: ReturnType<typeof addressHint>;
 }
 
-/** The main column before the first account and request: three steps that tick themselves off. */
+/** The page before the first account and request: three steps that tick themselves off. */
 export function FirstRun({ facts, guardOff, baseUrl, hint }: FirstRunProps) {
   const { t } = useTranslation();
-  const headingId = useId();
-  const steps = setupSteps(facts);
-
   return (
-    <section className={styles.firstRun} aria-labelledby={headingId}>
-      <div className={styles.header}>
-        <span className={styles.mark} aria-hidden="true">
-          <TaprootMark />
-        </span>
-        <div>
-          <h2 id={headingId} className={styles.title}>
-            {t('dashboard.setup.title')}
-          </h2>
-          <p className={styles.lede}>{t('dashboard.setup.lede')}</p>
-        </div>
-      </div>
-      <ol className={styles.steps} aria-label={t('dashboard.setup.steps_label')}>
-        {steps.map((step, index) => (
+    <ol className={styles.steps} aria-label={t('dashboard.setup.steps_label')}>
+      {setupSteps(facts).map((step, index) => {
+        const done = step.state === 'done';
+        return (
           <Step key={step.id} step={step} number={index + 1}>
-            {step.id === 'account' ? <AccountStep done={step.state === 'done'} /> : null}
-            {step.id === 'client' ? (
-              <ClientStep done={step.state === 'done'} baseUrl={baseUrl} hint={hint} />
-            ) : null}
-            {step.id === 'devices' ? (
-              <DevicesStep done={step.state === 'done'} guardOff={guardOff} />
-            ) : null}
+            {step.id === 'account' ? <AccountStep done={done} /> : null}
+            {step.id === 'client' ? <ClientStep done={done} baseUrl={baseUrl} hint={hint} /> : null}
+            {step.id === 'devices' ? <DevicesStep done={done} guardOff={guardOff} /> : null}
           </Step>
-        ))}
-      </ol>
-    </section>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -70,7 +58,7 @@ function Step({
 }: {
   step: SetupStep;
   number: number;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const { t } = useTranslation();
   const done = step.state === 'done';
@@ -81,15 +69,15 @@ function Step({
       aria-current={step.state === 'current' ? 'step' : undefined}
     >
       <span className={styles.number} aria-hidden="true">
-        {done ? <IconCheck size={14} strokeWidth={3} /> : number}
+        {done ? <IconCheck size={14} /> : number}
       </span>
-      <div className={styles.stepBody}>
-        <h3 className={styles.stepTitle}>
+      <div className={styles.body}>
+        <h2 className={styles.title}>
           {t(`dashboard.setup.${step.id}_title`)}
-          <span className={styles.pill} data-done={done}>
+          <StatusLabel tone={done ? 'ok' : 'neutral'} look="pill">
             {t(done ? 'dashboard.setup.done' : 'dashboard.setup.pending')}
-          </span>
-        </h3>
+          </StatusLabel>
+        </h2>
         {children}
       </div>
     </li>
@@ -103,10 +91,9 @@ function AccountStep({ done }: { done: boolean }) {
       <>
         <p className={styles.text}>{t('dashboard.setup.account_done')}</p>
         <div className={styles.actions}>
-          <Link className={styles.arrowLink} to={accountsLink()}>
+          <LinkButton size="sm" variant="link" arrow href={accountsLink()}>
             {t('dashboard.setup.open_accounts')}
-            <IconArrowRight size={12} />
-          </Link>
+          </LinkButton>
         </div>
       </>
     );
@@ -115,18 +102,25 @@ function AccountStep({ done }: { done: boolean }) {
     <>
       <p className={styles.text}>
         {t('dashboard.setup.account_text_before')}
-        <code>localhost</code>
+        <CodeText>localhost</CodeText>
         {t('dashboard.setup.account_text_after')}
       </p>
       <div className={styles.actions}>
-        <Link className="btn btn-primary btn-sm" to={signInLink('claude')}>
-          <span className={styles.dot} style={{ background: providerColor('claude') }} />
+        <LinkButton
+          variant="primary"
+          size="sm"
+          icon={<StatusDot color={providerColor('claude')} />}
+          href={signInLink('claude')}
+        >
           {t('dashboard.setup.sign_in_claude')}
-        </Link>
-        <Link className="btn btn-secondary btn-sm" to={signInLink('codex')}>
-          <span className={styles.dot} style={{ background: providerColor('codex') }} />
+        </LinkButton>
+        <LinkButton
+          size="sm"
+          icon={<StatusDot color={providerColor('codex')} />}
+          href={signInLink('codex')}
+        >
           {t('dashboard.setup.sign_in_codex')}
-        </Link>
+        </LinkButton>
       </div>
     </>
   );
@@ -175,40 +169,25 @@ function DevicesStep({ done, guardOff }: { done: boolean; guardOff: boolean }) {
       </p>
       {guardOff ? null : (
         <div className={styles.actions}>
-          <Link className={styles.arrowLink} to={accessLink()}>
+          <LinkButton size="sm" variant="link" arrow href={accessLink()}>
             {t('dashboard.setup.open_access')}
-            <IconArrowRight size={12} />
-          </Link>
+          </LinkButton>
         </div>
       )}
     </>
   );
 }
 
+/** The block's own copy button cannot say which of the two snippets it copies. */
 function Snippet({ title, code }: { title: string; code: string }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState<boolean | null>(null);
   return (
     <figure className={styles.snippet}>
       <figcaption className={styles.snippetHead}>
-        <span>{title}</span>
-        <button
-          type="button"
-          className={`btn btn-secondary btn-sm ${styles.copy}`}
-          aria-label={t('dashboard.setup.copy_label', { title })}
-          onClick={() => void copyToClipboard(code).then(setCopied)}
-        >
-          {t('dashboard.setup.copy')}
-        </button>
-        <span className={styles.copied} role="status">
-          {copied === true
-            ? t('dashboard.setup.copied')
-            : copied === false
-              ? t('dashboard.setup.copy_failed')
-              : ''}
-        </span>
+        {title}
+        <CopyButton size="sm" value={code} label={t('dashboard.setup.copy_label', { title })} />
       </figcaption>
-      <pre className={styles.code}>{code}</pre>
+      <CodeBlock code={code} copy={false} />
     </figure>
   );
 }

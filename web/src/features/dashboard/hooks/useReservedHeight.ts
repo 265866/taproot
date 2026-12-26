@@ -11,7 +11,7 @@ type Heights = Partial<Record<`${RailLayout}.${RailSection}`, number>>;
 /** `$breakpoint-mobile` and `$breakpoint-page-aside`. */
 export function railLayout(matches: (query: string) => boolean): RailLayout {
   if (matches('(min-width: 1192px)')) return 'beside';
-  return matches('(max-width: 768px)') ? 'phone' : 'inline';
+  return matches('(max-width: 767.98px)') ? 'phone' : 'inline';
 }
 
 function readHeights(storage: Storage | undefined): Heights {

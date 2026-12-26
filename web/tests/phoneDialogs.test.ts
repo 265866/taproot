@@ -1,5 +1,5 @@
 /**
- * Phone and touch guards for the shared confirmation dialog and the quota card. The checks read
+ * Phone and touch guards for the older dialogs and the quota card. Pergola draws the confirmation. The checks read
  * the compiled stylesheets because `bun test` has no layout engine; the browser captures prove
  * the rendered result.
  */
@@ -46,29 +46,11 @@ function inMedia(css: string, query: string, selector: string) {
   return bodies.join(';');
 }
 
-const PHONE = '(max-width: 768px)';
+const PHONE = '(max-width: 767.98px)';
 const COARSE = '(pointer: coarse)';
 
-describe('confirmation dialog', () => {
+describe('older dialogs', () => {
   const css = compile('src/styles/components.scss');
-
-  test('the dialog renders its buttons in the stacking container', () => {
-    expect(read('src/components/common/ConfirmationModal.tsx')).toContain(
-      'className="confirmation-actions"'
-    );
-  });
-
-  test('phones stack the buttons full width, the primary one on top (D4)', () => {
-    const actions = inMedia(css, PHONE, '.confirmation-actions');
-    expect(actions).toContain('flex-direction: column-reverse');
-    expect(actions).toContain('align-items: stretch');
-    // A long message must not push the buttons out of the scrolling body.
-    expect(actions).toContain('position: sticky');
-    expect(actions).toContain('bottom: -16px');
-    const buttons = inMedia(css, PHONE, '.confirmation-actions .btn');
-    expect(buttons).toContain('width: 100%');
-    expect(buttons).toContain('min-height: 44px');
-  });
 
   test('touch screens get a 44 px Close button that clears the title (D14)', () => {
     const close = inMedia(css, COARSE, '.modal-close-floating');

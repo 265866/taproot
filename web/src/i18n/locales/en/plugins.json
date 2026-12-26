@@ -162,7 +162,6 @@
     "gate_step3_hint": "Enter the exact identifier shown above to enable installation."
   },
   "plugin_resource": {
-    "page_count": "{{count}} pages",
     "load_failed": "Failed to load plugin page",
     "unavailable": "Plugin page unavailable",
     "not_found": "Plugin page not found",

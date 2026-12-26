@@ -145,6 +145,7 @@ export function Modal({
     if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (!isTop()) return;
       if (event.key === 'Escape') {
         if (closeDisabled) return;

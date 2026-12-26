@@ -1,23 +1,18 @@
 /**
  * Round-1 refinements of the phone and desktop controls, checked in the compiled styles and static
  * markup: one-row desktop controls that wrap cleanly, no focus ring after a tap, 44 px targets and
- * 13 px text on Accounts and Usage, raised cards there on phones only, and the Dashboard's short
- * labels and model names at 320 px.
+ * 13 px text on Accounts and Usage, and raised cards there on phones only.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
 import { compileString } from 'sass';
 import '@/i18n';
 import { en } from '@/i18n/resources';
 import { LEDGER_SORTS } from '@/features/taproot-quota/model/ledger';
-import { RecentFailures } from '@/features/dashboard/components/Lists';
 
 const SRC = join(import.meta.dir, '../src');
-const PHONE = '@media (max-width: 768px)';
+const PHONE = '@media (max-width: 767.98px)';
 const COARSE = '@media (pointer: coarse)';
 
 const importers = [
@@ -116,19 +111,6 @@ describe('the Accounts phone row', () => {
   });
 });
 
-describe('the phone verdict card', () => {
-  test('holds its height while loading only', () => {
-    const phone = block(compile('features/dashboard/components/Verdict.module.scss'), PHONE);
-    expect(
-      px(
-        rule(phone, ".verdict[aria-busy='true']") || rule(phone, '.verdict[aria-busy=true]'),
-        'min-height'
-      )
-    ).toBe(96);
-    expect(rule(phone, '.verdict')).not.toContain('min-height');
-  });
-});
-
 describe('Accounts and Usage on a touch screen', () => {
   const targets: [string, string[]][] = [
     ['components/ui/Select.module.scss', ['.trigger', '.triggerSm', '.option']],
@@ -148,7 +130,6 @@ describe('Accounts and Usage on a touch screen', () => {
         '.checkboxLabel',
       ],
     ],
-    ['styles/layout.scss', ['.skip-link']],
   ];
   for (const [file, selectors] of targets) {
     test(`${file.split('/').pop()}: ${selectors.join(', ')} are 44 px`, () => {
@@ -196,18 +177,22 @@ describe('Accounts and Usage on a touch screen', () => {
         decls: expect.stringContaining(`font-size: ${token}`),
       });
     }
-    const themes = block(
-      compile('styles/themes.scss'),
-      '@media (max-width: 768px), (pointer: coarse) and (max-height: 500px)'
+    // The names stand for Pergola's sizes, which take the step.
+    const names = compile('styles/legacyTokens.scss');
+    const sizes = block(
+      readFileSync(join(import.meta.dir, '../vendor/pergola/theme.css'), 'utf8'),
+      '@media (max-width: 767.98px), (pointer: coarse) and (max-height: 500px)'
     );
-    expect(px(themes, '--fs-meta')).toBe(13);
-    expect(px(themes, '--fs-caption')).toBe(13);
+    for (const size of ['meta', 'caption']) {
+      expect(names).toContain(`--fs-${size}: var(--pg-fs-${size});`);
+      expect(px(sizes, `--pg-fs-${size}`)).toBe(13);
+    }
   });
 
   test("the ledger row's compact request rate reads 13 px on phones, upright or sideways", () => {
     const phone = block(
       compile('features/accounts/components/statusBar.module.scss'),
-      '@media (max-width: 768px), (pointer: coarse) and (max-height: 500px)'
+      '@media (max-width: 767.98px), (pointer: coarse) and (max-height: 500px)'
     );
     expect(px(rule(phone, '.compact .statusRate'), 'font-size')).toBe(13);
   });
@@ -232,7 +217,7 @@ describe('the Traffic chart axis', () => {
     const css = compile('features/dashboard/components/TrafficChart.module.scss');
     const phones = block(
       css,
-      '@media (max-width: 768px), (pointer: coarse) and (max-height: 500px)'
+      '@media (max-width: 767.98px), (pointer: coarse) and (max-height: 500px)'
     );
     for (const selector of ['.tick', '.rateTick', '.nowLabel', '.dayLabel']) {
       expect(px(rule(phones, selector), 'font-size')).toBe(11);
@@ -256,45 +241,13 @@ describe('raised cards on Accounts and Usage', () => {
   }
 });
 
-describe('the Dashboard at 320 px', () => {
-  test('Recent failures links with a short label under 360 px and keeps the full name', () => {
-    const html = renderToStaticMarkup(
-      createElement(
-        MemoryRouter,
-        null,
-        createElement(RecentFailures, {
-          failures: { data: [], error: null },
-          summary: { data: null, error: null },
-          timeWindow: '24h',
-          nowMs: Date.parse('2026-11-10T12:00:00Z'),
-          onRetry: () => {},
-        })
-      )
-    );
-    expect(html).toContain('aria-label="Open in Request Logs"');
-    expect(html).toMatch(/<span[^>]*>Open in Request Logs<\/span><span[^>]*>Request Logs<\/span>/);
-    const css = compile('features/dashboard/components/Main.module.scss');
-    expect(rule(outside(css, '@media (max-width: 359.98px)'), '.shortLabel')).toContain(
-      'display: none'
-    );
-    const narrow = block(css, '@media (max-width: 359.98px)');
-    expect(rule(narrow, '.fullLabel')).toContain('display: none');
-    expect(rule(narrow, '.shortLabel')).toContain('display: inline');
-  });
-});
-
-describe('a phone sheet or modal over the page', () => {
-  test('does not narrow the page: the lock drops the scrollbar gutter on phones', () => {
+describe('a sheet or modal over the page', () => {
+  test('stops the window from scrolling, and keeps the room of a scrollbar that was there', () => {
     const css = compile('styles/global.scss');
-    expect(rule(block(css, PHONE), 'body.modal-open .content')).toContain('scrollbar-gutter: auto');
-    expect(rule(outside(css, PHONE), 'body.modal-open .content')).not.toContain('scrollbar-gutter');
-  });
-
-  test("keeps the sticky header in place: on phones the lock leaves .content's overflow alone", () => {
-    const css = compile('styles/global.scss');
-    expect(rule(block(css, PHONE), 'body.modal-open .content')).toContain('overflow: visible');
-    // Desktops scroll .content itself, so the lock still stops it there.
-    expect(rule(outside(css, PHONE), 'body.modal-open .content')).toContain('overflow: hidden');
+    expect(rule(css, 'html.modal-open')).toContain('overflow: hidden');
+    // On <body> as well, it would make the body the scroller of the sticky strip.
+    expect(css).not.toMatch(/body\.modal-open/);
+    expect(rule(css, 'html.modal-open-gutter')).toContain('scrollbar-gutter: stable');
   });
 });
 
@@ -348,12 +301,16 @@ describe('round 2: one height for the phone rows, the cost tile, and touch forms
   test('on a touch screen text fields and native selects are 44 px; a mouse keeps them compact', () => {
     const css = compile('styles/components.scss');
     const coarse = block(css, COARSE);
-    expect(rule(coarse, 'select:not([multiple]):not([size])')).toContain('min-height: 44px');
-    const input = coarse.match(/input:not\(\[type=checkbox\]\)[^{]*\{([^}]*)\}/);
+    expect(coarse).toMatch(
+      /select[^,{]*:not\(\[multiple\]\):not\(\[size\]\)\s*\{\s*min-height: 44px/
+    );
+    const input = coarse.match(/input[^,{]*:not\(\[type=checkbox\]\)[^{]*\{([^}]*)\}/);
+    // Pergola sizes its own fields.
+    expect(input?.[0]).toContain(':where(:not([class*=pg-]))');
     expect(input?.[1]).toContain('min-height: 44px');
     expect(input?.[0]).toContain(':not([type=radio])');
     expect(outside(css, COARSE)).not.toMatch(
-      /input:not\(\[type=checkbox\]\)[^{]*\{[^}]*min-height/
+      /input[^,{]*:not\(\[type=checkbox\]\)[^{]*\{[^}]*min-height/
     );
   });
 
@@ -373,7 +330,7 @@ describe('the app log toolbar on a touch screen', () => {
   test('its buttons are 44 px, after the phone and short-screen rules', () => {
     const css = compile('features/taproot-logs/appLogs/AppLogsPanel.module.scss');
     const coarse = css.lastIndexOf('@media (pointer: coarse)');
-    expect(coarse).toBeGreaterThan(css.lastIndexOf('@media (max-width: 768px)'));
+    expect(coarse).toBeGreaterThan(css.lastIndexOf('@media (max-width: 767.98px)'));
     expect(coarse).toBeGreaterThan(css.lastIndexOf('@media (max-height: 480px)'));
     expect(css.slice(coarse)).toContain('--log-control-height: 44px');
   });

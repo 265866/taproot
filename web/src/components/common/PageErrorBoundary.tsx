@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouteError } from 'react-router-dom';
+import { LegacyPage } from '@/components/layout/LegacyPage';
 import { Button } from '@/components/ui/Button';
 import { getErrorMessage } from '@/utils/helpers';
 
@@ -59,6 +60,11 @@ export class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErr
   }
 
   render() {
-    return this.state.error ? <PageErrorView error={this.state.error} /> : this.props.children;
+    if (!this.state.error) return this.props.children;
+    return (
+      <LegacyPage>
+        <PageErrorView error={this.state.error} />
+      </LegacyPage>
+    );
   }
 }

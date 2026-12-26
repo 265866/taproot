@@ -78,7 +78,7 @@
   }
 }
 
-[data-theme='dark'] {
+[data-pg-mode='dark'] {
   .btn,
   .btn.btn-secondary,
   .btn.btn-ghost {
@@ -95,7 +95,7 @@
 }
 
 .input,
-textarea {
+:where(textarea:not([class*='pg-'])) {
   width: 100%;
   border: 1px solid var(--border-color);
   border-radius: $radius-md;
@@ -385,14 +385,6 @@ textarea {
   max-height: 65vh;
 }
 
-// The confirmation dialog's buttons sit in its body rather than a footer, without a rule above.
-.confirmation-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  margin-top: 2rem;
-}
-
 .modal-footer {
   padding: $spacing-md $spacing-lg;
   border-top: 1px solid var(--border-color);
@@ -442,25 +434,6 @@ textarea {
 
   .modal-footer .btn {
     width: 100%;
-  }
-
-  // Stacked full width, the primary button on top, and stuck to the bottom of the scrolling body
-  // (over its bottom padding) so a long message can't push them out of view.
-  .confirmation-actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: $spacing-sm;
-    position: sticky;
-    bottom: -$spacing-md;
-    margin: $spacing-lg 0 (-$spacing-md);
-    padding: $spacing-sm 0 $spacing-md;
-    border-top: 1px solid var(--border-color);
-    background: var(--bg-primary);
-  }
-
-  .confirmation-actions .btn {
-    width: 100%;
-    min-height: 44px;
   }
 }
 
@@ -620,9 +593,12 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: var(--space-page);
+  padding: $spacing-xl;
   background: var(--bg-secondary);
   color: var(--text-secondary);
+  font-family: $font-family;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .connection-gate-card {
@@ -631,7 +607,7 @@ textarea {
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
-  padding: var(--space-card);
+  padding: $spacing-lg;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   background: var(--bg-primary);
@@ -733,8 +709,10 @@ textarea {
     min-height: 44px;
   }
 
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
-  select:not([multiple]):not([size]) {
+  input:where(:not([class*='pg-'])):not([type='checkbox']):not([type='radio']):not(
+      [type='range']
+    ):not([type='color']),
+  select:where(:not([class*='pg-'])):not([multiple]):not([size]) {
     min-height: 44px;
   }
 

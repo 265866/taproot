@@ -30,15 +30,18 @@ const ruleStarting = (css: string, prefix: string) => {
 };
 
 const compileScss = (path: string) =>
-  compileString(read(path), {
-    url: new URL(`../${path}`, import.meta.url),
-    importers: [
-      {
-        findFileUrl: (url) => (url.startsWith('@/') ? pathToFileURL(SRC + url.slice(2)) : null),
-      },
-    ],
-    logger: { warn: () => undefined },
-  }).css;
+  compileString(
+    `@use "@/styles/variables.scss" as *;\n${read(path).replace(/^@use .*variables.*$/m, '')}`,
+    {
+      url: new URL(`../${path}`, import.meta.url),
+      importers: [
+        {
+          findFileUrl: (url) => (url.startsWith('@/') ? pathToFileURL(SRC + url.slice(2)) : null),
+        },
+      ],
+      logger: { warn: () => undefined },
+    }
+  ).css;
 
 /** The declarations of a top-level SCSS rule, up to its first nested block. */
 const ruleHead = (source: string, selector: string) => {
@@ -75,12 +78,10 @@ describe('shell scroll containers', () => {
   const transition = read('src/components/common/PageTransition.scss');
   const transitionCss = compileScss('src/components/common/PageTransition.scss');
   const transitionTsx = read('src/components/common/PageTransition.tsx');
-  const layout = read('src/styles/layout.scss');
 
   test('the page transition wrapper clips without becoming a scroll container', () => {
     const { body } = ruleStarting(transitionCss, '.page-transition, ');
-    // Only vertically: sideways, .main-content clips at the window's edge, so the Dashboard's
-    // inline rail can run its hairlines through the page's gutters.
+    // Only vertically, so nothing at a page's side is cut.
     expect(body).toMatch(/overflow:\s*visible clip;/);
     // `hidden` stays only as the fallback declared before `clip`.
     expect(body.lastIndexOf('overflow: visible clip')).toBeGreaterThan(
@@ -88,7 +89,7 @@ describe('shell scroll containers', () => {
     );
   });
 
-  test('a leaving or kept layer clips like the wrapper, so its gutter hairlines stay put', () => {
+  test('a leaving or kept layer clips like the wrapper', () => {
     const { selectors } = ruleStarting(transitionCss, '.page-transition, ');
     expect(selectors).toContain('.page-transition__layer--exit');
     expect(selectors).toContain('.page-transition__layer--stacked-keep');
@@ -111,20 +112,22 @@ describe('shell scroll containers', () => {
     expect(ruleHead(transition, '  &__layer')).not.toMatch(/transform:/);
   });
 
-  test('the main content clips horizontally with clip, not hidden', () => {
-    const head = ruleHead(layout, '.main-content');
-    expect(head.lastIndexOf('overflow-x: clip')).toBeGreaterThan(
-      head.lastIndexOf('overflow-x: hidden')
-    );
+  test('an older page clips sideways with clip, and holds the hidden text of its wide tables', () => {
+    const head = ruleHead(read('src/components/layout/LegacyPage.module.scss'), '.page');
+    expect(head).toMatch(/overflow-x: clip;/);
+    expect(head).not.toContain('hidden');
+    // Text for screen readers is positioned; outside this box it would widen the page.
+    expect(head).toContain('position: relative;');
   });
 
-  test('phones scroll the document, not a shell wrapper', () => {
-    const mobile = layout.slice(
-      layout.indexOf('@media (max-width: $breakpoint-mobile) {\n  :root')
-    );
-    const content = ruleHead(mobile, '  .content');
-    expect(content).toMatch(/overflow:\s*visible;/);
-    expect(content).not.toMatch(/overflow-y:\s*auto/);
+  test('the window scrolls: only pages that fill it have a height of their own', () => {
+    const page = compileScss('src/components/layout/LegacyPage.module.scss');
+    const tall = [...page.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /(^|[\s;])height:/.test(body))
+      .map(([, selector]) => selector.trim());
+    expect(tall).toEqual(['.page[data-fit=screen]', '.page[data-fit=bleed]']);
+    // On phones the log page scrolls like any other.
+    expect(page).toMatch(/@media \(min-width: 768px\) \{\s*\.page\[data-fit=screen\]/);
   });
 
   test('the app log fullscreen view needs no transform override', () => {

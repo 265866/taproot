@@ -71,6 +71,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (!isTop()) return;
       if (event.key === 'Escape') {
         event.preventDefault();

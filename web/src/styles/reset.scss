@@ -1,49 +1,33 @@
 /**
  * CSS Reset
+ *
+ * In a layer under Pergola's, because a rule outside every layer beats all layered ones, and
+ * `* { margin: 0 }` would take the space out of Pergola's parts.
  */
 
-@use './variables.scss' as *;
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 
-html,
-body {
-  height: 100%;
-  width: 100%;
-}
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 
-body {
-  margin: 0;
-  font-family: $font-family;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  line-height: 1.5;
-}
-
-#root {
-  height: 100%;
-  width: 100%;
-}
-
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-ul,
-ol {
-  list-style: none;
+  ul,
+  ol {
+    list-style: none;
+  }
 }

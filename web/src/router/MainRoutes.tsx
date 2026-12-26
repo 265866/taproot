@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
 import { Navigate, useLocation, useRoutes, type Location } from 'react-router-dom';
 import { PageErrorBoundary } from '@/components/common/PageErrorBoundary';
+import { LegacyPage } from '@/components/layout/LegacyPage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuthStore } from '@/stores';
 import { pageImports } from './pageImports';
@@ -8,12 +9,24 @@ import { LEGACY_REDIRECTS, ROUTES, legacyRedirectTarget } from './routes';
 
 const RELOADED_FOR_CHUNK = 'taproot.reloadedForChunk';
 
-function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+/** A page's module. One that draws Pergola's `Page` itself also exports `drawsFrame = true`. */
+type PageModule<K extends string> = Record<K, ComponentType> & { drawsFrame?: boolean };
+
+const inLegacyPage = (Content: ComponentType): ComponentType =>
+  function FramedPage() {
+    return (
+      <LegacyPage>
+        <Content />
+      </LegacyPage>
+    );
+  };
+
+function page<K extends string>(load: () => Promise<PageModule<K>>, name: K) {
   return lazy(async () => {
     try {
       const module = await load();
       sessionStorage.removeItem(RELOADED_FOR_CHUNK);
-      return { default: module[name] };
+      return { default: module.drawsFrame ? module[name] : inLegacyPage(module[name]) };
     } catch (error) {
       // After an upgrade the server holds only the new build's chunks, so a tab still running the
       // old build cannot load a page it has not opened yet. Reload once to pick up the new build.
@@ -101,9 +114,11 @@ function PageLoading() {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div className="page-loading" aria-busy="true">
-      {visible ? <LoadingSpinner size={24} /> : null}
-    </div>
+    <LegacyPage>
+      <div className="page-loading" aria-busy="true">
+        {visible ? <LoadingSpinner size={24} /> : null}
+      </div>
+    </LegacyPage>
   );
 }
 

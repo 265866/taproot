@@ -1,0 +1,181 @@
+/**
+ * The color, type, and spacing names that pages used before Pergola, for the pages and shared parts
+ * that have not moved to it yet. A name that means the same as a Pergola token points at that token;
+ * the rest keep the values those pages were drawn with, the light one first.
+ *
+ * New code reads Pergola's `--pg-*` tokens. Delete this file with the last page that needs it.
+ */
+
+@use './variables.scss' as *;
+
+:root {
+  // Surfaces
+  --bg-secondary: var(--pg-page); // the page
+  --bg-primary: var(--pg-page); // cards, outlined by --border-color
+  --input-bg: var(--pg-page);
+  --bg-tertiary: light-dark(#f6f6f6, #0d0d0d);
+  --bg-hover: light-dark(#f6f6f6, #111111);
+  --bg-error-light: light-dark(rgba(198, 87, 70, 0.08), rgba(198, 87, 70, 0.18));
+  --floating-surface: var(--pg-surface);
+  --floating-shadow: var(--pg-shadow);
+  --surface-raised: var(--pg-surface);
+  --surface-raised-inset: light-dark(#f7f7f7, #161616);
+  --overlay-bg: var(--pg-overlay);
+  --muted-bg: var(--bg-tertiary);
+  --accent-bg: var(--bg-tertiary);
+
+  // Text
+  --text-primary: var(--pg-text);
+  --text-secondary: var(--pg-text-muted);
+  --text-tertiary: var(--pg-text-faint);
+  --text-quaternary: light-dark(#c0bab3, #525252);
+  --text-muted: var(--text-tertiary);
+  --muted-foreground: var(--text-secondary);
+
+  // Lines
+  --border-color: light-dark(#e5e5e5, #171717);
+  --border-primary: light-dark(#d9d9d9, #1f1f1f);
+  --border-hover: light-dark(#cccccc, #2a2a2a);
+  --border-raised: var(--pg-line-strong);
+
+  // The neutral accent: focus, selection, toggles, and the primary button
+  --accent: light-dark(#2d2a26, #d4d4d4);
+  --accent-text: light-dark(#1a1814, #fafafa);
+  --accent-subtle: light-dark(rgba(45, 42, 38, 0.08), #171717);
+  --accent-border: light-dark(rgba(45, 42, 38, 0.24), #2a2a2a);
+  --focus-ring: light-dark(rgba(45, 42, 38, 0.22), rgba(255, 255, 255, 0.18));
+  --primary-color: var(--accent);
+  --primary-hover: light-dark(#000000, #fafafa);
+  --primary-contrast: var(--pg-on-accent);
+  --primary-8: color-mix(in srgb, var(--primary-color) 8%, transparent);
+  --primary-10: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  --button-primary-bg: var(--pg-accent);
+  --button-primary-hover: light-dark(#000000, #ffffff);
+  --button-primary-text: light-dark(#ffffff, #0a0a0a);
+  --toggle-off-bg: light-dark(var(--pg-track-off), #262626);
+  // On light, a dimmed track would match the off track, so a locked on switch dims its thumb instead.
+  --toggle-locked-on-opacity: 1;
+  --toggle-locked-on-thumb-opacity: 0.5;
+
+  // Status. The -text colors hold AA on every surface and on their own tint. Info is neutral.
+  --status-ok: var(--pg-ok);
+  --status-ok-text: var(--pg-ok-text);
+  --status-ok-bg: var(--pg-ok-soft);
+  --status-ok-border: var(--pg-ok-border);
+  --status-warning: var(--pg-warning);
+  --status-warning-text: var(--pg-warning-text);
+  --status-warning-bg: var(--pg-warning-soft);
+  --status-warning-border: var(--pg-warning-border);
+  --status-danger: var(--pg-danger);
+  --status-danger-text: var(--pg-danger-text);
+  --status-danger-bg: var(--pg-danger-soft);
+  --status-danger-border: var(--pg-danger-border);
+  --status-info: light-dark(#6a645e, #a3a3a3);
+  --status-info-text: light-dark(#4f4a44, #d4d4d4);
+  --status-info-bg: light-dark(rgba(139, 134, 128, 0.18), rgba(255, 255, 255, 0.1));
+  --status-info-border: light-dark(rgba(139, 134, 128, 0.32), rgba(255, 255, 255, 0.14));
+
+  // The status names from before that set. "Warning" is the danger red here.
+  --success-color: #10b981;
+  --quota-medium-color: light-dark(#e0aa14, #ffd862);
+  --warning-color: #c65746;
+  --error-color: #c65746;
+  --danger-color: var(--error-color);
+  --destructive-color: var(--error-color);
+  --info-color: var(--primary-color);
+  --warning-bg: light-dark(rgba(198, 87, 70, 0.12), rgba(198, 87, 70, 0.22));
+  --warning-border: light-dark(rgba(198, 87, 70, 0.35), rgba(198, 87, 70, 0.45));
+  --warning-text: light-dark(#c65746, #f1b0a6);
+  --success-badge-bg: light-dark(#d1fae5, rgba(6, 78, 59, 0.3));
+  --success-badge-text: light-dark(#065f46, #6ee7b7);
+  --failure-badge-bg: light-dark(rgba(198, 87, 70, 0.14), rgba(198, 87, 70, 0.24));
+  --failure-badge-text: light-dark(#8a3a30, #f1b0a6);
+  --count-badge-bg: light-dark(rgba(139, 134, 128, 0.18), rgba(255, 255, 255, 0.1));
+  --count-badge-text: light-dark(#4f4a44, #a3a3a3);
+  --amber-color: light-dark(#d97706, #f59e0b);
+  --amber-text: light-dark(#92400e, #fcd34d);
+  --amber-10: light-dark(
+    color-mix(in srgb, var(--amber-color) 10%, transparent),
+    color-mix(in srgb, var(--amber-color) 14%, transparent)
+  );
+  --amber-30: light-dark(
+    color-mix(in srgb, var(--amber-color) 30%, transparent),
+    color-mix(in srgb, var(--amber-color) 38%, transparent)
+  );
+  --destructive-10: light-dark(
+    color-mix(in srgb, var(--destructive-color) 10%, transparent),
+    color-mix(in srgb, var(--destructive-color) 14%, transparent)
+  );
+  --destructive-30: light-dark(
+    color-mix(in srgb, var(--destructive-color) 30%, transparent),
+    color-mix(in srgb, var(--destructive-color) 38%, transparent)
+  );
+
+  // Charts
+  --viz-success: light-dark(#10b981, #0fae78);
+  --viz-failure: var(--pg-chart-failure);
+
+  // Shadows and blurred bars
+  --shadow: 0 1px 2px 0 light-dark(rgb(0 0 0 / 0.08), transparent);
+  --shadow-lg:
+    0 10px 18px -3px light-dark(rgb(0 0 0 / 0.1), transparent),
+    0 12px 28px -6px light-dark(transparent, rgb(0 0 0 / 0.6));
+  --glass-blur: 12px;
+  --glass-backdrop-filter: blur(var(--glass-blur));
+  --glass-filter: blur(var(--glass-blur));
+  --glass-bg: light-dark(
+    color-mix(in srgb, var(--bg-primary) 82%, transparent),
+    color-mix(in srgb, var(--bg-secondary) 80%, transparent)
+  );
+  --glass-border: light-dark(
+    color-mix(in srgb, var(--border-color) 60%, transparent),
+    var(--border-color)
+  );
+
+  // Type
+  --font-size-page-title: 26px;
+  --font-size-numeral-xl: 56px;
+  --font-size-numeral-lg: 36px;
+  --font-weight-numeral: 500;
+  --letter-spacing-numeral: -0.03em;
+  --fs-tag: var(--pg-fs-tag);
+  --fs-small: var(--pg-fs-small);
+  --fs-caption: var(--pg-fs-caption);
+  --fs-meta: var(--pg-fs-meta);
+  --fs-table: var(--pg-fs-table);
+  --fs-body: 13px;
+  --fs-stat: 22px;
+  --lh-tight: 1.15;
+  --lh-body: 1.45;
+
+  // Shape, spacing, and motion
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-sm: 3px;
+  --space-1: var(--pg-space-1);
+  --space-2: var(--pg-space-2);
+  --space-3: var(--pg-space-3);
+  --space-4: var(--pg-space-4);
+  --space-5: var(--pg-space-5);
+  --space-7: var(--pg-space-7);
+  --console-gap: 18px;
+  --ease-out-strong: var(--pg-ease);
+  --dur-press: 160ms;
+  --dur-hover: 200ms;
+}
+
+:root[data-pg-mode='dark'] {
+  --toggle-locked-on-opacity: 0.5;
+  --toggle-locked-on-thumb-opacity: 1;
+}
+
+@media (max-width: $breakpoint-mobile),
+  (prefers-reduced-motion: reduce),
+  (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-backdrop-filter: none;
+    --glass-filter: none;
+    --glass-bg: var(--bg-primary);
+    --glass-border: var(--border-color);
+  }
+}

@@ -194,8 +194,8 @@ describe('routing board rendering', () => {
     expect(readFileSync('src/router/MainRoutes.tsx', 'utf8')).toContain(
       '{ path: ROUTES.routing, element: <RoutingPage /> }'
     );
-    expect(readFileSync('src/components/layout/MainLayout.tsx', 'utf8')).toContain(
-      "link('routing', 'nav.routing')"
+    expect(readFileSync('src/components/layout/navigation.tsx', 'utf8')).toContain(
+      "routing: { label: 'nav.routing'"
     );
   });
 });

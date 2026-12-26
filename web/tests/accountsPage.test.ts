@@ -356,7 +356,8 @@ describe('routes and navigation', () => {
     const html = renderToStaticMarkup(
       createElement(MemoryRouter, { initialEntries: ['/accounts'] }, createElement(MainLayout))
     );
-    const links = [...html.matchAll(/<a [^>]*href="(\/[^"]*)"/g)].map((m) => m[1]);
+    const nav = html.slice(html.indexOf('<nav '));
+    const links = [...nav.matchAll(/<a [^>]*href="(\/[^"]*)"/g)].map((m) => m[1]);
     expect(links.slice(0, 5)).toEqual(['/', '/accounts', '/resets', '/usage', '/request-logs']);
     expect(links).toContain('/routing');
     for (const old of ['/quota', '/auth-files', '/oauth']) expect(links).not.toContain(old);

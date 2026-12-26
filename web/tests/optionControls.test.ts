@@ -18,7 +18,7 @@ import { Overview } from '@/features/taproot-usage/components/Overview';
 import { defaultRange, shiftRange } from '@/features/taproot-quota/model/range';
 
 const SRC = join(import.meta.dir, '../src');
-const PHONE = '@media (max-width: 768px)';
+const PHONE = '@media (max-width: 767.98px)';
 const COARSE = '@media (pointer: coarse)';
 const t = i18n.t.bind(i18n);
 const html = (element: ReactElement) => renderToStaticMarkup(element);
@@ -313,7 +313,7 @@ describe('touch targets of the new controls', () => {
       )
     ).toBe(44);
     const menu = compile('features/accounts/components/AccountsMenu.module.scss');
-    const trigger = rule(menu, '.trigger', '@media (max-width: 768px), (pointer: coarse)');
+    const trigger = rule(menu, '.trigger', '@media (max-width: 767.98px), (pointer: coarse)');
     expect(px(trigger, 'width')).toBe(44);
     expect(px(trigger, 'height')).toBe(44);
     expect(px(rule(menu, '.item', COARSE), 'min-height')).toBe(44);

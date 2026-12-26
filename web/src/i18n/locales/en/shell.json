@@ -28,20 +28,19 @@
     "collapse": "Collapse",
     "version": "taproot {{version}}",
     "open_navigation": "Open navigation",
-    "open_navigation_attention_one": "Open navigation, {{count}} item needs you",
-    "open_navigation_attention_other": "Open navigation, {{count}} items need you",
     "close_navigation": "Close navigation",
     "show_emails": "Show emails",
     "show_emails_on": "On: account emails show in full",
-    "show_emails_off": "Off: account emails are masked"
+    "show_emails_off": "Off: account emails are masked",
+    "attention_one": "{{count}} item needs you",
+    "attention_other": "{{count}} items need you"
   },
   "header": {
     "refresh_all": "Refresh All"
   },
   "theme": {
     "switch": "Theme",
-    "light": "Wool Paper",
-    "white": "Pure White",
+    "light": "Light",
     "dark": "Dark",
     "auto": "Follow system"
   },
@@ -94,7 +93,6 @@
   "shell": {
     "skip_to_content": "Skip to content",
     "main_navigation": "Main",
-    "navigation_drawer": "Navigation",
     "page_title": "{{page}} · Taproot",
     "page_error_title": "This page failed to load",
     "page_error_body": "Something went wrong while showing it. Reload to try again.",

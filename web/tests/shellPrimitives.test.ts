@@ -2,12 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { openLayer } from 'pergola';
 import '@/i18n';
 import { AutocompleteInput } from '@/components/ui/AutocompleteInput';
 import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PageErrorBoundary, PageErrorView } from '@/components/common/PageErrorBoundary';
-import { hasOpenLayer, popLayer, pushLayer } from '@/components/ui/layerStack';
+import { hasOpenLayer } from '@/components/ui/layerStack';
 import { formatFileSize } from '@/utils/format';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -117,9 +118,9 @@ describe('page error boundary', () => {
 describe('layer stack', () => {
   test('reports open layers, for shortcuts that must stay behind them', () => {
     expect(hasOpenLayer()).toBe(false);
-    const id = pushLayer();
+    const close = openLayer();
     expect(hasOpenLayer()).toBe(true);
-    popLayer(id);
+    close();
     expect(hasOpenLayer()).toBe(false);
   });
 });
