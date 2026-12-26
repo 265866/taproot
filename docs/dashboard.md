@@ -4,7 +4,7 @@ Taproot serves its dashboard at `/` on the proxy port, such as `http://<server>:
 
 ## The home page
 
-The home page answers "is everything OK, and what needs me?" before anything else. The main column follows a window you choose. The right rail, **Needs you** and **Pools**, always shows the server right now.
+The home page answers "is everything OK, and what needs me?" before anything else. The main column follows a window you choose. The right rail, **Needs you** and **Pools**, always shows the server right now. In a narrow window the rail sits under the verdict.
 
 ![The Dashboard: the verdict "Serving normally", the 24-hour tiles, traffic chart, recent failures, and top lists, and a rail with four items in Needs you and the Claude and Codex pools](screenshots/dashboard.png)
 
@@ -18,7 +18,7 @@ The verdict judges the last 15 minutes and the accounts that can serve right now
 | **Degraded** | At least 5% of at least 20 client requests failed in the last 15 minutes. An account waiting for its quota reset does not make the server degraded; Needs you lists a pool that may run out and an account that needs a new sign-in. |
 | **Down** | At least 50% of at least 20 client requests failed in the last 15 minutes, or a provider that had traffic in the last hour has no account that can serve. |
 
-A degraded or down verdict has **See failures**, which opens Request Logs on the errors of the last 15 minutes. The header shows when the page last loaded and that it refreshes every 30 seconds.
+A degraded or down verdict has **See failures**, which opens Request Logs on the errors of the last 15 minutes. The strip at the top shows when the page last loaded and that it refreshes every 30 seconds.
 
 ![The Dashboard degraded: "Degraded: 13% of requests failing in the last 15 min" with See failures, a Claude pool that runs out before its next reset, and five items in Needs you](screenshots/dashboard-degraded.png)
 
@@ -37,7 +37,7 @@ Each item has a severity tag (**Blocking**, **At risk**, **Waiting**, or **Overd
 | Taproot can't reach `tailscaled`. | **Troubleshooting** opens the [troubleshooting guide](troubleshooting.md#every-tailnet-device-is-refused-after-tailscaled-restarts-or-updates). |
 | Taproot can't read its access requests or backups. | **Open the app log** opens Request Logs' app-log tab. When file logging is off, that tab is empty, so the item says to read the server's own output, or `journalctl -u taproot`, instead. |
 
-**Enable** and **Back up now** say how they went. A fix that clears its item leaves its result in the item's place.
+**Enable** and **Back up now** say how they went. A fix that clears its item leaves its result in the item's place. If you leave the page before a fix ends, it goes on, and a notice says how it went.
 
 ### Pools show what each provider can serve now
 
@@ -74,7 +74,7 @@ The page rereads everything every 30 seconds while the tab is visible. When a re
 
 The order is the verdict, **Needs you**, **Pools**, then the window and its numbers. On first run the checklist comes first. Each part sits on its own raised card. On a phone held upright or sideways, text is a step larger than on a desktop. On a touch screen, every button and link is at least 44 pixels tall. Long device and model names wrap rather than cut off. Tap a bar of the chart to read it, and tap it again to close it. It also closes 3 seconds after you lift your finger, when you scroll, or when you tap elsewhere. The charts on **Accounts** and **Usage** work the same way: touch or drag to read them, and the reading goes away on its own.
 
-**Needs you** is a compact list on a phone. Each row shows the severity, the title, and a short fix button, such as **Sign in** or **Back up**. Tap a title to open or close its detail in place. The first row starts open. On a screen narrower than 360 pixels, the button moves under the title. Each pool shows its next reset, its burn over the last 3 hours, and when it runs out as three cells under the bars. Tablets and desktops keep the layout above.
+**Needs you** is a compact list on a phone. Each row shows the severity, the title, and a short fix button, such as **Sign in** or **Back up**. Tap a title to open or close its detail in place. The first row starts open. Each pool shows its next reset, its burn over the last 3 hours, and when it runs out under the bars, as on a desktop. Tablets and desktops keep the layout above.
 
 ### Badges show what needs you on every page
 
@@ -113,4 +113,4 @@ The screenshots use synthetic data from the demo server that [CONTRIBUTING.md](.
 | **Backups:** scheduled and manual backups, with the next run in server time and your time | [<img src="screenshots/backups.png" width="480" alt="Backups, desktop">](screenshots/backups.png) | [<img src="screenshots/backups-mobile.png" width="160" alt="Backups, phone">](screenshots/backups-mobile.png) |
 | **Access:** tailnet devices and requests, with their Proxy and Admin switches | [<img src="screenshots/access.png" width="480" alt="Access, desktop">](screenshots/access.png) | [<img src="screenshots/access-mobile.png" width="160" alt="Access, phone">](screenshots/access-mobile.png) |
 | **Settings:** request logs and the backup schedule | [<img src="screenshots/settings.png" width="480" alt="Settings, desktop">](screenshots/settings.png) | [<img src="screenshots/settings-mobile.png" width="160" alt="Settings, phone">](screenshots/settings-mobile.png) |
-| **Light theme:** the Accounts page in the light theme | [<img src="screenshots/accounts-light.png" width="480" alt="Light theme, desktop">](screenshots/accounts-light.png) | [<img src="screenshots/accounts-light-mobile.png" width="160" alt="Light theme, phone">](screenshots/accounts-light-mobile.png) |
+| **White theme:** the Accounts page in the white theme | [<img src="screenshots/accounts-light.png" width="480" alt="White theme, desktop">](screenshots/accounts-light.png) | [<img src="screenshots/accounts-light-mobile.png" width="160" alt="White theme, phone">](screenshots/accounts-light-mobile.png) |
