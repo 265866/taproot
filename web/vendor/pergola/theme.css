@@ -1,0 +1,227 @@
+/*
+ * Every color, size and duration in Pergola.
+ *
+ * An app may set the six variables under "Theme" on an unlayered `:root`. It never sets the rest:
+ * they are fixed, or worked out from those six. CONTRACT.md lists what each token is for.
+ *
+ * `data-theme` on <html> is "dark", "light" or "auto". Without it, the page follows the system.
+ */
+@layer pergola {
+  :root {
+    color-scheme: light dark;
+
+    /* Theme: what an app may set. */
+    --pg-accent: light-dark(#1c1b19, #f5f5f5);
+    --pg-on-accent: light-dark(#ffffff, #000000);
+    --pg-secondary: light-dark(#6a645e, #808080);
+    --pg-on-secondary: light-dark(#ffffff, #000000);
+    --pg-page: light-dark(#ffffff, #000000);
+    --pg-surface: light-dark(#ffffff, #0f0f0f);
+
+    /* Text. Faint text is for the page and its fills, never for a raised surface under the pointer. */
+    --pg-text: light-dark(#2d2a26, #ededed);
+    --pg-text-muted: light-dark(#57524c, #a3a3a3);
+    --pg-text-faint: light-dark(#6a645e, #808080);
+
+    /* Shades of the accent. */
+    --pg-accent-hover: light-dark(
+      color-mix(in srgb, var(--pg-accent) 80%, #000000),
+      color-mix(in srgb, var(--pg-accent) 80%, #ffffff)
+    );
+    --pg-accent-soft: light-dark(
+      color-mix(in srgb, var(--pg-accent) 8%, var(--pg-page)),
+      color-mix(in srgb, var(--pg-accent) 9%, var(--pg-page))
+    );
+    --pg-accent-border: light-dark(
+      color-mix(in srgb, var(--pg-accent) 28%, var(--pg-page)),
+      color-mix(in srgb, var(--pg-accent) 28%, var(--pg-page))
+    );
+    --pg-focus: var(--pg-accent);
+
+    /* Fills, from the quietest up. */
+    --pg-band: light-dark(
+      color-mix(in srgb, var(--pg-text) 2%, var(--pg-page)),
+      color-mix(in srgb, var(--pg-text) 4%, var(--pg-page))
+    );
+    --pg-hover: light-dark(
+      color-mix(in srgb, var(--pg-text) 4%, var(--pg-page)),
+      color-mix(in srgb, var(--pg-text) 7%, var(--pg-page))
+    );
+    --pg-fill: light-dark(
+      color-mix(in srgb, var(--pg-text) 6%, var(--pg-page)),
+      color-mix(in srgb, var(--pg-text) 9%, var(--pg-page))
+    );
+    --pg-surface-hover: light-dark(
+      color-mix(in srgb, var(--pg-text) 5%, var(--pg-surface)),
+      color-mix(in srgb, var(--pg-text) 7%, var(--pg-surface))
+    );
+
+    /* Lines. Only the input border has to reach 3:1, because only it marks a control. */
+    --pg-line: light-dark(#e5e5e5, #1f1f1f);
+    --pg-line-strong: light-dark(#d9d9d9, #262626);
+    --pg-line-hover: light-dark(#c4c4c4, #3a3a3a);
+    --pg-input-border: light-dark(#888888, #666666);
+    --pg-input-border-hover: light-dark(#6a645e, #8a8a8a);
+    --pg-track-off: light-dark(#85807a, #666666);
+    --pg-thumb: #ffffff;
+
+    /* Status. Ink is for icons and dots, text for words, soft and border for the pill around them. */
+    --pg-ok: light-dark(#047857, #10b981);
+    --pg-ok-text: light-dark(#065f46, #6ee7b7);
+    --pg-ok-soft: light-dark(rgb(16 185 129 / 0.14), rgb(16 185 129 / 0.14));
+    --pg-ok-border: light-dark(rgb(16 185 129 / 0.35), rgb(16 185 129 / 0.4));
+    --pg-warning: light-dark(#9a6700, #f59e0b);
+    --pg-warning-text: light-dark(#7a4f00, #fcd34d);
+    --pg-warning-soft: light-dark(rgb(202 138 4 / 0.14), rgb(245 158 11 / 0.12));
+    --pg-warning-border: light-dark(rgb(202 138 4 / 0.36), rgb(245 158 11 / 0.36));
+    --pg-danger: light-dark(#b84a3a, #c65746);
+    --pg-danger-text: light-dark(#8a3a30, #f1b0a6);
+    --pg-danger-soft: light-dark(rgb(198 87 70 / 0.12), rgb(198 87 70 / 0.16));
+    --pg-danger-border: light-dark(rgb(198 87 70 / 0.35), rgb(198 87 70 / 0.45));
+    --pg-on-danger: #ffffff;
+    --pg-danger-fill: light-dark(#b84a3a, #b84a3a);
+    --pg-danger-fill-hover: light-dark(#9c3d2f, #a23f31);
+
+    /* Information follows the secondary color, so it is neutral unless an app picks one. */
+    --pg-info: var(--pg-secondary);
+    --pg-info-text: color-mix(in srgb, var(--pg-secondary) 50%, var(--pg-text));
+    --pg-info-soft: color-mix(in srgb, var(--pg-secondary) 14%, transparent);
+    --pg-info-border: color-mix(in srgb, var(--pg-secondary) 36%, transparent);
+    --pg-neutral: var(--pg-text-faint);
+    --pg-neutral-text: var(--pg-text-muted);
+    --pg-neutral-soft: light-dark(
+      color-mix(in srgb, var(--pg-text) 6%, transparent),
+      color-mix(in srgb, var(--pg-text) 9%, transparent)
+    );
+    --pg-neutral-border: var(--pg-line-strong);
+
+    /* Charts. One or two series wear the theme. Categories use the eight series colors, in order. */
+    --pg-chart-1: var(--pg-accent);
+    --pg-chart-2: var(--pg-secondary);
+    --pg-chart-grid: var(--pg-line);
+    --pg-chart-axis: var(--pg-text-faint);
+    --pg-chart-ok: light-dark(#047857, #0fae78);
+    --pg-chart-failure: light-dark(#c65746, #cf4b3a);
+    --pg-series-1: light-dark(#146a9a, #026991);
+    --pg-series-2: light-dark(#7e8f40, #379dbc);
+    --pg-series-3: light-dark(#a66fab, #884671);
+    --pg-series-4: light-dark(#345f23, #b875a8);
+    --pg-series-5: light-dark(#009296, #596914);
+    --pg-series-6: light-dark(#5c4384, #547ebc);
+    --pg-series-7: light-dark(#5d87c6, #76863b);
+    --pg-series-8: light-dark(#924e7a, #8c64a5);
+    --pg-series-other: var(--pg-text-faint);
+
+    /* Layers above the page. */
+    --pg-overlay: light-dark(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.72));
+    --pg-shadow: light-dark(0 12px 26px rgb(0 0 0 / 0.12), 0 16px 40px rgb(0 0 0 / 0.8));
+    --pg-tooltip: light-dark(#24211c, #0f0f0f);
+    --pg-tooltip-text: light-dark(#f6f4f1, #ededed);
+    --pg-tooltip-border: light-dark(transparent, #2a2a2a);
+    --pg-z-sticky: 10;
+    --pg-z-strip: 20;
+    --pg-z-sidebar: 30;
+    --pg-z-drawer: 50;
+    --pg-z-dialog: 60;
+    --pg-z-popup: 70;
+    --pg-z-toast: 80;
+
+    /* Type. Named by role, so a part picks a role and the phone step follows. */
+    --pg-font:
+      "Inter Variable", Inter, "Inter Arial", "Inter Roboto", system-ui, -apple-system, "Segoe UI",
+      sans-serif;
+    --pg-font-mono:
+      "JetBrains Mono Variable", "JetBrains Mono", "JetBrains Menlo", "JetBrains Consolas",
+      ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --pg-fs-tag: 10.5px;
+    --pg-fs-small: 11px;
+    --pg-fs-caption: 11.5px;
+    --pg-fs-meta: 12px;
+    --pg-fs-table: 12.5px;
+    --pg-fs-body: 13px;
+    --pg-fs-input: 13px;
+    --pg-fs-title: 15px;
+    --pg-fs-headline: 20px;
+    --pg-fs-stat: 22px;
+    --pg-fs-page: 26px;
+    --pg-lh-tight: 1.2;
+    --pg-lh-body: 1.45;
+
+    /* Space, on a 4px grid. */
+    --pg-space-1: 4px;
+    --pg-space-2: 8px;
+    --pg-space-3: 12px;
+    --pg-space-4: 16px;
+    --pg-space-5: 20px;
+    --pg-space-6: 24px;
+    --pg-space-7: 28px;
+    --pg-gutter: 28px;
+    --pg-gap: 20px;
+
+    --pg-radius: 6px;
+    --pg-radius-md: 5px;
+    --pg-radius-sm: 3px;
+
+    /* Controls. */
+    --pg-control: 32px;
+    --pg-control-sm: 28px;
+    --pg-row: 36px;
+    --pg-row-compact: 28px;
+    --pg-touch: 44px;
+
+    /* Frame. An app may read these to size its own full-height content. */
+    --pg-sidebar-width: 200px;
+    --pg-sidebar-collapsed: 52px;
+    --pg-rail-width: 344px;
+    --pg-strip-height: 44px;
+    --pg-phone-bar-height: 0px;
+    --pg-banner-height: 0px;
+    --pg-tabs-height: 0px;
+    --pg-save-bar-height: 0px;
+    --pg-toast-height: 0px;
+    --pg-sticky-top: calc(var(--pg-banner-height) + var(--pg-strip-height) + var(--pg-tabs-height));
+    --pg-bottom-inset: calc(var(--pg-phone-bar-height) + var(--pg-save-bar-height));
+
+    /* Motion. Nothing in the interface moves for longer than 300ms. */
+    --pg-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --pg-press: 160ms;
+    --pg-move: 200ms;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /* A phone reads a step larger. One held sideways is wide but no taller than 500px. */
+  @media (max-width: 767.98px), (pointer: coarse) and (max-height: 500px) {
+    :root {
+      --pg-fs-tag: 11px;
+      --pg-fs-caption: 13px;
+      --pg-fs-meta: 13px;
+      --pg-fs-table: 13px;
+      --pg-fs-body: 14px;
+      --pg-fs-headline: 18px;
+      --pg-fs-page: 22px;
+      --pg-gutter: 14px;
+      --pg-strip-height: 50px;
+    }
+  }
+
+  /* iOS zooms the page when it focuses an input with text under 16px. */
+  @media (max-width: 767.98px), (pointer: coarse) {
+    :root {
+      --pg-fs-input: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --pg-press: 0s;
+      --pg-move: 0s;
+    }
+  }
+}

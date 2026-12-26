@@ -1,0 +1,84 @@
+@layer pergola {
+  .pg-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pg-space-2);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-empty-icon {
+    color: var(--pg-text-faint);
+  }
+
+  .pg-empty-text {
+    max-width: 52ch;
+  }
+
+  .pg-empty-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+  }
+
+  .pg-empty-title:focus-visible {
+    outline: none;
+  }
+
+  .pg-empty-body {
+    margin-top: 2px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-empty-action {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-empty[data-look="panel"] {
+    padding: var(--pg-space-6) var(--pg-space-4);
+    border: 1px dashed var(--pg-line-hover);
+    border-radius: var(--pg-radius);
+  }
+
+  .pg-empty[data-look="line"] {
+    flex-flow: row wrap;
+    gap: var(--pg-space-2) 10px;
+    min-height: var(--pg-row);
+    padding: 7px 12px;
+    text-align: start;
+  }
+
+  .pg-empty[data-look="line"] .pg-empty-title {
+    color: var(--pg-text-muted);
+    font-weight: 400;
+  }
+
+  .pg-empty[data-kind="not-loaded"] .pg-empty-title {
+    color: var(--pg-text-faint);
+    font-weight: 400;
+  }
+
+  .pg-empty[data-look="page"] {
+    justify-content: center;
+    gap: var(--pg-space-3);
+    min-height: min(60vh, 420px);
+    padding: var(--pg-space-6) var(--pg-space-4);
+  }
+
+  .pg-empty[data-look="page"] .pg-empty-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-headline);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+
+  .pg-empty[data-look="page"] .pg-empty-body {
+    font-size: var(--pg-fs-body);
+  }
+}

@@ -1,0 +1,4 @@
+/* Styles of group E. One import per part. */
+@import "./RelativeTime.css";
+@import "./UpdatedAgo.css";
+@import "./Countdown.css";

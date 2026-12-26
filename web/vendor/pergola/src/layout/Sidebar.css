@@ -1,0 +1,443 @@
+@layer pergola {
+  .pg-sidebar {
+    position: sticky;
+    top: var(--pg-banner-height);
+    z-index: var(--pg-z-sidebar);
+    display: flex;
+    grid-area: side;
+    flex-direction: column;
+    gap: var(--pg-space-2);
+    height: calc(100dvh - var(--pg-banner-height));
+    padding: var(--pg-space-3) 0 max(var(--pg-space-3), env(safe-area-inset-bottom));
+    border-inline-end: 1px solid var(--pg-line);
+    background: var(--pg-page);
+    color: var(--pg-text-muted);
+  }
+
+  .pg-sidebar:focus-visible {
+    outline: none;
+  }
+
+  .pg-sidebar-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: 0 var(--pg-space-3);
+    margin-bottom: 6px;
+  }
+
+  .pg-brand {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    border-radius: var(--pg-radius-sm);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-title);
+    font-weight: 600;
+  }
+
+  .pg-brand-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-surface);
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-brand-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-sidebar-close {
+    display: none;
+  }
+
+  .pg-sidebar-top {
+    flex: none;
+    padding: 0 var(--pg-space-2);
+  }
+
+  .pg-sidebar-scroll {
+    flex: 1;
+    min-height: 0;
+    padding: 2px var(--pg-space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--pg-line-hover) transparent;
+  }
+
+  .pg-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-4);
+  }
+
+  .pg-nav-title {
+    padding: 0 var(--pg-space-2) var(--pg-space-1);
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-tag);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .pg-nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pg-nav-list[data-nested] {
+    margin-top: 2px;
+    padding-inline-start: 25px;
+  }
+
+  .pg-nav-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 30px;
+    padding: 0 var(--pg-space-2);
+    border-radius: var(--pg-radius-sm);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-body);
+    line-height: 1.3;
+    transition:
+      background-color var(--pg-press) var(--pg-ease),
+      color var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-nav-link:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    .pg-nav-link:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .pg-nav-link[data-inside] {
+    color: var(--pg-text);
+  }
+
+  .pg-nav-link[aria-current] {
+    background: var(--pg-accent-soft);
+    box-shadow: inset 2px 0 0 var(--pg-accent);
+    color: var(--pg-text);
+  }
+
+  .pg-nav-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Stands in for a missing icon, only where the word is hidden. */
+  .pg-nav-initials {
+    display: none;
+    font-size: var(--pg-fs-meta);
+    font-weight: 600;
+  }
+
+  .pg-nav-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-sidebar-body:not(:first-child) {
+    margin-top: var(--pg-space-4);
+  }
+
+  .pg-sidebar-foot {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--pg-space-1);
+    margin: 0 var(--pg-space-2);
+    padding-top: var(--pg-space-2);
+    border-top: 1px solid var(--pg-line);
+  }
+
+  .pg-sidebar-foot-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 28px;
+    padding-inline-start: var(--pg-space-2);
+  }
+
+  .pg-sidebar-version {
+    margin-inline-end: auto;
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* It sits on the sidebar's edge, and shows itself when the pointer or focus comes near. */
+  .pg-sidebar-handle {
+    position: absolute;
+    top: calc((var(--pg-strip-height) - 20px) / 2);
+    inset-inline-end: -10px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: 50%;
+    background: var(--pg-surface);
+    color: var(--pg-text-muted);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-sidebar:hover > .pg-sidebar-handle,
+  .pg-sidebar-handle:focus-visible {
+    opacity: 1;
+  }
+
+  @media (pointer: coarse) {
+    .pg-nav-link {
+      min-height: var(--pg-touch);
+    }
+
+    .pg-sidebar-handle {
+      opacity: 1;
+    }
+
+    .pg-sidebar-handle::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+    }
+  }
+
+  .pg-sidebar-tip {
+    position: absolute;
+    inset-inline-start: calc(100% + 8px);
+    z-index: var(--pg-z-popup);
+    padding: 3px var(--pg-space-2);
+    border: 1px solid var(--pg-tooltip-border);
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-tooltip);
+    color: var(--pg-tooltip-text);
+    font-size: var(--pg-fs-meta);
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+
+  /* Only icons. Every word stays in the page for screen readers. */
+  .pg-shell[data-collapsed]:not([data-menu-open]) > .pg-sidebar {
+    .pg-sidebar-head {
+      padding: 0 12px;
+    }
+
+    .pg-brand-name,
+    .pg-nav-label,
+    .pg-nav-title,
+    .pg-nav-dot-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .pg-nav-group + .pg-nav-group {
+      padding-top: var(--pg-space-2);
+      border-top: 1px solid var(--pg-line);
+    }
+
+    .pg-nav {
+      gap: var(--pg-space-2);
+    }
+
+    .pg-nav-list[data-nested] {
+      padding-inline-start: 0;
+    }
+
+    .pg-nav-link {
+      justify-content: center;
+      padding: 0;
+    }
+
+    .pg-nav-initials {
+      display: block;
+    }
+
+    .pg-nav-badge {
+      position: absolute;
+      top: 0;
+      inset-inline-end: 0;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 3px;
+      background: var(--pg-page);
+      font-size: var(--pg-fs-tag);
+    }
+
+    .pg-nav-dot {
+      position: absolute;
+      top: 3px;
+      inset-inline-end: 5px;
+    }
+
+    .pg-sidebar-version {
+      display: none;
+    }
+
+    .pg-sidebar-foot-line {
+      justify-content: center;
+      padding: 0;
+    }
+  }
+
+  .pg-shell[data-layout="topbar"] > .pg-sidebar {
+    flex-direction: row;
+    align-items: center;
+    height: 52px;
+    padding: 0 max(var(--pg-gutter), env(safe-area-inset-right)) 0
+      max(var(--pg-gutter), env(safe-area-inset-left));
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--pg-line);
+
+    .pg-sidebar-head {
+      margin: 0;
+      padding: 0;
+    }
+
+    .pg-sidebar-scroll {
+      overflow: auto hidden;
+      scrollbar-width: none;
+    }
+
+    .pg-nav,
+    .pg-nav-list {
+      flex-direction: row;
+      gap: var(--pg-space-1);
+    }
+
+    .pg-nav-title,
+    .pg-sidebar-handle,
+    .pg-sidebar-version {
+      display: none;
+    }
+
+    .pg-nav-link[aria-current] {
+      box-shadow: none;
+    }
+
+    .pg-nav-label {
+      overflow: visible;
+    }
+
+    .pg-sidebar-foot {
+      flex-direction: row;
+      align-items: center;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+  }
+
+  /* A phone's top bar has room for words or icons, not both. */
+  @media (max-width: 767.98px) {
+    .pg-shell[data-layout="topbar"] .pg-nav-icon {
+      display: none;
+    }
+
+    .pg-shell[data-layout="topbar"] .pg-brand-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* The same element, so what is typed or open in it survives. */
+  @media (max-width: 767.98px) {
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"] > .pg-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: calc(var(--pg-z-drawer) + 1);
+      width: min(300px, 84vw);
+      height: auto;
+      padding-top: max(var(--pg-space-3), env(safe-area-inset-top));
+      padding-inline-start: env(safe-area-inset-left);
+      visibility: hidden;
+      transform: translateX(-100%);
+      transition:
+        transform var(--pg-move) var(--pg-ease),
+        visibility 0s var(--pg-move);
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"][data-menu-open] > .pg-sidebar {
+      visibility: visible;
+      transform: none;
+      transition: transform var(--pg-move) var(--pg-ease);
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"] .pg-sidebar-close {
+      display: block;
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"] .pg-sidebar-handle {
+      display: none;
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"] .pg-nav-link {
+      min-height: var(--pg-touch);
+    }
+  }
+
+  @media (max-width: 1023.98px) {
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"] > .pg-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: calc(var(--pg-z-drawer) + 1);
+      width: min(300px, 84vw);
+      height: auto;
+      padding-top: max(var(--pg-space-3), env(safe-area-inset-top));
+      padding-inline-start: env(safe-area-inset-left);
+      visibility: hidden;
+      transform: translateX(-100%);
+      transition:
+        transform var(--pg-move) var(--pg-ease),
+        visibility 0s var(--pg-move);
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"][data-menu-open] > .pg-sidebar {
+      visibility: visible;
+      transform: none;
+      transition: transform var(--pg-move) var(--pg-ease);
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"] .pg-sidebar-close {
+      display: block;
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"] .pg-sidebar-handle {
+      display: none;
+    }
+
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"] .pg-nav-link {
+      min-height: var(--pg-touch);
+    }
+  }
+}

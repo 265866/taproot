@@ -1,0 +1,110 @@
+@layer pergola {
+  .pg-save-bar {
+    position: sticky;
+    bottom: var(--pg-phone-bar-height);
+    z-index: var(--pg-z-sticky);
+    overflow: clip;
+  }
+
+  .pg-save-bar[data-placement="inline"] {
+    position: static;
+  }
+
+  .pg-save-bar-inside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pg-space-2) var(--pg-space-4);
+    padding: 10px 14px;
+    border-top: 1px solid var(--pg-line-strong);
+    background: var(--pg-surface);
+    animation: pg-save-bar-in var(--pg-move) var(--pg-ease);
+    transition: transform var(--pg-move) var(--pg-ease);
+  }
+
+  .pg-save-bar[data-placement="inline"] > .pg-save-bar-inside {
+    background: none;
+    animation: none;
+  }
+
+  .pg-save-bar[data-leaving] > .pg-save-bar-inside {
+    transform: translateY(100%);
+  }
+
+  @keyframes pg-save-bar-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  /*
+   * As the last thing on a page it reaches the edges and the bottom, also when the page is short.
+   * The margins undo the space that `Page` keeps there.
+   */
+  .pg-page-content > .pg-save-bar[data-placement="page"] {
+    margin: auto calc(-1 * max(var(--pg-gutter), env(safe-area-inset-right)))
+      calc(-1 * (var(--pg-save-bar-height) + var(--pg-space-7) + env(safe-area-inset-bottom)))
+      calc(-1 * max(var(--pg-gutter), env(safe-area-inset-left)));
+  }
+
+  .pg-page-content > .pg-save-bar[data-placement="page"] > .pg-save-bar-inside {
+    padding-inline: max(var(--pg-gutter), env(safe-area-inset-left))
+      max(var(--pg-gutter), env(safe-area-inset-right));
+  }
+
+  .pg-page-body[data-width="bleed"] > .pg-page-content > .pg-save-bar[data-placement="page"] {
+    margin: auto 0 calc(-1 * var(--pg-save-bar-height));
+  }
+
+  .pg-save-bar-words {
+    display: flex;
+    flex: 1 1 24ch;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pg-save-bar-status {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-save-bar-reason {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-save-bar-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    color: var(--pg-danger-text);
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-save-bar-problem {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-save-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pg-space-2);
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-save-bar-actions {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+    }
+
+    .pg-save-bar-actions > .pg-button {
+      flex: 1;
+    }
+  }
+}

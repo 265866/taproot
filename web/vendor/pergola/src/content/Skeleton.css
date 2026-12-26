@@ -1,0 +1,40 @@
+@layer pergola {
+  @keyframes pg-skeleton-show {
+    from {
+      visibility: hidden;
+    }
+  }
+
+  @keyframes pg-skeleton-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  .pg-skeleton {
+    display: block;
+    width: 100%;
+    height: 12px;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-fill);
+    animation:
+      pg-skeleton-show 150ms step-end,
+      pg-skeleton-pulse 1.6s ease-in-out 150ms infinite;
+  }
+
+  .pg-skeleton[data-round] {
+    border-radius: 50%;
+  }
+
+  .pg-skeleton-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-skeleton {
+      animation: pg-skeleton-show 150ms step-end;
+    }
+  }
+}

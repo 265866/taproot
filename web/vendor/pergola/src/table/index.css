@@ -1,0 +1,5 @@
+/* Styles of group C. One import per part. */
+@import "./DataTable.css";
+@import "./FilterBar.css";
+@import "./Pagination.css";
+@import "./SearchField.css";

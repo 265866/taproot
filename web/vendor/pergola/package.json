@@ -1,0 +1,92 @@
+{
+  "name": "pergola",
+  "version": "0.1.1",
+  "description": "One layout and one set of React parts for dashboards.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/265866/pergola.git"
+  },
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "sideEffects": [
+    "*.css",
+    "./theme-init.js"
+  ],
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./format": "./format.ts",
+    "./poll": "./poll.ts",
+    "./poll-server": "./poll-server.ts",
+    "./page": "./page.ts",
+    "./theme-check": "./theme-check.ts",
+    "./theme-script": "./theme-script.ts",
+    "./theme-init.js": "./theme-init.js",
+    "./layers.css": "./layers.css",
+    "./styles.css": "./styles.css",
+    "./theme.css": "./theme.css",
+    "./shadcn.css": "./shadcn.css",
+    "./fonts.css": "./fonts.css",
+    "./static.css": "./static.css",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "pergola-css": "./css-cli.ts",
+    "pergola-theme-check": "./theme-check-cli.ts"
+  },
+  "scripts": {
+    "gallery": "bun run gallery/serve.ts",
+    "verify": "bun run tools/verify.ts",
+    "typecheck": "bun run tools/typecheck.ts",
+    "lint": "biome ci .",
+    "format": "biome check --write .",
+    "check:css": "bun run tools/check-css.ts",
+    "check:source": "bun run tools/check-source.ts",
+    "check:package": "bun run tools/check-package.ts",
+    "check:starters": "bun run tools/check-starters.ts",
+    "check:docs": "bun run tools/check-docs.ts",
+    "check:budgets": "bun run tools/budgets.ts",
+    "count": "bun run tools/count.ts",
+    "static": "bun run tools/build-static.ts",
+    "test": "bun test tests/unit",
+    "test:browser": "PERGOLA_BROWSER=1 bun test --timeout 30000 ./tests/browser/*.browser.ts",
+    "test:popups": "bun run tests/popups/run.ts",
+    "screenshots": "bun run tools/screenshots.ts",
+    "screenshots:update": "bun run tools/screenshots.ts --update",
+    "stubs": "bun run tools/stubs.ts",
+    "bench": "bun run bench/run.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.0",
+    "@guidepup/virtual-screen-reader": "0.33.0",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14",
+    "@types/bun": "1.5.0",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "axe-core": "4.14.1",
+    "happy-dom": "21.0.4",
+    "pixelmatch": "8.0.0",
+    "playwright-core": "1.65.1",
+    "pngjs": "7.0.0",
+    "postcss": "8.5.35",
+    "quickjs-emscripten": "0.32.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "typescript-6": "npm:typescript@6.0.3",
+    "vite": "8.4.6"
+  }
+}

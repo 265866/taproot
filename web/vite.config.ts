@@ -70,6 +70,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      pergola: path.resolve(__dirname, './vendor/pergola'),
     },
   },
   css: {

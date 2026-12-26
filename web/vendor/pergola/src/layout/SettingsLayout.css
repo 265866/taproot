@@ -1,0 +1,151 @@
+@layer pergola {
+  /* It measures itself, so it is right in a page, in a rail and with the sidebar folded. */
+  .pg-settings {
+    container: pg-settings / inline-size;
+  }
+
+  .pg-settings-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pg-gap);
+  }
+
+  .pg-settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-3);
+  }
+
+  .pg-settings-group-title {
+    padding-bottom: 6px;
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-tag);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .pg-settings-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pg-settings-item {
+    max-width: 100%;
+  }
+
+  .pg-settings-link {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-2);
+    min-height: 30px;
+    padding: var(--pg-space-1) 10px;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius-sm);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-body);
+    line-height: 1.3;
+    transition:
+      background-color var(--pg-press) var(--pg-ease),
+      color var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-settings-link:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    .pg-settings-link:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .pg-settings-link[aria-current] {
+    border-color: var(--pg-accent-border);
+    background: var(--pg-accent-soft);
+    color: var(--pg-text);
+  }
+
+  .pg-settings-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+  }
+
+  .pg-settings-label {
+    overflow-wrap: anywhere;
+  }
+
+  /* What is inside goes by the width that the list leaves, not by the page's. */
+  .pg-settings-content {
+    container: pg-content / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-gap);
+    width: 100%;
+  }
+
+  .pg-settings-content[data-content="column"] {
+    max-width: 720px;
+  }
+
+  .pg-settings-content[data-content="cards"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+    align-items: start;
+  }
+
+  .pg-settings-content[data-content="cards"] > * {
+    container: pg-content / inline-size;
+  }
+
+  @container pg-settings (min-width: 720px) {
+    .pg-settings-frame[data-list] {
+      grid-template-columns: 180px minmax(0, 1fr);
+      column-gap: var(--pg-space-7);
+    }
+
+    .pg-settings-nav {
+      position: sticky;
+      top: calc(var(--pg-sticky-top) + var(--pg-gap));
+      align-self: start;
+      gap: var(--pg-space-4);
+    }
+
+    .pg-settings-group-title {
+      padding: 0 var(--pg-space-2) var(--pg-space-1);
+    }
+
+    .pg-settings-list {
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pg-settings-link {
+      padding-inline: var(--pg-space-2);
+      border: 0;
+    }
+
+    .pg-settings-link[aria-current] {
+      box-shadow: inset 2px 0 0 var(--pg-accent);
+    }
+
+    .pg-settings-link[data-nested] {
+      padding-inline-start: var(--pg-space-6);
+    }
+
+    .pg-settings-label {
+      flex: 1;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pg-settings-link {
+      min-width: var(--pg-touch);
+      min-height: var(--pg-touch);
+    }
+  }
+}

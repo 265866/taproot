@@ -1,0 +1,29 @@
+@layer pergola {
+  .pg-rail-inside {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-gap);
+  }
+
+  @media (min-width: 1192px) {
+    .pg-rail {
+      width: var(--pg-rail-width);
+      border-inline-start: 1px solid var(--pg-line);
+    }
+
+    .pg-rail[data-padding="normal"] > .pg-rail-inside {
+      padding: var(--pg-gap) var(--pg-space-5);
+    }
+
+    /* Sticky tabs are in the column beside it, so it goes as high as they do. */
+    .pg-rail[data-scroll="self"] > .pg-rail-inside {
+      --pg-rail-top: calc(var(--pg-sticky-top) - var(--pg-tabs-height));
+
+      position: sticky;
+      top: var(--pg-rail-top);
+      max-height: calc(100dvh - var(--pg-rail-top) - var(--pg-bottom-inset));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+}

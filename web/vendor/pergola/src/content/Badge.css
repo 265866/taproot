@@ -1,0 +1,91 @@
+@layer pergola {
+  .pg-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-tone-soft);
+    color: var(--pg-tone-text);
+    font-size: var(--pg-fs-small);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 16px;
+    text-align: start;
+  }
+
+  .pg-badge:not([data-tone="neutral"]) {
+    border-color: var(--pg-tone-border);
+  }
+
+  .pg-badge[data-outline] {
+    border-color: var(--pg-tone-border);
+    background: transparent;
+  }
+
+  .pg-badge[data-colored] {
+    border-color: color-mix(in srgb, var(--pg-tone) 65%, var(--pg-page));
+  }
+
+  .pg-badge[data-mono] {
+    font-family: var(--pg-font-mono);
+    font-feature-settings: "calt" 0;
+    font-variant-ligatures: none;
+  }
+
+  .pg-badge-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    height: 16px;
+  }
+
+  .pg-badge[data-colored] > .pg-badge-icon {
+    color: var(--pg-tone);
+  }
+
+  .pg-badge-text {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-badge[href],
+  .pg-badge[aria-pressed] {
+    border-color: var(--pg-line-strong);
+    cursor: pointer;
+    transition:
+      background-color var(--pg-press) var(--pg-ease),
+      border-color var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-badge[aria-pressed="true"] {
+    border-color: var(--pg-accent);
+    background: var(--pg-accent-soft);
+    color: var(--pg-text);
+  }
+
+  @media (hover: hover) {
+    .pg-badge[href]:hover,
+    .pg-badge[aria-pressed]:hover {
+      border-color: var(--pg-line-hover);
+      color: var(--pg-text);
+    }
+
+    .pg-badge[aria-pressed="true"]:hover {
+      border-color: var(--pg-accent-hover);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pg-badge[href]::after,
+    .pg-badge[aria-pressed]::after {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 22px) min(0px, calc(50% - 22px));
+    }
+  }
+}

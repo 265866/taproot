@@ -1,0 +1,199 @@
+@layer pergola {
+  :root {
+    --pg-tabs-height: 0px;
+  }
+
+  /*
+   * What sticks in the content goes under the tabs. This is the height of one line, for the first
+   * paint. The tabs then measure themselves. AppShell.css does the same for a top bar.
+   */
+  :root:has(.pg-tabs[data-sticky]) {
+    --pg-tabs-height: 38px;
+    --pg-sticky-top: calc(var(--pg-banner-height) + var(--pg-strip-height) + var(--pg-tabs-height));
+  }
+
+  .pg-tabs {
+    --pg-tabs-inset: 0px;
+
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    padding-inline: var(--pg-tabs-inset);
+    background: var(--pg-page);
+  }
+
+  .pg-tabs::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--pg-tabs-inset) 0;
+    height: 1px;
+    background: var(--pg-line-strong);
+  }
+
+  .pg-tabs[data-sticky] {
+    position: sticky;
+    top: calc(var(--pg-sticky-top) - var(--pg-tabs-height));
+    z-index: calc(var(--pg-z-sticky) + 1);
+  }
+
+  .pg-tabs[data-stuck]::after {
+    inset-inline: 0;
+  }
+
+  .pg-tabs-lead {
+    flex: 0 1 auto;
+    align-self: center;
+    max-width: 40%;
+    overflow: hidden;
+    padding-inline-end: var(--pg-space-4);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Above the line, so the current tab's mark covers it. */
+  .pg-tabs-list {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 1;
+    gap: var(--pg-space-1);
+  }
+
+  .pg-tabs[data-overflow="scroll"] > .pg-tabs-list {
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 28px;
+    scrollbar-width: none;
+  }
+
+  .pg-tabs[data-overflow="wrap"] > .pg-tabs-list {
+    flex-wrap: wrap;
+  }
+
+  .pg-tabs[data-more="start"] > .pg-tabs-list {
+    mask-image: linear-gradient(to right, transparent, black 28px);
+  }
+
+  .pg-tabs[data-more="end"] > .pg-tabs-list {
+    mask-image: linear-gradient(to left, transparent, black 28px);
+  }
+
+  .pg-tabs[data-more="both"] > .pg-tabs-list {
+    mask-image: linear-gradient(to right, transparent, black 28px calc(100% - 28px), transparent);
+  }
+
+  .pg-tabs-item {
+    display: flex;
+    flex: none;
+  }
+
+  .pg-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding-inline: 10px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-body);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-tab:focus-visible {
+    border-radius: var(--pg-radius-sm);
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    .pg-tab:hover:not([aria-disabled]) {
+      color: var(--pg-text);
+    }
+  }
+
+  .pg-tab[aria-current],
+  .pg-tab[aria-selected="true"] {
+    box-shadow: inset 0 -2px 0 var(--pg-accent);
+    color: var(--pg-text);
+  }
+
+  .pg-tab[aria-disabled] {
+    color: var(--pg-text-faint);
+    cursor: not-allowed;
+  }
+
+  .pg-tab-icon {
+    display: grid;
+    place-items: center;
+  }
+
+  .pg-tab-count {
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-tab-dirty {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--pg-warning);
+  }
+
+  .pg-tabs-reason {
+    position: absolute;
+    top: calc(100% + 4px);
+    z-index: 2;
+    max-width: 260px;
+    padding: var(--pg-space-1) var(--pg-space-2);
+    border: 1px solid var(--pg-tooltip-border);
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-tooltip);
+    color: var(--pg-tooltip-text);
+    font-size: var(--pg-fs-meta);
+    pointer-events: none;
+  }
+
+  .pg-tabs-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-gap);
+  }
+
+  .pg-tab-panel:focus-visible {
+    border-radius: var(--pg-radius-sm);
+    outline-offset: 4px;
+  }
+
+  @media (pointer: coarse) {
+    :root:has(.pg-tabs[data-sticky]) {
+      --pg-tabs-height: 44px;
+    }
+
+    .pg-tab {
+      min-width: var(--pg-touch);
+      min-height: var(--pg-touch);
+      justify-content: center;
+    }
+  }
+
+  /* The strip above the tabs says it there. Under a top bar, no strip is left to do so. */
+  @media (max-width: 767.98px) {
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"] .pg-tabs-lead {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1023.98px) {
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"] .pg-tabs-lead {
+      display: none;
+    }
+  }
+}
