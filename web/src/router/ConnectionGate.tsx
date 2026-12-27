@@ -1,13 +1,14 @@
 import { useEffect, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Button, Spinner } from 'pergola';
 import { taprootApi } from '@/services/api/taproot';
 import { useAuthStore } from '@/stores';
 import type { ConnectionFailure, ConnectionStatus, DeniedDevice } from '@/types';
 import { ClaimScreen } from './ClaimScreen';
 import { browserDeviceName } from './deviceGuess';
+import { Door } from './Door';
 import { RequestAccessScreen } from './RequestAccessScreen';
+import styles from './Door.module.scss';
 
 interface ConnectionGateViewProps {
   status: ConnectionStatus;
@@ -49,15 +50,12 @@ export function ConnectionGateView({
   // Nobody could allow a request from a device that cannot claim an unclaimed server.
   if (status === 'error' && failure === 'not_admin' && device?.unclaimed) {
     return (
-      <div className="connection-gate" role="alert">
-        <div className="connection-gate-card">
-          <h1 className="connection-gate-title">{t('connection_gate.unclaimed_title')}</h1>
-          <p className="connection-gate-body">{t('connection_gate.unclaimed_body')}</p>
-          <Button variant="secondary" onClick={onRetry}>
-            {t('connection_gate.retry')}
-          </Button>
-        </div>
-      </div>
+      <Door role="alert" title={t('connection_gate.unclaimed_title')}>
+        <p>{t('connection_gate.unclaimed_body')}</p>
+        <Button block onClick={onRetry}>
+          {t('connection_gate.retry')}
+        </Button>
+      </Door>
     );
   }
 
@@ -80,22 +78,18 @@ export function ConnectionGateView({
         ? t('connection_gate.not_admin_body_unnamed')
         : t(`connection_gate.${key}_body`);
     return (
-      <div className="connection-gate" role="alert">
-        <div className="connection-gate-card">
-          <h1 className="connection-gate-title">{t(`connection_gate.${key}_title`)}</h1>
-          <p className="connection-gate-body">{body}</p>
-          <Button variant="secondary" onClick={onRetry}>
-            {t('connection_gate.retry')}
-          </Button>
-        </div>
-      </div>
+      <Door role="alert" title={t(`connection_gate.${key}_title`)}>
+        <p>{body}</p>
+        <Button block onClick={onRetry}>
+          {t('connection_gate.retry')}
+        </Button>
+      </Door>
     );
   }
 
   return (
-    <div className="connection-gate" aria-busy="true">
-      <LoadingSpinner />
-      <span className="connection-gate-body">{t('connection_gate.connecting')}</span>
+    <div className={styles.connecting} aria-busy="true">
+      <Spinner size={18} label={t('connection_gate.connecting')} />
     </div>
   );
 }

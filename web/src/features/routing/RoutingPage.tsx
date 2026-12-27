@@ -8,11 +8,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button, Combobox, EmptyState, ErrorState, Page, SaveBar, Skeleton } from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import { AutocompleteInput } from '@/components/ui/AutocompleteInput';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Skeleton } from '@/components/ui/Skeleton';
 import {
   REFRESH_CANCELLED,
   REFRESH_OK,
@@ -20,7 +18,6 @@ import {
   useHeaderRefresh,
   type HeaderRefreshOutcome,
 } from '@/hooks/useHeaderRefresh';
-import { useRevealGroup } from '@/hooks/motion';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { buildRoutingBoard, routingApi, type RoutingApplyResult } from '@/services/api/routing';
 import { useAuthStore, useConfigStore, useNotificationStore, useThemeStore } from '@/stores';
@@ -50,7 +47,6 @@ import { memberDomId } from './format';
 import { ChangeReviewDialog } from './components/ChangeReviewDialog';
 import { PolicyPanel } from './components/PolicyPanel';
 import { ProviderModelRules } from './components/ProviderModelRules';
-import { RoutingSaveBar } from './components/RoutingSaveBar';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { TierLadder } from './components/TierLadder';
 import { WeightDialog } from './components/WeightDialog';
@@ -79,10 +75,9 @@ export function RoutingPage() {
     cooldownClock.getSnapshot,
     cooldownClock.getSnapshot
   );
-  const revealRef = useRevealGroup<HTMLDivElement>();
-  const layoutRef = useRef<HTMLDivElement>(null);
+  const frame = usePageFrame();
   const pageTransitionLayer = usePageTransitionLayer();
-  // A page sliding out must not leave its portalled save bar behind.
+  // A page sliding out must not hold room at the bottom for its save bar.
   const isCurrentLayer = pageTransitionLayer ? pageTransitionLayer.isCurrentLayer : true;
 
   const [board, setBoard] = useState<RoutingBoard | null>(null);
@@ -332,14 +327,13 @@ export function RoutingPage() {
 
   const entryControl = (
     <div className={styles.modelPicker}>
-      <AutocompleteInput
+      <Combobox
+        mode="free"
+        label={t('routing.model_placeholder')}
+        placeholder={t('routing.model_placeholder')}
         value={model}
         onChange={setModel}
-        options={modelOptions}
-        placeholder={t('routing.model_placeholder')}
-        wrapperClassName={styles.modelInput}
-        className={styles.modelField}
-        id="routing-model-preview"
+        options={modelOptions.map((option) => ({ value: option, label: option }))}
       />
       {modelProgress ? (
         <span className={styles.modelProgress} role="status">
@@ -354,29 +348,25 @@ export function RoutingPage() {
       return (
         <div className={styles.skeletons} aria-busy="true" aria-label={t('routing.loading')}>
           {[0, 1, 2].map((index) => (
-            <Skeleton key={index} height={96} />
+            <Skeleton key={index} height={88} />
           ))}
         </div>
       );
     }
     if (error !== null && !board) {
       return (
-        <EmptyState
+        <ErrorState
           title={mask(t('routing.load_failed', { message: error || t('common.unknown_error') }))}
-          action={
-            <Button variant="secondary" onClick={() => void load()}>
-              {t('routing.retry')}
-            </Button>
-          }
+          action={<Button onClick={() => void load()}>{t('routing.retry')}</Button>}
         />
       );
     }
     if (!board || !draft || !preview) return null;
     if (board.members.length === 0) {
-      return <EmptyState title={t('routing.empty_title')} description={t('routing.empty_desc')} />;
+      return <EmptyState title={t('routing.empty_title')}>{t('routing.empty_desc')}</EmptyState>;
     }
     return (
-      <div className={styles.layout} ref={layoutRef}>
+      <div className={styles.layout}>
         <section className={styles.board} aria-label={t('routing.title')}>
           <TierLadder
             members={members}
@@ -401,29 +391,13 @@ export function RoutingPage() {
   const editingMember = weightEdit ? (members.get(weightEdit.key) ?? null) : null;
 
   return (
-    <div className={styles.page} ref={revealRef}>
-      <header className={styles.header}>
-        <h1 className={styles.title} data-reveal>
-          {t('routing.title')}
-        </h1>
-      </header>
-
+    <Page {...frame}>
       {renderBody()}
-      <p className={styles.srOnly} role="status" aria-live="polite">
+      <p className="pg-sr-only" role="status" aria-live="polite">
         {moveAnnouncement}
       </p>
 
       <ProviderModelRules disableControls={!connected} />
-
-      <RoutingSaveBar
-        visible={isCurrentLayer && dirty}
-        count={plan?.changes.length ?? 0}
-        saving={saving}
-        saveDisabled={!connected}
-        onSave={() => setReviewOpen(true)}
-        onDiscard={discard}
-        layoutRef={layoutRef}
-      />
 
       {plan ? (
         <ChangeReviewDialog
@@ -447,6 +421,16 @@ export function RoutingPage() {
           onClose={() => setWeightOpen(false)}
         />
       ) : null}
-    </div>
+
+      <SaveBar
+        open={isCurrentLayer && dirty}
+        status={t('routing.dirty_count', { count: plan?.changes.length ?? 0 })}
+        saveLabel={t('routing.save')}
+        busy={saving}
+        disabledReason={connected ? undefined : t('notification.connection_required')}
+        onSave={() => setReviewOpen(true)}
+        onDiscard={discard}
+      />
+    </Page>
   );
 }

@@ -87,16 +87,17 @@ describe('setting row accessibility', () => {
       })
     );
     expect(markup).toContain('id="cfg-field-debug"');
-    const input = markup.match(/<input\b[^>]*type="checkbox"[^>]*>/)?.[0] ?? '';
-    expect(input).toContain('checked=""');
-    const id = attr(input, 'id');
+    const control = markup.match(/<button\b[^>]*role="switch"[^>]*>/)?.[0] ?? '';
+    expect(control).toContain('aria-checked="true"');
+    const id = attr(control, 'id');
     expect(id).toBeTruthy();
     expect(markup).toContain(`for="${id}"`);
-    expect(attr(input, 'aria-describedby')).toBe(`${id}-hint`);
-    expect(markup).toContain(`id="${id}-hint"`);
+    const hint = attr(control, 'aria-describedby');
+    expect(hint).toBeTruthy();
+    expect(markup).toMatch(new RegExp(`id="${hint}"[^>]*>Verbose logs<`));
   });
 
-  test('text rows put the error before the hint and flag the input invalid', () => {
+  test('text rows describe the input with both the hint and the error, and flag it invalid', () => {
     const markup = render(
       createElement(TextSetting, {
         fieldId: 'port',
@@ -112,10 +113,15 @@ describe('setting row accessibility', () => {
     const input = markup.match(/<input\b[^>]*>/)?.[0] ?? '';
     const id = attr(input, 'id');
     expect(markup).toContain(`for="${id}"`);
-    expect(attr(input, 'aria-describedby')).toBe(`${id}-error ${id}-hint`);
+    const notes = attr(input, 'aria-describedby')?.split(' ') ?? [];
+    expect(notes).toHaveLength(2);
+    for (const note of notes) {
+      expect(markup).toMatch(new RegExp(`id="${note}"[^>]*>(Listen port|Invalid port)<`));
+    }
     expect(input).toContain('aria-invalid="true"');
     expect(input).toContain('type="number"');
-    expect(input).toContain('disabled=""');
+    expect(input).toContain('aria-disabled="true"');
+    expect(input).toContain('readOnly=""');
     expect(input).not.toContain('min=');
     expect(markup).toContain('Invalid port');
   });
@@ -135,7 +141,7 @@ describe('setting row accessibility', () => {
     expect(markup).not.toContain('aria-describedby');
   });
 
-  test('select rows label the trigger button by id and by aria-labelledby', () => {
+  test('select rows label their list', () => {
     const markup = render(
       createElement(SelectSetting, {
         fieldId: 'routingStrategy',
@@ -148,13 +154,10 @@ describe('setting row accessibility', () => {
         onChange: noop,
       })
     );
-    const button = markup.match(/<button\b[^>]*aria-haspopup="listbox"[^>]*>/)?.[0] ?? '';
-    const id = attr(button, 'id');
-    expect(markup).toContain(`for="${id}"`);
-    const labelId = attr(button, 'aria-labelledby');
-    expect(labelId).toContain('routingStrategy-label');
-    expect(markup).toContain(`id="${labelId}"`);
-    expect(markup).toContain('Alpha');
+    const id = attr(markup.match(/<select\b[^>]*>/)?.[0] ?? '', 'id');
+    expect(id).toBeTruthy();
+    expect(markup).toMatch(new RegExp(`for="${id}"[^>]*>Strategy<`));
+    expect(markup).toMatch(/<option[^>]*selected=""[^>]*>Alpha</);
   });
 
   test('block rows wrap the editor in a named group and hand describedBy to it', () => {

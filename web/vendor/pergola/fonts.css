@@ -1,0 +1,132 @@
+/*
+ * The two fonts the theme names, cut small: 30 KB for English, and 21 KB more only on a page with
+ * accents. Optional. Without it, or in another script, text uses the system's font. The app's own
+ * server must send the files. `tools/build-fonts.py` writes them, and prints the ranges below.
+ */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./fonts/inter-text-8a46def3.woff2") format("woff2");
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./fonts/inter-more-6a86d739.woff2") format("woff2");
+  unicode-range:
+    U+A1-AC, U+AE-AF, U+B2-B6, U+B8-D6, U+D8-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC,
+    U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+201A, U+201E, U+2032-2033,
+    U+2039-203A, U+2044, U+2122;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./fonts/jetbrains-mono-text-1e815967.woff2") format("woff2");
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("./fonts/jetbrains-mono-more-e13c6c1b.woff2") format("woff2");
+  unicode-range:
+    U+A1-AF, U+B2-B6, U+B8-D6, U+D8-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301,
+    U+303-304, U+308-309, U+323, U+201A, U+201E, U+2032-2033, U+2039-203A, U+2044, U+2122, U+2215;
+}
+
+/*
+ * The system's fonts with the measures of the two above, drawn until those have come, so that no line
+ * moves or breaks anew. One face for each kind of width: Arial, Roboto, Menlo, Consolas. The numbers
+ * are from `tools/build-fonts.py`. Only for the letters that come first, so other scripts keep the
+ * system's own choice.
+ */
+@font-face {
+  font-family: "Inter Arial";
+  font-weight: 400 500;
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  size-adjust: 107%;
+  ascent-override: 90.5%;
+  descent-override: 21.5%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "Inter Arial";
+  font-weight: 600 900;
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arimo Bold");
+  size-adjust: 102.2%;
+  ascent-override: 94.8%;
+  descent-override: 22.5%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "Inter Roboto";
+  font-weight: 400 500;
+  src: local("Roboto");
+  size-adjust: 107.2%;
+  ascent-override: 90.4%;
+  descent-override: 21.4%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "Inter Roboto";
+  font-weight: 600 900;
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  size-adjust: 108.2%;
+  ascent-override: 89.5%;
+  descent-override: 21.3%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "JetBrains Menlo";
+  font-weight: 400 800;
+  src:
+    local("Menlo"), local("Liberation Mono"), local("DejaVu Sans Mono"), local("Roboto Mono"),
+    local("Droid Sans Mono");
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "JetBrains Consolas";
+  font-weight: 400 800;
+  src: local("Consolas");
+  size-adjust: 109.1%;
+  ascent-override: 93.5%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+  unicode-range:
+    U+20-7E, U+A0, U+B0-B1, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+20AC, U+2191, U+2193, U+2212;
+}

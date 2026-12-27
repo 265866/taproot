@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import { OAuthEditorProviderCard } from '../src/features/authFiles/components/OAuthEditorProviderCard';
 import { OAuthAliasMappingRow } from '../src/features/authFiles/components/OAuthAliasMappingRow';
-import { SecondaryScreenShell } from '../src/components/common/SecondaryScreenShell';
+import { AuthFilesOAuthModelAliasEditPage } from '../src/pages/AuthFilesOAuthModelAliasEditPage';
 import { en } from '@/i18n/resources';
+import { createApp } from './helpers/withAppRouter';
 
 const i18n = createInstance();
 await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
@@ -30,19 +32,19 @@ function renderMapping(overrides: { disabled?: boolean; canRemove?: boolean } = 
 }
 
 describe('OAuth editor UI', () => {
-  test('allows scoped toolbar styling without losing the full title or actions', () => {
-    const markup = render(
-      createElement(SecondaryScreenShell, {
-        title: 'Edit model aliases for a-long-provider-name',
-        onBack: noop,
-        topBarClassName: 'oauth-toolbar',
-        rightAction: createElement('button', null, 'Save'),
-      })
-    );
-    expect(markup).toContain('class="oauth-toolbar"');
-    expect(markup).toContain('title="Edit model aliases for a-long-provider-name"');
-    expect(markup).toContain('<button>Save</button>');
-    expect(markup).toContain('aria-label="Back"');
+  test('the bar over the editor has Back and Save, and the title is there in full', () => {
+    const page = createElement(AuthFilesOAuthModelAliasEditPage);
+    const app = createApp({ '/edit': page }, ['/edit?provider=a-long-provider-name']);
+    const markup = renderToStaticMarkup(app.element);
+    // It is the page's heading, which wraps: nothing cuts a long provider name off.
+    expect(markup).toMatch(/<h1[^>]*>(<[^>]+>)*[^<]*model alias/i);
+    const css = readFileSync('vendor/pergola/src/layout/PageHeader.css', 'utf8');
+    const title = css.match(/\.pg-page-header-line \{([^}]*)\}/)![1];
+    expect(title).toContain('overflow-wrap: anywhere');
+    expect(title).not.toMatch(/ellipsis|nowrap/);
+    const strip = markup.slice(markup.indexOf('class="pg-strip"'), markup.indexOf('<h1'));
+    expect(strip).toContain('aria-label="Back"');
+    expect(strip).toMatch(/<button[^>]*>(<[^>]+>)*Save/);
   });
 
   test('provider shortcuts expose normalized selection and an associated input label', () => {
@@ -57,9 +59,7 @@ describe('OAuth editor UI', () => {
     );
     expect(markup.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(markup.match(/aria-pressed="false"/g)).toHaveLength(2);
-    const inputId = markup.match(/<input id="([^"]+)"/)?.[1];
-    expect(inputId).toBeDefined();
-    expect(markup).toContain(`for="${inputId}"`);
+    expect(markup).toMatch(/<input[^>]*role="combobox"[^>]*aria-label="Provider"/);
     expect(markup).toContain('Custom-provider');
   });
 
@@ -73,7 +73,8 @@ describe('OAuth editor UI', () => {
         translationPrefix: 'oauth_model_alias',
       })
     );
-    expect(markup.match(/disabled=""/g)).toHaveLength(3);
+    expect(markup).toMatch(/<input[^>]*aria-disabled="true"[^>]*readonly=""/i);
+    expect(markup.match(/<button[^>]*aria-disabled="true"/g)).toHaveLength(2);
   });
 
   test('mapping fields have persistent associated labels and a contextual delete name', () => {
@@ -82,19 +83,26 @@ describe('OAuth editor UI', () => {
     expect(markup).toContain('aria-label="Delete alias mapping 2"');
     expect(markup).toContain('value="source-model"');
     expect(markup).toContain('value="client-model"');
-    for (const suffix of ['source', 'alias']) {
-      const id = markup.match(new RegExp(`<input id="([^"]+-${suffix})"`))?.[1];
+    const inputs = markup.match(/<input\b[^>]*>/g) ?? [];
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) {
+      const id = input.match(/ id="([^"]+)"/)?.[1];
       expect(id).toBeDefined();
       expect(markup).toContain(`for="${id}"`);
     }
-    expect(markup).toContain('checked=""');
+    expect(markup).toMatch(/role="switch"[^>]*aria-checked="true"/);
   });
 
   test('preserves the last-row delete guard and disabled editing state', () => {
     const lastRow = renderMapping({ canRemove: false });
-    expect(lastRow.match(/disabled=""/g)).toHaveLength(1);
+    expect(lastRow.match(/aria-disabled="true"/g)).toHaveLength(1);
+    expect(lastRow).toMatch(
+      /aria-label="Delete alias mapping 2"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Delete alias mapping 2"/
+    );
     const disabledRow = renderMapping({ disabled: true });
-    expect(disabledRow.match(/disabled=""/g)).toHaveLength(4);
+    // Both fields and Delete say so themselves; the switch sits in a disabled group.
+    expect(disabledRow.match(/aria-disabled="true"/g)).toHaveLength(3);
+    expect(disabledRow).toMatch(/<fieldset[^>]*disabled=""[^>]*>.*role="switch"/);
   });
 
   test('all four locales include editor guidance and accessible row labels', () => {

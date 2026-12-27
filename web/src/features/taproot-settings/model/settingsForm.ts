@@ -8,6 +8,20 @@ export type Validation<T> = { ok: true; update: T } | { ok: false; error: string
 
 const fail = <T>(error: string, detail?: string): Validation<T> => ({ ok: false, error, detail });
 
+/**
+ * Whether saving a form would change anything. A field that is off and spaces around a value are not
+ * saved, so they are no change. What cannot be saved as it is typed is one.
+ */
+export function changes<Form>(
+  form: Form,
+  saved: Form,
+  update: (form: Form) => Validation<unknown>
+): boolean {
+  if (JSON.stringify(form) === JSON.stringify(saved)) return false;
+  const next = update(form);
+  return !next.ok || JSON.stringify(next) !== JSON.stringify(update(saved));
+}
+
 // ---- Request log retention -------------------------------------------------------------------
 
 const SIZE_UNITS: Record<string, number> = {

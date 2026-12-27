@@ -1,0 +1,91 @@
+@layer pergola {
+  /* It lays itself out by its own width, so it also fits a rail or a dialog. */
+  .pg-filters {
+    container: pg-filters / inline-size;
+  }
+
+  .pg-filters:focus-visible {
+    outline: none;
+  }
+
+  .pg-filters[data-look="flush"] {
+    padding: var(--pg-space-2) 12px;
+    border-bottom: 1px solid var(--pg-line);
+  }
+
+  .pg-filters-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2) var(--pg-space-3);
+  }
+
+  .pg-filters-search {
+    flex: 1 1 220px;
+    max-width: 380px;
+  }
+
+  .pg-filters-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-filters-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-1) var(--pg-space-2);
+    min-height: var(--pg-control-sm);
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-filters-result[data-empty] {
+    position: absolute;
+  }
+
+  .pg-filters-count {
+    margin-inline-start: 6px;
+    color: var(--pg-text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-filters-action {
+    margin-inline-start: auto;
+  }
+
+  @container pg-filters (width < 600px) {
+    .pg-filters-line {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .pg-filters-action {
+      order: -1;
+      margin-inline-start: 0;
+    }
+
+    .pg-filters-search {
+      flex: none;
+      max-width: none;
+    }
+
+    .pg-filters-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* A choice with all its options in view needs the whole line. */
+    .pg-filters-controls > :is([role="radiogroup"], :has([role="radiogroup"], [aria-current])),
+    .pg-filters-controls > :only-child {
+      grid-column: 1 / -1;
+    }
+
+    .pg-filters-result {
+      justify-content: space-between;
+    }
+  }
+}

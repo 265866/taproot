@@ -70,6 +70,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      pergola: path.resolve(__dirname, './vendor/pergola'),
     },
   },
   css: {
@@ -86,10 +87,27 @@ export default defineConfig({
   build: {
     target: 'es2020',
     outDir: 'dist',
-    // Icons stay inlined in the chunks that use them; only hashed JS and CSS files are emitted.
-    assetsInlineLimit: 100000000,
+    // Icons stay inlined in the chunks that use them; only hashed JS, CSS, and font files are emitted.
+    assetsInlineLimit: (file) => !file.endsWith('.woff2'),
     chunkSizeWarningLimit: 100000000,
     // One stylesheet, loaded with the page, so a lazy page never renders unstyled.
     cssCodeSplit: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Small shared modules would each be a file, and over plain HTTP a browser fetches six at a time.
+          groups: [
+            { name: 'react', test: /node_modules\/(?:react|react-dom|scheduler)\//, priority: 3 },
+            {
+              // What Pergola itself loads later, such as the guard of its toasts, stays a file of its own.
+              name: (id, build) => (build.getModuleInfo(id)?.importers.length ? 'pergola' : null),
+              test: /vendor\/pergola\//,
+              priority: 2,
+            },
+            { name: 'shared', test: /\/src\//, minShareCount: 3, priority: 1 },
+          ],
+        },
+      },
+    },
   },
 });

@@ -1,0 +1,165 @@
+/*
+ * Running text and plain tables, for pages written by hand or made from Markdown. It is only in
+ * static.css. Inside `pg-prose` it styles elements that have no class, and those alone, so whatever has one
+ * keeps its own looks.
+ */
+@layer pergola {
+  .pg-prose {
+    max-width: 72ch;
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  /* The page itself: in the middle, and off the edges of a phone. */
+  .pg-prose[data-page] {
+    box-sizing: content-box;
+    margin-inline: auto;
+    padding: var(--pg-space-6) max(var(--pg-gutter), env(safe-area-inset-left));
+  }
+
+  :where(.pg-prose)
+    :where(h1, h2, h3, h4, p, ul, ol, dl, pre, blockquote, table, figure):not([class]) {
+    margin: 0.85em 0 0;
+  }
+
+  :where(.pg-prose) :where(h1, h2, h3, h4):not([class]) {
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  :where(.pg-prose) :where(h1):not([class]) {
+    font-size: var(--pg-fs-page);
+    line-height: var(--pg-lh-tight);
+    letter-spacing: -0.015em;
+  }
+
+  :where(.pg-prose) :where(h2):not([class]) {
+    margin-top: 1.9em;
+    font-size: var(--pg-fs-title);
+  }
+
+  :where(.pg-prose) :where(h3, h4):not([class]) {
+    margin-top: 1.5em;
+  }
+
+  .pg-prose > :first-child:not([class]) {
+    margin-top: 0;
+  }
+
+  :where(.pg-prose) :where(ul, ol):not([class]) {
+    padding-inline-start: 1.6em;
+  }
+
+  :where(.pg-prose) :where(li, dd, li > ul, li > ol):not([class]) {
+    margin: 0.3em 0 0;
+  }
+
+  :where(.pg-prose) :where(li):not([class])::marker {
+    color: var(--pg-text-faint);
+  }
+
+  :where(.pg-prose) :where(dt):not([class]) {
+    margin-top: 0.85em;
+    font-weight: 600;
+  }
+
+  :where(.pg-prose) :where(a):not([class]) {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+
+  :where(.pg-prose) :where(a, summary):not([class]):focus-visible {
+    border-radius: var(--pg-radius-sm);
+    outline: 2px solid var(--pg-focus);
+    outline-offset: 2px;
+  }
+
+  :where(.pg-prose) :where(code, kbd, samp, pre):not([class]) {
+    font-family: var(--pg-font-mono);
+    font-size: 0.94em;
+    font-variant-ligatures: none;
+  }
+
+  :where(.pg-prose) :where(code, kbd, samp):not([class]) {
+    padding: 1px 4px;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-fill);
+    box-decoration-break: clone;
+  }
+
+  :where(.pg-prose) :where(pre):not([class]) {
+    overflow: auto;
+    padding: 10px 12px;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-band);
+    line-height: 1.55;
+    overflow-wrap: normal;
+  }
+
+  :where(.pg-prose) :where(pre:not([class]) > code):not([class]) {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  :where(.pg-prose) :where(blockquote):not([class]) {
+    padding-inline-start: var(--pg-space-3);
+    border-inline-start: 2px solid var(--pg-line-hover);
+    color: var(--pg-text-muted);
+  }
+
+  :where(.pg-prose) :where(hr):not([class]) {
+    margin: 1.9em 0 0;
+    border: 0;
+    border-top: 1px solid var(--pg-line);
+  }
+
+  :where(.pg-prose) :where(img):not([class]) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  :where(.pg-prose) :where(table):not([class]) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--pg-fs-table);
+  }
+
+  :where(.pg-prose) :where(caption):not([class]) {
+    padding-bottom: 6px;
+    color: var(--pg-text-muted);
+    text-align: start;
+  }
+
+  :where(.pg-prose) :where(th, td):not([class]) {
+    padding: 7px 0 7px var(--pg-space-3);
+    border-bottom: 1px solid var(--pg-line);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  :where(.pg-prose) :where(th, td):not([class]):first-child {
+    padding-inline-start: 0;
+  }
+
+  :where(.pg-prose) :where(thead th):not([class]) {
+    border-bottom-color: var(--pg-line-hover);
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-small);
+    font-weight: 400;
+  }
+
+  :where(.pg-prose) :where(tbody th):not([class]) {
+    font-weight: 500;
+  }
+
+  /* Around a wide table. It scrolls by itself then, and no word is broken to make it fit. */
+  .pg-prose-wide {
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+}

@@ -1,0 +1,128 @@
+@layer pergola {
+  .pg-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .pg-field[data-width="sm"] {
+    max-width: 160px;
+  }
+
+  .pg-field[data-width="md"] {
+    max-width: 280px;
+  }
+
+  .pg-field[data-width="lg"] {
+    max-width: 440px;
+  }
+
+  .pg-field-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+  }
+
+  .pg-field-label {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-table);
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-field-required {
+    color: var(--pg-danger-text);
+  }
+
+  .pg-field-optional {
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-field-tag {
+    padding: 0 5px;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-fill);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-tag);
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .pg-field-action {
+    margin-inline-start: auto;
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-field-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    line-height: 1.4;
+  }
+
+  .pg-field-notes[data-reserve] {
+    min-height: calc(1.4 * var(--pg-fs-meta));
+  }
+
+  .pg-field-hint,
+  .pg-field-error,
+  .pg-field-warning {
+    font-size: var(--pg-fs-meta);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-field-hint {
+    color: var(--pg-text-muted);
+  }
+
+  .pg-field-error {
+    color: var(--pg-danger-text);
+  }
+
+  .pg-field-warning {
+    color: var(--pg-warning-text);
+  }
+
+  .pg-fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-fieldset-legend {
+    margin-bottom: var(--pg-space-2);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-fieldset-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-3);
+  }
+
+  .pg-fieldset[data-direction="row"] > .pg-fieldset-fields {
+    flex-flow: row wrap;
+  }
+
+  .pg-fieldset[data-direction="row"] > .pg-fieldset-fields > .pg-field {
+    flex: 1 1 160px;
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-fieldset[data-direction="row"] > .pg-fieldset-fields {
+      flex-direction: column;
+    }
+
+    .pg-fieldset[data-direction="row"] > .pg-fieldset-fields > .pg-field {
+      flex: none;
+    }
+  }
+}

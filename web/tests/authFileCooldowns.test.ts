@@ -208,11 +208,9 @@ describe('cooldown section rendering', () => {
     expect(render(normalize(null))).toContain(i18n.t('auth_files.cooldown_unknown'));
   });
 
-  test('offers native keyboard-accessible disclosure with scope, reason and deadline', () => {
+  test('offers a keyboard-accessible disclosure with scope, reason and deadline', () => {
     const markup = render(snapshot);
-    expect(markup).toContain('<details');
-    expect(markup).toContain('<summary');
-    expect(markup).not.toContain(' open=""');
+    expect(markup).toMatch(/<button[^>]*aria-expanded="false"/);
     expect(markup).toContain('model-a');
     expect(markup).toContain(i18n.t('auth_files.cooldown_reason_quota'));
     expect(markup).toContain('429');
@@ -227,11 +225,11 @@ describe('cooldown section rendering', () => {
     expect(available).toContain(i18n.t('auth_files.cooldown_reset_button'));
     // React escapes the apostrophe in the English hint attribute.
     expect(available).toContain(i18n.t('auth_files.cooldown_reset_hint').replace(/'/g, '&#x27;'));
-    expect(available).not.toContain('disabled=""');
+    expect(available).not.toContain('aria-disabled');
 
     const pending = render(snapshot, { onReset: () => {}, resetting: true });
-    expect(pending).toContain('disabled=""');
-    expect(pending).toContain('loading-spinner');
+    expect(pending).toContain('aria-disabled="true"');
+    expect(pending).toContain('aria-busy="true"');
   });
 
   test('shows elapsed / refresh confirmation and safely escapes model keys', () => {

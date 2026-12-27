@@ -1,0 +1,123 @@
+/*
+ * Also part of static.css, for sign-in pages without JavaScript. Everything the markup needs is
+ * here or in the other files that static.css is made of, and no rule waits for an attribute that
+ * only React sets.
+ */
+@layer pergola {
+  .pg-sign-in {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pg-space-4);
+    min-height: 100dvh;
+    padding: max(var(--pg-space-6), env(safe-area-inset-top)) var(--pg-gutter)
+      max(var(--pg-space-6), env(safe-area-inset-bottom));
+  }
+
+  .pg-sign-in:focus-visible,
+  .pg-sign-in-title:focus-visible {
+    outline: none;
+  }
+
+  /* Margins center it, because centering by the box around it would cut off the top of a tall one. */
+  .pg-sign-in-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-4);
+    width: 100%;
+    max-width: 380px;
+    margin-top: auto;
+    padding: var(--pg-space-6);
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-surface);
+  }
+
+  .pg-sign-in > :last-child {
+    margin-bottom: auto;
+  }
+
+  .pg-sign-in-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-title);
+    font-weight: 600;
+  }
+
+  .pg-sign-in-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-page);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-sign-in-name {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-sign-in-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-headline);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: var(--pg-lh-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-sign-in-body {
+    color: var(--pg-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-sign-in-title + .pg-sign-in-body {
+    margin-top: calc(var(--pg-space-2) * -1);
+  }
+
+  .pg-sign-in-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-4);
+  }
+
+  .pg-sign-in-waiting {
+    display: flex;
+    align-items: center;
+    min-height: var(--pg-control);
+    color: var(--pg-text-muted);
+  }
+
+  .pg-sign-in-footer {
+    max-width: 380px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* At the top on a phone, where the keyboard does not reach. */
+  @media (max-width: 767.98px) {
+    .pg-sign-in {
+      align-items: stretch;
+    }
+
+    .pg-sign-in-card,
+    .pg-sign-in-footer {
+      max-width: none;
+    }
+
+    .pg-sign-in-card {
+      margin-top: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+  }
+}

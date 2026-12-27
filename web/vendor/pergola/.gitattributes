@@ -1,0 +1,20 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+bun.lock linguist-generated
+static.css linguist-generated
+
+# GitHub builds the archive that `bun add github:...` downloads. Keep it to what apps use.
+/.github export-ignore
+/gallery export-ignore
+/tests export-ignore
+/tools export-ignore
+/contract export-ignore
+/CONTRACT.md export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/biome.json export-ignore
+/bunfig.toml export-ignore
+/bun.lock export-ignore
+/tsconfig.json export-ignore
+/bench export-ignore

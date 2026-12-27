@@ -1,0 +1,23 @@
+@layer pergola {
+  .pg-skip-link {
+    position: fixed;
+    top: var(--pg-space-2);
+    inset-inline-start: var(--pg-space-2);
+    z-index: var(--pg-z-toast);
+    padding: var(--pg-space-2) var(--pg-space-3);
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-surface);
+    color: var(--pg-text);
+    font-weight: 600;
+  }
+
+  .pg-skip-link:not(:focus) {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+    padding: 0;
+  }
+}

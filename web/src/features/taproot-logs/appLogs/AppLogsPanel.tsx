@@ -1,29 +1,36 @@
 import { useDeferredValue, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, SetStateAction } from 'react';
+import type {
+  Dispatch,
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
+  SetStateAction,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { lockScroll, unlockScroll } from '@/components/ui/scrollLock';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Button,
+  Callout,
+  Dialog,
+  EmptyState,
+  IconButton,
+  IconClock,
   IconCopy,
-  IconCode,
   IconDownload,
   IconEye,
-  IconEyeOff,
-  IconMaximize2,
-  IconMinimize2,
-  IconRefreshCw,
-  IconSearch,
-  IconSlidersHorizontal,
-  IconTimer,
-  IconTrash2,
-  IconX,
-} from '@/components/ui/icons';
+  IconFilter,
+  IconRefresh,
+  IconTrash,
+  LinkButton,
+  List,
+  ListRow,
+  SearchField,
+  Section,
+  SegmentedControl,
+  Select,
+  Switch,
+  isLayerOpen,
+} from 'pergola';
+import { IconMaximize2, IconMinimize2 } from '@/components/icons';
 import { REFRESH_STARTED, outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
@@ -35,11 +42,11 @@ import { taprootApi } from '@/services/api/taproot';
 import { ROUTES } from '@/router/routes';
 import { INITIAL_VISIBLE_LINES, formatUtcOffset } from './model/logBuffer';
 import { useLogStream } from './hooks/useLogStream';
+import { lockScroll, unlockScroll } from './scrollLock';
 import { copyToClipboard } from '@/utils/clipboard';
 import { getErrorMessage } from '@/utils/helpers';
 import { downloadBlob } from '@/utils/download';
 import { createLogParserCache, searchLogEntries, filterLogEntries } from './model/logSelectors';
-import { Select } from '@/components/ui/Select';
 import { formatUnixTimestamp } from '@/utils/format';
 import { MANAGEMENT_API_PREFIX } from '@/utils/constants';
 import { decodeUrlValue, encodeUrlValue } from '@/utils/urlValue';
@@ -50,6 +57,7 @@ import { createFullscreenScrollLock, shouldExitLogFullscreen } from './model/log
 import { useLogFilters } from './hooks/useLogFilters';
 import { isNearBottom, useLogScroller } from './hooks/useLogScroller';
 import styles from './AppLogsPanel.module.scss';
+import tableLink from '@/features/taproot-usage/tableLink.module.scss';
 
 const INITIAL_DISPLAY_LINES = INITIAL_VISIBLE_LINES;
 
@@ -91,6 +99,10 @@ export function AppLogsPanel() {
     decodeUrlValue(params.get(LOG_SEARCH_PARAM) ?? '')
   );
   const searchField = useMaskableField(searchQuery);
+  const { masked: searchMasked, autoFocus: focusSearch } = searchField;
+  useEffect(() => {
+    if (!searchMasked && focusSearch) searchRef.current?.focus();
+  }, [searchMasked, focusSearch]);
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const urlSearch = params.get(LOG_SEARCH_PARAM) ?? '';
   useEffect(() => {
@@ -139,6 +151,8 @@ export function AppLogsPanel() {
     errors: createLogRequestGuard(),
     viewer: createLogRequestGuard(),
   }));
+  const searchRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRoomBelow<HTMLDivElement>();
 
   const {
     logBuffer,
@@ -342,7 +356,6 @@ export function AppLogsPanel() {
   );
 
   const filters = useLogFilters({ parsedLines: parsedSearchLines });
-  const structuredFiltersPanelId = 'logs-structured-filters';
   const structuredFilterCount =
     filters.methodFilters.length + filters.statusFilters.length + filters.pathFilters.length;
 
@@ -465,7 +478,7 @@ export function AppLogsPanel() {
     fullscreenScrollLock.acquire();
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (!shouldExitLogFullscreen(event, !!document.querySelector('.modal-overlay'))) return;
+      if (!shouldExitLogFullscreen(event, isLayerOpen())) return;
       setFullscreenLogs(false);
     };
 
@@ -479,49 +492,40 @@ export function AppLogsPanel() {
 
   return (
     <div className={styles.container}>
-      <header className={styles.pageHeader}>
-        <div className={styles.tabBar} role="group" aria-label={t('taproot_logs.app.title')}>
-          <button
-            type="button"
-            className={`${styles.tabItem} ${activeTab === 'logs' ? styles.tabActive : ''}`}
-            aria-pressed={activeTab === 'logs'}
-            onClick={() => setActiveTab('logs')}
-          >
-            {t('taproot_logs.app.log_content')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.tabItem} ${activeTab === 'errors' ? styles.tabActive : ''}`}
-            aria-pressed={activeTab === 'errors'}
-            onClick={() => {
-              setFullscreenLogs(false);
-              setActiveTab('errors');
-            }}
-          >
-            {t('taproot_logs.app.error_logs_modal_title')}
-          </button>
-        </div>
-      </header>
+      <div className={styles.views}>
+        <SegmentedControl<TabType>
+          label={t('taproot_logs.app.title')}
+          value={activeTab}
+          onChange={(next) => {
+            if (next === 'errors') setFullscreenLogs(false);
+            setActiveTab(next);
+          }}
+          options={[
+            { value: 'logs', label: t('taproot_logs.app.log_content') },
+            { value: 'errors', label: t('taproot_logs.app.error_logs_modal_title') },
+          ]}
+        />
+      </div>
 
-      <div className={styles.content}>
+      <div ref={contentRef} className={styles.content}>
         {activeTab === 'logs' && (
-          <Card
+          <div
             className={[styles.logCard, fullscreenLogs ? styles.logCardFullscreen : '']
               .filter(Boolean)
               .join(' ')}
           >
-            {showFileLoggingRequired && (
-              <div className="status-badge warning">
-                {t(
-                  cpaNeedsFileLogging
-                    ? 'taproot_logs.app.cpa_file_logging_required'
-                    : 'taproot_logs.app.file_logging_required'
+            {(showFileLoggingRequired || error) && (
+              <div className={styles.problems}>
+                {showFileLoggingRequired && (
+                  <Callout tone="warning">
+                    {t(
+                      cpaNeedsFileLogging
+                        ? 'taproot_logs.app.cpa_file_logging_required'
+                        : 'taproot_logs.app.file_logging_required'
+                    )}
+                  </Callout>
                 )}
-              </div>
-            )}
-            {error && (
-              <div className="error-box" role="alert">
-                {mask(error)}
+                {error && <Callout tone="danger">{mask(error)}</Callout>}
               </div>
             )}
             <footer className={styles.statusBar}>
@@ -557,26 +561,15 @@ export function AppLogsPanel() {
               </div>
             </footer>
             <div className={styles.notices}>
-              {wasReset && (
-                <div className="hint" role="status">
-                  {t('taproot_logs.app.cursor_reset_notice')}
-                </div>
-              )}
-              {historyEvicted && (
-                <div className="hint" role="status">
-                  {t('taproot_logs.app.history_evicted')}
-                </div>
-              )}
+              {wasReset && <div role="status">{t('taproot_logs.app.cursor_reset_notice')}</div>}
+              {historyEvicted && <div role="status">{t('taproot_logs.app.history_evicted')}</div>}
             </div>
             {!isFollowing && (
-              <Button
-                className={styles.followButton}
-                variant="secondary"
-                size="sm"
-                onClick={resumeFollowing}
-              >
-                {t('taproot_logs.app.resume_following', { count: pendingLines })}
-              </Button>
+              <div className={styles.follow}>
+                <Button size="sm" onClick={resumeFollowing}>
+                  {t('taproot_logs.app.resume_following', { count: pendingLines })}
+                </Button>
+              </div>
             )}
 
             <div className={styles.filters}>
@@ -588,38 +581,21 @@ export function AppLogsPanel() {
                     onClear={searchField.clearToInput(() => setSearchQuery(''))}
                   />
                 ) : (
-                  <Input
-                    autoFocus={searchField.autoFocus}
+                  <SearchField
+                    ref={searchRef}
+                    size="sm"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t('taproot_logs.app.search_placeholder')}
-                    aria-label={t('taproot_logs.app.search_placeholder')}
-                    className={styles.searchInput}
-                    rightElement={
-                      searchQuery ? (
-                        <button
-                          type="button"
-                          className={styles.searchClear}
-                          {...searchField.clearButtonProps(() => setSearchQuery(''))}
-                          title={t('taproot_logs.app.clear_search')}
-                          aria-label={t('taproot_logs.app.clear_search')}
-                        >
-                          <IconX size={16} />
-                        </button>
-                      ) : (
-                        <IconSearch size={16} className={styles.searchIcon} />
-                      )
-                    }
+                    onChange={setSearchQuery}
+                    label={t('taproot_logs.app.search_placeholder')}
                   />
                 )}
               </div>
 
               <Select
-                className={styles.levelSelect}
-                fullWidth={false}
+                size="sm"
                 value={levelFilter}
                 onChange={setLevelFilter}
-                ariaLabel={t('taproot_logs.app.level_filter')}
+                label={t('taproot_logs.app.level_filter')}
                 options={[
                   { value: '', label: t('taproot_logs.app.all_levels') },
                   ...['trace', 'debug', 'info', 'warn', 'error', 'fatal'].map((level) => ({
@@ -628,250 +604,161 @@ export function AppLogsPanel() {
                   })),
                 ]}
               />
-              <div className={styles.filterPanelHeader}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className={styles.filterPanelToggle}
-                  onClick={() => setStructuredFiltersExpanded((prev) => !prev)}
-                  aria-haspopup="dialog"
-                  aria-label={t('taproot_logs.app.filter_panel_title')}
-                  title={t('taproot_logs.app.filter_panel_title')}
-                >
-                  <span className={styles.filterPanelButtonContent}>
-                    <IconSlidersHorizontal size={16} />
-                    <span className={styles.filterPanelLabel}>
-                      {t('taproot_logs.app.filter_panel_title')}
-                    </span>
-                    {structuredFilterCount > 0 && (
-                      <span className={styles.filterPanelCount}>
-                        {t('taproot_logs.app.filter_panel_active_count', {
-                          count: structuredFilterCount,
-                        })}
-                      </span>
-                    )}
-                  </span>
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                icon={<IconFilter size={14} />}
+                onClick={() => setStructuredFiltersExpanded((prev) => !prev)}
+                aria-haspopup="dialog"
+                aria-label={t('taproot_logs.app.filter_panel_title')}
+              >
+                {t('taproot_logs.app.filter_panel_title')}
+                {structuredFilterCount > 0 &&
+                  ` · ${t('taproot_logs.app.filter_panel_active_count', {
+                    count: structuredFilterCount,
+                  })}`}
+              </Button>
 
-              <Modal
+              <Dialog
                 open={structuredFiltersExpanded}
                 onClose={() => setStructuredFiltersExpanded(false)}
+                closeOnOutside
+                size="lg"
                 title={t('taproot_logs.app.filter_panel_title')}
-                width={640}
                 footer={
-                  <Button variant="secondary" onClick={() => setStructuredFiltersExpanded(false)}>
+                  <Button onClick={() => setStructuredFiltersExpanded(false)}>
                     {t('common.close')}
                   </Button>
                 }
               >
-                <div id={structuredFiltersPanelId} className={styles.structuredFilters}>
-                  <div className={styles.filterChipGroup}>
-                    <span className={styles.filterChipLabel}>
-                      {t('taproot_logs.app.filter_method')}
-                    </span>
-                    <div className={styles.filterChipList}>
-                      {HTTP_METHODS.map((method) => {
-                        const active = filters.methodFilters.includes(method);
-                        const count = filters.methodCounts[method] ?? 0;
-                        return (
-                          <button
-                            key={method}
-                            type="button"
-                            className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
-                            onClick={() => filters.toggleMethodFilter(method)}
-                            disabled={count === 0 && !active}
-                            aria-pressed={active}
-                          >
-                            {method} ({count})
-                          </button>
-                        );
-                      })}
-                    </div>
+                <div className={styles.options}>
+                  <FilterChips label={t('taproot_logs.app.filter_method')}>
+                    {HTTP_METHODS.map((method) => (
+                      <FilterChip
+                        key={method}
+                        label={method}
+                        count={filters.methodCounts[method] ?? 0}
+                        on={filters.methodFilters.includes(method)}
+                        onToggle={() => filters.toggleMethodFilter(method)}
+                      />
+                    ))}
+                  </FilterChips>
+                  <FilterChips label={t('taproot_logs.app.filter_status')}>
+                    {STATUS_GROUPS.map((group) => (
+                      <FilterChip
+                        key={group}
+                        label={t(`taproot_logs.app.filter_status_${group}`)}
+                        count={filters.statusCounts[group] ?? 0}
+                        on={filters.statusFilters.includes(group)}
+                        onToggle={() => filters.toggleStatusFilter(group)}
+                      />
+                    ))}
+                  </FilterChips>
+                  <FilterChips label={t('taproot_logs.app.filter_path')}>
+                    {filters.pathOptions.length === 0 ? (
+                      <span>{t('taproot_logs.app.filter_path_empty')}</span>
+                    ) : (
+                      filters.pathOptions.map(({ path, count }) => (
+                        <FilterChip
+                          key={path}
+                          label={mask(path)}
+                          count={count}
+                          on={filters.pathFilters.includes(path)}
+                          onToggle={() => filters.togglePathFilter(path)}
+                        />
+                      ))
+                    )}
+                  </FilterChips>
+                  <div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={filters.clearStructuredFilters}
+                      disabled={!filters.hasStructuredFilters}
+                    >
+                      {t('taproot_logs.app.clear_filters')}
+                    </Button>
                   </div>
-
-                  <div className={styles.filterChipGroup}>
-                    <span className={styles.filterChipLabel}>
-                      {t('taproot_logs.app.filter_status')}
-                    </span>
-                    <div className={styles.filterChipList}>
-                      {STATUS_GROUPS.map((statusGroup) => {
-                        const active = filters.statusFilters.includes(statusGroup);
-                        const count = filters.statusCounts[statusGroup] ?? 0;
-                        return (
-                          <button
-                            key={statusGroup}
-                            type="button"
-                            className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
-                            onClick={() => filters.toggleStatusFilter(statusGroup)}
-                            disabled={count === 0 && !active}
-                            aria-pressed={active}
-                          >
-                            {t(`taproot_logs.app.filter_status_${statusGroup}`)} ({count})
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className={styles.filterChipGroup}>
-                    <span className={styles.filterChipLabel}>
-                      {t('taproot_logs.app.filter_path')}
-                    </span>
-                    <div className={styles.filterChipList}>
-                      {filters.pathOptions.length === 0 ? (
-                        <span className={styles.filterChipHint}>
-                          {t('taproot_logs.app.filter_path_empty')}
-                        </span>
-                      ) : (
-                        filters.pathOptions.map(({ path, count }) => {
-                          const active = filters.pathFilters.includes(path);
-                          return (
-                            <button
-                              key={path}
-                              type="button"
-                              className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
-                              onClick={() => filters.togglePathFilter(path)}
-                              aria-pressed={active}
-                              title={mask(path)}
-                            >
-                              {mask(path)} ({count})
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-
-                  <Button
-                    variant="ghost"
+                  <Switch
                     size="sm"
-                    onClick={filters.clearStructuredFilters}
-                    disabled={!filters.hasStructuredFilters}
-                  >
-                    {t('taproot_logs.app.clear_filters')}
-                  </Button>
-                </div>
-
-                <div className={styles.displayOptions}>
-                  <ToggleSwitch
                     checked={wrapLogs}
                     onChange={setWrapLogs}
                     label={t('taproot_logs.app.wrap_lines')}
                   />
-                  <ToggleSwitch
+                  <Switch
+                    size="sm"
                     checked={hideManagementLogs}
                     onChange={setHideManagementLogs}
-                    label={
-                      <span className={styles.switchLabel}>
-                        <IconEyeOff size={16} />
-                        {t('taproot_logs.app.hide_management_logs', {
-                          prefix: MANAGEMENT_API_PREFIX,
-                        })}
-                      </span>
-                    }
+                    label={t('taproot_logs.app.hide_management_logs', {
+                      prefix: MANAGEMENT_API_PREFIX,
+                    })}
                   />
-
-                  <ToggleSwitch
+                  <Switch
+                    size="sm"
                     checked={showRawLogs}
                     onChange={setShowRawLogs}
-                    label={
-                      <span
-                        className={styles.switchLabel}
-                        title={t('taproot_logs.app.show_raw_logs_hint', {
-                          defaultValue: 'Show original log text for easier multi-line copy',
-                        })}
-                      >
-                        <IconCode size={16} />
-                        {t('taproot_logs.app.show_raw_logs', { defaultValue: 'Show raw logs' })}
-                      </span>
-                    }
+                    label={t('taproot_logs.app.show_raw_logs', { defaultValue: 'Show raw logs' })}
+                    description={t('taproot_logs.app.show_raw_logs_hint', {
+                      defaultValue: 'Show original log text for easier multi-line copy',
+                    })}
                   />
                 </div>
-              </Modal>
+              </Dialog>
 
               <div className={styles.toolbar}>
-                <Button
+                <IconButton
                   variant="secondary"
                   size="sm"
-                  onClick={() => loadLogs(false)}
+                  label={t('taproot_logs.app.refresh_button')}
+                  icon={<IconRefresh size={14} />}
+                  onClick={() => void loadLogs(false)}
                   disabled={refreshDisabled}
-                  className={styles.actionButton}
-                  title={t('taproot_logs.app.refresh_button')}
-                  aria-label={t('taproot_logs.app.refresh_button')}
-                >
-                  <IconRefreshCw size={16} />
-                </Button>
-                <Button
+                />
+                <IconButton
                   variant="secondary"
                   size="sm"
-                  className={styles.actionButton}
-                  aria-pressed={autoRefresh}
-                  aria-label={t('taproot_logs.app.reading_enabled')}
-                  title={t('taproot_logs.app.reading_enabled')}
+                  label={t('taproot_logs.app.reading_enabled')}
+                  icon={<IconClock size={14} />}
+                  pressed={autoRefresh}
                   onClick={() => setAutoRefresh(!autoRefresh)}
                   disabled={autoRefreshDisabled}
-                >
-                  <IconTimer size={16} />
-                </Button>
-                <Button
+                />
+                <IconButton
                   variant="secondary"
                   size="sm"
+                  label={t('taproot_logs.app.download_cached')}
+                  icon={<IconDownload size={14} />}
                   onClick={downloadLogs}
                   disabled={logBuffer.buffer.length === 0}
-                  className={styles.actionButton}
-                  title={t('taproot_logs.app.download_cached')}
-                  aria-label={t('taproot_logs.app.download_cached')}
-                >
-                  <IconDownload size={16} />
-                </Button>
-                <Button
-                  variant="ghost"
+                />
+                <IconButton
                   size="sm"
+                  label={t('taproot_logs.app.clear_button')}
+                  icon={<IconTrash size={14} />}
                   onClick={clearLogs}
                   disabled={clearDisabled}
-                  className={styles.actionButton}
-                  title={t('taproot_logs.app.clear_button')}
-                  aria-label={t('taproot_logs.app.clear_button')}
-                >
-                  <IconTrash2 size={16} />
-                </Button>
-                <Button
+                />
+                <IconButton
                   variant="secondary"
                   size="sm"
+                  label={t(
+                    fullscreenLogs
+                      ? 'taproot_logs.app.exit_fullscreen_button'
+                      : 'taproot_logs.app.fullscreen_button'
+                  )}
+                  icon={fullscreenLogs ? <IconMinimize2 size={14} /> : <IconMaximize2 size={14} />}
+                  pressed={fullscreenLogs}
                   onClick={() => fullscreenScrollLock.set(!fullscreenLogs, setFullscreenLogs)}
-                  className={styles.actionButton}
-                  aria-pressed={fullscreenLogs}
-                  aria-label={
-                    fullscreenLogs
-                      ? t('taproot_logs.app.exit_fullscreen_button')
-                      : t('taproot_logs.app.fullscreen_button')
-                  }
-                  title={
-                    fullscreenLogs
-                      ? t('taproot_logs.app.exit_fullscreen_button')
-                      : t('taproot_logs.app.fullscreen_button')
-                  }
-                >
-                  <span className={styles.buttonContent}>
-                    {fullscreenLogs ? <IconMinimize2 size={16} /> : <IconMaximize2 size={16} />}
-                  </span>
-                </Button>
+                />
               </div>
             </div>
 
             <div className={styles.viewerArea}>
               {loading && logBuffer.buffer.length === 0 ? (
-                <div className="hint">{t('taproot_logs.app.loading')}</div>
+                <p className={styles.empty}>{t('taproot_logs.app.loading')}</p>
               ) : logBuffer.buffer.length > 0 && filteredLines.length > 0 ? (
                 <div
                   ref={logViewerRef}
-                  className={[
-                    styles.logPanel,
-                    wrapLogs ? styles.wrapped : '',
-                    fullscreenLogs ? styles.logPanelFullscreen : '',
-                  ]
+                  className={[styles.logPanel, wrapLogs ? styles.wrapped : '']
                     .filter(Boolean)
                     .join(' ')}
                   onScroll={handleLogScroll}
@@ -883,7 +770,6 @@ export function AppLogsPanel() {
                   {canLoadMore && (
                     <div className={styles.loadMoreBanner}>
                       <Button
-                        variant="secondary"
                         size="sm"
                         onClick={() =>
                           setVisibleCount((count) => Math.min(filteredLines.length, count + 200))
@@ -1027,9 +913,8 @@ export function AppLogsPanel() {
                               {line.message && (
                                 <span className={styles.message}>{mask(line.message)}</span>
                               )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
+                              <button
+                                type="button"
                                 className={styles.copyButton}
                                 tabIndex={stop}
                                 title={t('taproot_logs.app.copy_line')}
@@ -1037,7 +922,7 @@ export function AppLogsPanel() {
                                 aria-label={t('taproot_logs.app.copy_line')}
                               >
                                 <IconCopy size={14} />
-                              </Button>
+                              </button>
                             </div>
                           </div>
                         );
@@ -1047,128 +932,123 @@ export function AppLogsPanel() {
                 </div>
               ) : logBuffer.buffer.length > 0 ? (
                 <EmptyState
+                  look="line"
+                  kind="no-match"
                   title={t('taproot_logs.app.search_empty_title')}
-                  description={t('taproot_logs.app.search_empty_desc')}
-                />
+                >
+                  {t('taproot_logs.app.search_empty_desc')}
+                </EmptyState>
               ) : showFileLoggingRequired ? (
                 <EmptyState
+                  look="line"
                   title={t(
                     cpaNeedsFileLogging
                       ? 'taproot_logs.app.cpa_file_logging_required_title'
                       : 'taproot_logs.app.file_logging_required_title'
                   )}
-                  description={t(
+                >
+                  {t(
                     cpaNeedsFileLogging
                       ? 'taproot_logs.app.cpa_file_logging_required_desc'
                       : 'taproot_logs.app.file_logging_required_desc'
                   )}
-                />
+                </EmptyState>
               ) : (
-                <EmptyState
-                  title={t('taproot_logs.app.empty_title')}
-                  description={t('taproot_logs.app.empty_desc')}
-                />
+                <EmptyState look="line" title={t('taproot_logs.app.empty_title')}>
+                  {t('taproot_logs.app.empty_desc')}
+                </EmptyState>
               )}
             </div>
-          </Card>
+          </div>
         )}
 
         {activeTab === 'errors' && (
-          <Card
-            className={styles.errorCard}
+          <Section
             title={t('taproot_logs.app.error_logs_modal_title')}
-            extra={
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={loadErrorLogs}
-                loading={loadingErrors}
-                disabled={disableControls}
-              >
-                {t('common.refresh')}
-              </Button>
+            caption={t('taproot_logs.app.error_logs_description')}
+            action={
+              <>
+                <LinkButton
+                  size="sm"
+                  variant="link"
+                  className={tableLink.link}
+                  arrow
+                  href={`${ROUTES.requestLogs}?status=error`}
+                >
+                  {t('taproot_logs.app.error_logs_failed_requests')}
+                </LinkButton>
+                <Button
+                  size="sm"
+                  onClick={() => void loadErrorLogs()}
+                  busy={loadingErrors}
+                  disabled={disableControls}
+                >
+                  {t('common.refresh')}
+                </Button>
+              </>
             }
           >
-            <div className={styles.errorBody}>
-              <div className="hint">{t('taproot_logs.app.error_logs_description')}</div>
-
-              <div className="hint">
-                <Link className={styles.failedLink} to={`${ROUTES.requestLogs}?status=error`}>
-                  {t('taproot_logs.app.error_logs_failed_requests')}
-                </Link>
-              </div>
-
-              {errorLogsError && <div className="error-box">{mask(errorLogsError)}</div>}
-
-              <div className={styles.errorPanel}>
-                {loadingErrors ? (
-                  <div className="hint">{t('common.loading')}</div>
-                ) : errorLogs.length === 0 ? (
-                  <div className="hint">{t('taproot_logs.app.error_logs_empty')}</div>
-                ) : (
-                  <div className="item-list">
-                    {errorLogs.map((item) => (
-                      <div key={item.name} className="item-row">
-                        <div className="item-meta">
-                          <div className="item-title">{item.name}</div>
-                          <div className="item-subtitle">
-                            {item.size ? `${(item.size / 1024).toFixed(1)} KB` : ''}{' '}
-                            {item.modified ? formatUnixTimestamp(item.modified) : ''}
-                          </div>
-                        </div>
-                        <div className="item-actions">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              void openErrorLog(item);
-                            }}
-                            disabled={disableControls}
-                          >
-                            <span className={styles.buttonContent}>
-                              <IconEye size={16} />
-                              {t('taproot_logs.app.error_logs_open')}
-                            </span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => downloadErrorLog(item.name)}
-                            disabled={disableControls}
-                          >
-                            {t('taproot_logs.app.error_logs_download')}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </Card>
+            {errorLogsError && <Callout tone="danger">{mask(errorLogsError)}</Callout>}
+            {loadingErrors ? (
+              <p className={styles.empty}>{t('common.loading')}</p>
+            ) : errorLogs.length === 0 ? (
+              <EmptyState look="line" title={t('taproot_logs.app.error_logs_empty')} />
+            ) : (
+              <List label={t('taproot_logs.app.error_logs_modal_title')}>
+                {errorLogs.map((item) => (
+                  <ListRow
+                    key={item.name}
+                    title={<span className={styles.fileName}>{mask(item.name)}</span>}
+                    detail={[
+                      item.size ? `${(item.size / 1024).toFixed(1)} KB` : '',
+                      item.modified ? formatUnixTimestamp(item.modified) : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    actions={
+                      <>
+                        <Button
+                          size="sm"
+                          icon={<IconEye size={14} />}
+                          onClick={() => void openErrorLog(item)}
+                          disabled={disableControls}
+                        >
+                          {t('taproot_logs.app.error_logs_open')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => void downloadErrorLog(item.name)}
+                          disabled={disableControls}
+                        >
+                          {t('taproot_logs.app.error_logs_download')}
+                        </Button>
+                      </>
+                    }
+                  />
+                ))}
+              </List>
+            )}
+          </Section>
         )}
       </div>
 
-      <Modal
+      <Dialog
         open={errorLogViewer.status !== 'closed'}
         onClose={closeErrorLogViewer}
+        closeOnOutside
+        size="xl"
         title={selectedErrorLog?.name ?? t('taproot_logs.app.error_log_view_title')}
-        width={960}
         footer={
           <>
-            <Button variant="secondary" onClick={closeErrorLogViewer}>
-              {t('common.close')}
-            </Button>
+            <Button onClick={closeErrorLogViewer}>{t('common.close')}</Button>
             <Button
-              variant="secondary"
-              onClick={() => {
-                void copySelectedErrorLog();
-              }}
+              onClick={() => void copySelectedErrorLog()}
               disabled={errorLogViewer.status !== 'ready' || !errorLogViewer.text}
             >
               {t('common.copy')}
             </Button>
             <Button
+              variant="primary"
               onClick={() => {
                 if (selectedErrorLog) void downloadErrorLog(selectedErrorLog.name);
               }}
@@ -1193,19 +1073,68 @@ export function AppLogsPanel() {
             </div>
           )}
           {errorLogViewer.status === 'error' && (
-            <div className="error-box">{mask(errorLogViewer.message)}</div>
+            <Callout tone="danger">{mask(errorLogViewer.message)}</Callout>
           )}
-          {errorLogViewer.status === 'loading' && <div className="hint">{t('common.loading')}</div>}
+          {errorLogViewer.status === 'loading' && <p>{t('common.loading')}</p>}
           {errorLogViewer.status === 'ready' &&
             (errorLogViewer.text ? (
-              <pre className={styles.errorLogContent} spellCheck={false}>
+              <pre className={styles.errorLogContent} spellCheck={false} tabIndex={0}>
                 {mask(errorLogViewer.text)}
               </pre>
             ) : (
-              <div className="hint">{t('taproot_logs.app.error_log_empty_content')}</div>
+              <p>{t('taproot_logs.app.error_log_empty_content')}</p>
             ))}
         </div>
-      </Modal>
+      </Dialog>
     </div>
+  );
+}
+
+/**
+ * Tells the viewer where it starts, as `--log-top`, so its stylesheet can give it the rest of the
+ * window. The page around it changes with its width, its notices, and the type size.
+ */
+function useRoomBelow<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const top = Math.round(node.getBoundingClientRect().top + window.scrollY);
+      node.style.setProperty('--log-top', `${top}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
+function FilterChips({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className={styles.chips} role="group" aria-label={label}>
+      <span className={styles.chipsLabel}>{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** One value to filter by, and how many lines have it. One that no line has cannot be turned on. */
+function FilterChip({
+  label,
+  count,
+  on,
+  onToggle,
+}: {
+  label: string;
+  count: number;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Button size="sm" pressed={on} disabled={count === 0 && !on} onClick={onToggle}>
+      {label} ({count})
+    </Button>
   );
 }

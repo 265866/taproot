@@ -1,0 +1,68 @@
+@layer pergola {
+  .pg-status {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    width: fit-content;
+    max-width: 100%;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .pg-status[data-mono] {
+    font-family: var(--pg-font-mono);
+    font-variant-ligatures: none;
+  }
+
+  /* As tall as a line, so the dot sits in the middle of the first one when the words wrap. */
+  .pg-status-dot,
+  .pg-status-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    height: 1lh;
+    color: var(--pg-tone);
+  }
+
+  .pg-status[data-look="pill"],
+  .pg-status[data-look="outline"] {
+    gap: 5px;
+    padding: 0 7px;
+    border: 1px solid var(--pg-tone-border);
+    border-radius: 9px;
+    background: var(--pg-tone-soft);
+    color: var(--pg-tone-text);
+    font-size: var(--pg-fs-small);
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .pg-status[data-look="outline"] {
+    background: transparent;
+  }
+
+  .pg-status[data-dashed] {
+    padding: 0 7px;
+    border: 1px dashed var(--pg-line-hover);
+    border-radius: 9px;
+  }
+
+  .pg-status[data-dashed]:not([data-look="dot"]) {
+    border-color: var(--pg-tone);
+  }
+
+  .pg-status[data-overflow="wrap"] {
+    white-space: normal;
+  }
+
+  .pg-status[data-overflow="wrap"] > .pg-status-text {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-strip-phone-status .pg-status-text,
+  .pg-status[data-overflow="cut"] > .pg-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

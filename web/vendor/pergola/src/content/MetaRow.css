@@ -1,0 +1,38 @@
+/*
+ * Each fact brings the dot in front of it. The line starts one gap early and that gap is cut off, so
+ * the dot of a fact that starts a line is never seen. Focus rings still have room.
+ */
+@layer pergola {
+  .pg-meta {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    clip-path: inset(-6px -6px -6px -4px);
+  }
+
+  .pg-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline-start: -15px;
+  }
+
+  .pg-meta-item {
+    position: relative;
+    padding-inline-start: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-meta-item::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 6px;
+    top: calc(0.5lh - 1px);
+    width: 2.5px;
+    height: 2.5px;
+    border-radius: 50%;
+    background: var(--pg-text-faint);
+  }
+
+  .pg-meta-item:empty {
+    display: none;
+  }
+}

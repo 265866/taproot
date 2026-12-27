@@ -1,69 +1,58 @@
-@use '../../../styles/mixins' as *;
+/* The floating batch bar. It stands outside the page, so it works out the middle of the column beside
+   the sidebar by itself. */
 
-/* 悬浮批量操作条：底部居中的玻璃工具栏（--content-center-x 对齐内容列中心） */
+.container {
+  --column-center: calc(50% + var(--pg-sidebar-width) / 2);
+
+  :global(:root:has(.pg-shell[data-collapsed])) & {
+    --column-center: calc(50% + var(--pg-sidebar-collapsed) / 2);
+  }
+
+  @media (max-width: $breakpoint-mobile) {
+    --column-center: 50%;
+  }
+}
 
 .container {
   position: fixed;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  left: var(--content-center-x, 50%);
+  left: var(--column-center);
+  z-index: var(--pg-z-strip);
+  // The column may be off the window's centre, beside the sidebar, and the bar stays inside both.
+  width: min(960px, calc(2 * (100% - var(--column-center)) - 24px));
   transform: translateX(-50%);
-  width: min(960px, calc(100vw - 24px));
-  z-index: $z-dropdown;
   pointer-events: none;
 }
 
 .bar {
-  pointer-events: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px 16px;
   padding: 10px 14px;
-  border-radius: 16px;
-  --glass-blur: 14px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-backdrop-filter);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
+  background: var(--pg-surface);
+  box-shadow: var(--pg-shadow);
+  pointer-events: auto;
 }
 
 .left,
 .right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
 }
 
 .count {
-  font-family: $font-mono;
-  font-size: 12px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
   padding-right: 4px;
+  color: var(--pg-text);
+  font-size: var(--pg-fs-table);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   white-space: nowrap;
-}
-
-.bar :global(.btn) {
-  transition:
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
-    background-color $transition-fast,
-    border-color $transition-fast,
-    color $transition-fast;
-}
-
-.bar :global(.btn:active:not(:disabled)) {
-  transform: scale(0.96);
-}
-
-// A dimmed near-white fill still reads as the strongest control on the bar.
-.bar :global(.btn.btn-primary:disabled) {
-  opacity: 1;
-  background-color: var(--bg-tertiary);
-  border-color: var(--border-color);
-  color: var(--text-tertiary);
 }
 
 .shortLabel {
@@ -72,7 +61,7 @@
 
 // On a phone the count sits on its own line, then the four selection controls and the four actions
 // each share one row with short labels, so every control shows without scrolling.
-@include mobile {
+@media (max-width: $breakpoint-mobile) {
   .container {
     width: calc(100vw - 16px);
   }
@@ -96,7 +85,7 @@
     grid-column: 1 / -1;
   }
 
-  .bar :global(.btn) {
+  .button {
     min-width: 0;
     padding-inline: 4px;
     white-space: nowrap;
@@ -108,15 +97,5 @@
 
   .shortLabel {
     display: inline;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar :global(.btn) {
-    transition: none;
-  }
-
-  .bar :global(.btn:active:not(:disabled)) {
-    transform: none;
   }
 }

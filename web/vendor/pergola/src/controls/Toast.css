@@ -1,0 +1,113 @@
+@layer pergola {
+  .pg-toasts {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--pg-bottom-inset) + 16px + env(safe-area-inset-bottom));
+    z-index: var(--pg-z-toast);
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-2);
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - var(--pg-sticky-top) - var(--pg-bottom-inset) - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .pg-toasts:focus-visible {
+    outline: none;
+  }
+
+  .pg-toast {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 8px 10px 12px;
+    border: 1px solid var(--pg-line-hover);
+    border-radius: var(--pg-radius);
+    background: var(--pg-surface);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    animation: pg-toast-in var(--pg-move) var(--pg-ease);
+  }
+
+  .pg-toast:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .pg-toast-icon {
+    margin-top: 1px;
+    color: var(--pg-info);
+  }
+
+  .pg-toast[data-tone="ok"] > .pg-toast-icon {
+    color: var(--pg-ok);
+  }
+
+  .pg-toast[data-tone="warning"] > .pg-toast-icon {
+    color: var(--pg-warning);
+  }
+
+  .pg-toast[data-tone="danger"] {
+    border-color: var(--pg-danger-border);
+  }
+
+  .pg-toast[data-tone="danger"] > .pg-toast-icon {
+    color: var(--pg-danger);
+  }
+
+  .pg-toast-words {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    line-height: 1.4;
+  }
+
+  .pg-toast-title {
+    max-width: 100%;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-toast-detail {
+    max-width: 100%;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-toast-words > .pg-toast-action {
+    margin-top: 6px;
+  }
+
+  .pg-toast > .pg-toast-close {
+    flex: none;
+    margin-block: -4px;
+  }
+
+  @keyframes pg-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-toasts {
+      top: calc(var(--pg-sticky-top) + 8px);
+      right: 12px;
+      bottom: auto;
+      left: 12px;
+      width: auto;
+      max-width: none;
+    }
+
+    /* A sheet covers the strip, so the toasts move up and leave it more room. */
+    :root:has(.pg-dialog) .pg-toasts {
+      top: calc(8px + env(safe-area-inset-top));
+    }
+  }
+}

@@ -1,0 +1,31 @@
+@layer pergola {
+  @keyframes pg-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .pg-spinner {
+    display: block;
+    flex: none;
+    animation: pg-spin 900ms linear infinite;
+  }
+
+  .pg-spinner-box {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-spinner-label {
+    color: var(--pg-text-muted);
+  }
+
+  /* Slower, not stopped: a still ring would say that nothing is happening. */
+  @media (prefers-reduced-motion: reduce) {
+    .pg-spinner {
+      animation-duration: 3s;
+    }
+  }
+}

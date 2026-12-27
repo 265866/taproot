@@ -10,6 +10,14 @@ export class AccountGoneError extends Error {
   }
 }
 
+/** Thrown when the server answers without saying that it did what was asked. */
+export class UnclearAnswerError extends Error {
+  constructor() {
+    super('unclear_answer');
+    this.name = 'UnclearAnswerError';
+  }
+}
+
 export interface InlineActionApi {
   listByAuthIndex: (authIndex: string) => Promise<Array<{ name: string; authIndex?: unknown }>>;
   setStatus: (name: string, disabled: boolean, authIndex: string) => Promise<unknown>;
@@ -34,8 +42,13 @@ export async function enableAccount(
   const files = await api.listByAuthIndex(authIndex);
   const file = files.find((f) => normalizeAuthIndex(f.authIndex) === authIndex);
   if (!file) throw new AccountGoneError();
-  await api.setStatus(file.name, false, authIndex);
+  const answer = await api.setStatus(file.name, false, authIndex);
+  if ((answer as { disabled?: unknown } | null)?.disabled !== false) throw new UnclearAnswerError();
 }
 
 /** Writes a backup now, as the Backups page's button does. */
-export const backupNow = (api: InlineActionApi = defaultApi): Promise<Backup> => api.createBackup();
+export async function backupNow(api: InlineActionApi = defaultApi): Promise<Backup> {
+  const backup: Partial<Backup> | null = await api.createBackup();
+  if (!backup?.id || typeof backup.bytes !== 'number') throw new UnclearAnswerError();
+  return backup as Backup;
+}

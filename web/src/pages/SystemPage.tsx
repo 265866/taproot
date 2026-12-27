@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEmailMask } from '@/hooks/useEmailMask';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconGithub, IconBookOpen, IconExternalLink, IconCode } from '@/components/ui/icons';
+import {
+  Badge,
+  Button,
+  Callout,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  List,
+  ListRow,
+  Page,
+  Section,
+  StatTile,
+  StatTiles,
+  StatusLabel,
+  Switch,
+} from 'pergola';
+import { IconBookOpen, IconCode, IconGithub } from '@/components/icons';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import {
   useAuthStore,
   useConfigStore,
@@ -53,9 +65,15 @@ const MODEL_CATEGORY_ICONS: Record<string, string | { light: string; dark: strin
   stepfun: { light: iconStepfun, dark: iconStepfunDark },
 };
 
+const LINKS = [
+  { key: 'main_repo', href: 'https://github.com/265866/taproot', icon: IconGithub },
+  { key: 'webui_repo', href: 'https://github.com/router-for-me/CLIProxyAPI', icon: IconCode },
+  { key: 'docs', href: 'https://help.router-for.me/', icon: IconBookOpen },
+];
+
 export function SystemPage() {
   const { t, i18n } = useTranslation();
-  const { mask } = useEmailMask();
+  const frame = usePageFrame();
   const { showNotification } = useNotificationStore();
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const auth = useAuthStore();
@@ -70,7 +88,7 @@ export function SystemPage() {
   const fetchModelsFromStore = useModelsStore((state) => state.fetchModels);
 
   const [modelStatus, setModelStatus] = useState<{
-    type: 'success' | 'warning' | 'muted';
+    tone: 'ok' | 'warning';
     message: string;
   }>();
   const [requestLogModalOpen, setRequestLogModalOpen] = useState(false);
@@ -109,7 +127,7 @@ export function SystemPage() {
   > => {
     if (auth.connectionStatus !== 'connected') {
       setModelStatus({
-        type: 'warning',
+        tone: 'warning',
         message: t('notification.connection_required'),
       });
       return null;
@@ -120,13 +138,13 @@ export function SystemPage() {
       return null;
     }
 
-    setModelStatus({ type: 'muted', message: t('system_info.models_loading') });
+    setModelStatus(undefined);
     try {
       const apiKeys = await resolveApiKeysForModels();
       const list = await fetchModelsFromStore(auth.apiBase, apiKeys[0], forceRefresh);
       setModelStatus(
         list.length > 0
-          ? { type: 'success', message: t('system_info.models_count', { count: list.length }) }
+          ? { tone: 'ok', message: t('system_info.models_count', { count: list.length }) }
           : undefined
       );
       return null;
@@ -172,7 +190,7 @@ export function SystemPage() {
   }, []);
 
   const handleRequestLogSave = async () => {
-    if (!canEditRequestLog) return;
+    if (!canEditRequestLog || requestLogSaving) return;
     if (!requestLogDirty) {
       setRequestLogModalOpen(false);
       return;
@@ -225,196 +243,126 @@ export function SystemPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.connectionStatus, auth.apiBase]);
 
+  const connected = auth.connectionStatus === 'connected';
+
   return (
-    <div className={styles.container}>
-      <h1 className={styles.pageTitle}>{t('system_info.title')}</h1>
-      <div className={styles.content}>
-        <Card className={styles.aboutCard}>
-          <div className={styles.aboutHeader}>
-            <TaprootMark className={styles.aboutLogo} />
-            <div className={styles.aboutTitle}>{t('system_info.about_title')}</div>
-          </div>
-
-          <div className={styles.aboutInfoGrid}>
-            <button
-              type="button"
-              className={`${styles.infoTile} ${styles.tapTile}`}
-              onClick={handleInfoVersionTap}
-            >
-              <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('footer.version')}</div>
-              </div>
-              <div className={styles.tileValue}>{appVersion}</div>
+    <Page
+      {...frame}
+      heading={t('system_info.title')}
+      icon={<TaprootMark className={styles.mark} />}
+      meta={t('system_info.about_title')}
+    >
+      <StatTiles columns={3} label={t('system_info.title')}>
+        <StatTile
+          label={t('footer.version')}
+          value={
+            <button type="button" className={styles.tap} onClick={handleInfoVersionTap}>
+              {appVersion}
             </button>
+          }
+        />
+        <StatTile label={t('system_info.server_version')} value={apiVersion} />
+        <StatTile label={t('footer.build_date')} value={buildTime} />
+        <StatTile
+          label={t('system_info.connection')}
+          value={t(`common.${auth.connectionStatus}_status`)}
+          tone={connected ? undefined : 'warning'}
+          note={auth.apiBase || '-'}
+        />
+        <StatTile
+          label={t('system_info.models_tile')}
+          value={modelsError ? null : models.length.toLocaleString()}
+          loading={modelsLoading}
+          note={t(modelsError ? 'system_info.models_error' : 'system_info.models_tile_sub')}
+        />
+      </StatTiles>
 
-            <div className={styles.infoTile}>
-              <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('system_info.server_version')}</div>
-              </div>
-              <div className={styles.tileValue}>{apiVersion}</div>
-            </div>
+      <Section
+        title={t('system_info.quick_links_title')}
+        caption={t('system_info.quick_links_desc')}
+      >
+        <List label={t('system_info.quick_links_title')}>
+          {LINKS.map(({ key, href, icon: Icon }) => (
+            <ListRow
+              key={key}
+              href={href}
+              external
+              start={<Icon size={16} />}
+              title={t(`system_info.link_${key}`)}
+              detail={t(`system_info.link_${key}_desc`)}
+            />
+          ))}
+        </List>
+      </Section>
 
-            <div className={styles.infoTile}>
-              <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('footer.build_date')}</div>
-              </div>
-              <div className={styles.tileValue}>{buildTime}</div>
-            </div>
-
-            <div className={styles.infoTile}>
-              <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('system_info.connection')}</div>
-              </div>
-              <div className={styles.tileValue}>{t(`common.${auth.connectionStatus}_status`)}</div>
-              <div className={styles.tileSub}>{auth.apiBase || '-'}</div>
-            </div>
-
-            <div className={styles.infoTile}>
-              <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('system_info.models_tile')}</div>
-              </div>
-              <div className={styles.tileValue}>
-                {modelsLoading ? '…' : modelsError ? '—' : models.length.toLocaleString()}
-              </div>
-              <div className={styles.tileSub}>
-                {modelsError ? t('system_info.models_error') : t('system_info.models_tile_sub')}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <Card title={t('system_info.quick_links_title')}>
-          <p className={styles.sectionDescription}>{t('system_info.quick_links_desc')}</p>
-          <div className={styles.quickLinks}>
-            <a
-              href="https://github.com/265866/taproot"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.linkCard}
-            >
-              <div className={`${styles.linkIcon} ${styles.github}`}>
-                <IconGithub size={22} />
-              </div>
-              <div className={styles.linkContent}>
-                <div className={styles.linkTitle}>
-                  {t('system_info.link_main_repo')}
-                  <IconExternalLink size={14} />
-                </div>
-                <div className={styles.linkDesc}>{t('system_info.link_main_repo_desc')}</div>
-              </div>
-            </a>
-
-            <a
-              href="https://github.com/router-for-me/CLIProxyAPI"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.linkCard}
-            >
-              <div className={`${styles.linkIcon} ${styles.github}`}>
-                <IconCode size={22} />
-              </div>
-              <div className={styles.linkContent}>
-                <div className={styles.linkTitle}>
-                  {t('system_info.link_webui_repo')}
-                  <IconExternalLink size={14} />
-                </div>
-                <div className={styles.linkDesc}>{t('system_info.link_webui_repo_desc')}</div>
-              </div>
-            </a>
-
-            <a
-              href="https://help.router-for.me/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.linkCard}
-            >
-              <div className={`${styles.linkIcon} ${styles.docs}`}>
-                <IconBookOpen size={22} />
-              </div>
-              <div className={styles.linkContent}>
-                <div className={styles.linkTitle}>
-                  {t('system_info.link_docs')}
-                  <IconExternalLink size={14} />
-                </div>
-                <div className={styles.linkDesc}>{t('system_info.link_docs_desc')}</div>
-              </div>
-            </a>
-          </div>
-        </Card>
-
-        <Card
-          title={t('system_info.models_title')}
-          extra={
+      <Section
+        title={t('system_info.models_title')}
+        caption={t('system_info.models_desc')}
+        action={
+          <>
+            {modelStatus && !modelsLoading && (
+              <StatusLabel tone={modelStatus.tone}>{modelStatus.message}</StatusLabel>
+            )}
             <Button
-              variant="secondary"
               size="sm"
-              onClick={() => fetchModels({ forceRefresh: true })}
-              loading={modelsLoading}
+              onClick={() => void fetchModels({ forceRefresh: true })}
+              busy={modelsLoading}
             >
               {t('common.refresh')}
             </Button>
-          }
-        >
-          <p className={styles.sectionDescription}>{t('system_info.models_desc')}</p>
-          {modelStatus && (
-            <div className={`status-badge ${modelStatus.type}`}>{modelStatus.message}</div>
-          )}
-          {modelsError && (
-            <div className="error-box" role="alert">
-              {mask(`${t('system_info.models_error')}: ${modelsError}`)}
-            </div>
-          )}
-          {modelsLoading ? (
-            <div className="hint">{t('common.loading')}</div>
-          ) : modelsError ? null : models.length === 0 ? (
-            <div className="hint">{t('system_info.models_empty')}</div>
-          ) : (
-            <div className="item-list">
-              {groupedModels.map((group) => {
-                const iconSrc = getIconForCategory(group.id);
-                return (
-                  <div key={group.id} className="item-row">
-                    <div className="item-meta">
-                      <div className={styles.groupTitle}>
-                        {iconSrc && <img src={iconSrc} alt="" className={styles.groupIcon} />}
-                        <span className="item-title">{group.label}</span>
-                      </div>
-                      <div className="item-subtitle">
-                        {t('system_info.models_count', { count: group.items.length })}
-                      </div>
-                    </div>
-                    <div className={styles.modelTags}>
+          </>
+        }
+        loading={modelsLoading}
+      >
+        {modelsLoading ? null : modelsError ? (
+          <ErrorState look="line" title={t('system_info.models_error')} error={modelsError} />
+        ) : models.length === 0 ? (
+          <EmptyState look="line" title={t('system_info.models_empty')} />
+        ) : (
+          <List label={t('system_info.models_title')}>
+            {groupedModels.map((group) => {
+              const iconSrc = getIconForCategory(group.id);
+              return (
+                <ListRow
+                  key={group.id}
+                  start={iconSrc ? <img src={iconSrc} alt="" className={styles.icon} /> : undefined}
+                  title={group.label}
+                  end={t('system_info.models_count', { count: group.items.length })}
+                  below={
+                    <div className={styles.models}>
                       {group.items.map((model) => (
-                        <span
+                        <Badge
                           key={`${model.name}-${model.alias ?? 'default'}`}
-                          className={styles.modelTag}
-                          title={model.description || ''}
+                          mono
+                          outline
+                          title={model.description || undefined}
                         >
-                          <span className={styles.modelName}>{model.name}</span>
-                          {model.alias && <span className={styles.modelAlias}>{model.alias}</span>}
-                        </span>
+                          {model.name}
+                          {model.alias && <span className={styles.alias}> {model.alias}</span>}
+                        </Badge>
                       ))}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-      </div>
+                  }
+                />
+              );
+            })}
+          </List>
+        )}
+      </Section>
 
-      <Modal
+      <Dialog
         open={requestLogModalOpen}
         onClose={handleRequestLogClose}
         title={t('basic_settings.request_log_title')}
         footer={
           <>
-            <Button variant="secondary" onClick={handleRequestLogClose} disabled={requestLogSaving}>
+            <Button onClick={handleRequestLogClose} disabled={requestLogSaving}>
               {t('common.cancel')}
             </Button>
             <Button
-              onClick={handleRequestLogSave}
-              loading={requestLogSaving}
+              variant="primary"
+              onClick={() => void handleRequestLogSave()}
+              busy={requestLogSaving}
               disabled={!canEditRequestLog || !requestLogDirty}
             >
               {t('common.save')}
@@ -422,20 +370,22 @@ export function SystemPage() {
           </>
         }
       >
-        <div className="request-log-modal">
-          <div className="status-badge warning">{t('basic_settings.request_log_warning')}</div>
-          <ToggleSwitch
+        <div className={styles.dialog}>
+          <Callout tone="warning">{t('basic_settings.request_log_warning')}</Callout>
+          <Switch
             label={t('basic_settings.request_log_enable')}
-            labelPosition="left"
             checked={requestLogDraft}
-            disabled={!canEditRequestLog || requestLogSaving}
+            busy={requestLogSaving}
+            lockedReason={
+              canEditRequestLog ? undefined : t(`common.${auth.connectionStatus}_status`)
+            }
             onChange={(value) => {
               setRequestLogDraft(value);
               setRequestLogTouched(true);
             }}
           />
         </div>
-      </Modal>
-    </div>
+      </Dialog>
+    </Page>
   );
 }

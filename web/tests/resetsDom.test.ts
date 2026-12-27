@@ -140,7 +140,7 @@ describe('the mode control', () => {
       providers: [{ provider: 'claude' }],
     });
     const stale = mount(async () => old.settings, old);
-    expect(stale.container.querySelector('[aria-labelledby="resets-mode-label"]')).toBeNull();
+    expect(stale.container.querySelector('[role="radiogroup"]')).toBeNull();
     expect(stale.container.textContent).toContain(en.resets.mode_unknown);
     stale.unmount();
   });
@@ -162,13 +162,14 @@ describe('the mode control', () => {
       (button) => button.textContent === 'Save'
     )!;
     expect(fieldset.disabled).toBe(true);
-    expect(save.disabled).toBe(true);
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    await page.click(save);
     await page.click(page.radio('Live'));
     expect(useNotificationStore.getState().confirmation.isOpen).toBe(false);
     expect(saved).toEqual([{ mode: 'off' }]);
     await act(async () => finish());
     expect(fieldset.disabled).toBe(false);
-    expect(save.disabled).toBe(false);
+    expect(save.getAttribute('aria-disabled')).toBeNull();
     page.unmount();
   });
 });

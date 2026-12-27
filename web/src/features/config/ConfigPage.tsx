@@ -1,11 +1,12 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Callout, IconRefresh, Page, SaveBar, StatusLabel, type Tone } from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useRevealGroup } from '@/hooks/motion';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useVisualConfig } from '@/hooks/useVisualConfig';
 import { useAuthStore, useNotificationStore, useThemeStore } from '@/stores';
@@ -14,8 +15,6 @@ import {
   CONFIG_MODE_STORAGE_KEY,
   CONFIG_SECTION_STORAGE_KEY,
   LEGACY_EDITOR_MODE_STORAGE_KEY,
-  configPanelDomId,
-  configTabDomId,
   type ConfigEditorMode,
   type ConfigTabId,
 } from './constants';
@@ -28,17 +27,17 @@ import {
   readSavedSection,
   resolveDirtyTabs,
   resolveStatus,
+  type ConfigStatusTone,
 } from './uiState';
 import { findConfigFieldById } from './searchIndex';
 import { hasProxyApiKeys } from './proxyApiKeys';
 import { shouldReloadVisualDraft, useConfigDocument } from './hooks/useConfigDocument';
 import { useFieldJump } from './hooks/useFieldJump';
 import { useSourceSearch } from './hooks/useSourceSearch';
-import { ConfigHeader } from './components/ConfigHeader';
+import { ConfigMeta } from './components/ConfigHeader';
 import { ConfigSearch } from './components/ConfigSearch';
 import { ConfigTabs } from './components/ConfigTabs';
 import { DiffModal } from './components/DiffModal';
-import { FloatingSaveBar } from './components/FloatingSaveBar';
 import { ModeSwitch } from './components/ModeSwitch';
 import { SourcePanel, SourceSearchBar } from './components/SourcePanel';
 import { SectionAdvanced } from './components/sections/SectionAdvanced';
@@ -50,12 +49,18 @@ import { SectionPayload } from './components/sections/SectionPayload';
 import { SectionStreaming } from './components/sections/SectionStreaming';
 import styles from './ConfigPage.module.scss';
 
-/** 首载入场预算：卡片延迟 0.28s + 0.45s 动画，之后关闭 animateIn，切 tab 不再重播。 */
-const ENTRANCE_BUDGET_MS = 800;
+const STATUS_TONE: Record<ConfigStatusTone, Tone> = {
+  error: 'danger',
+  warning: 'warning',
+  busy: 'neutral',
+  muted: 'neutral',
+  ok: 'ok',
+};
 
 export function ConfigPage() {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
+  const frame = usePageFrame();
   const location = useLocation();
   const navigate = useNavigate();
   const requestedFieldEntry = useMemo(() => {
@@ -67,8 +72,7 @@ export function ConfigPage() {
   const showNotification = useNotificationStore((state) => state.showNotification);
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
-  const isMobile = useMediaQuery('(max-width: 768px)');
-  const revealRef = useRevealGroup<HTMLDivElement>();
+  const isMobile = useMediaQuery('(max-width: 767.98px)');
 
   const {
     visualValues,
@@ -92,13 +96,6 @@ export function ConfigPage() {
       readSavedSection(localStorage.getItem(CONFIG_SECTION_STORAGE_KEY))
   );
   const handledRequestedFieldRef = useRef<string | null>(null);
-  // 首载入场：挂载后一个预算周期内为 true；此后切 tab 新挂载的卡片不再播入场。
-  const [animateCards, setAnimateCards] = useState(true);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setAnimateCards(false), ENTRANCE_BUDGET_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   // 旧「简单/完整」双模式已退役，清掉遗留的持久化键。
   useEffect(() => {
     localStorage.removeItem(LEGACY_EDITOR_MODE_STORAGE_KEY);
@@ -272,21 +269,22 @@ export function ConfigPage() {
     errorCount: mode === 'visual' ? totalErrors : 0,
   });
 
-  const saveDisabled =
-    disableControls ||
-    doc.loading ||
-    doc.saving ||
-    !doc.isDirty ||
-    doc.diffModalOpen ||
-    hasVisualModeError ||
-    hasVisualValidationErrors;
+  // The diff dialog covers the bar, and a running save or load says so by itself.
+  const saveBlocked =
+    disableControls || doc.loading || hasVisualModeError || hasVisualValidationErrors;
+  const statusText = t(
+    doc.recoveryRequired
+      ? 'config_management.precise_save_recovery_required'
+      : isMobile
+        ? status.shortLabelKey
+        : status.labelKey
+  );
 
   const sectionProps = {
     values: visualValues,
     validationErrors: visualValidationErrors,
     disabled:
       disableControls || doc.loading || doc.saving || doc.diffModalOpen || doc.recoveryRequired,
-    animateIn: animateCards,
     onChange: setVisualValues,
   };
 
@@ -315,33 +313,41 @@ export function ConfigPage() {
   };
 
   return (
-    <div className={styles.page} ref={revealRef}>
-      <ConfigHeader
-        meta={headerMeta}
-        reloadDisabled={doc.loading || doc.saving}
-        reloading={doc.loading}
-        onReload={doc.handleReload}
-      />
-
-      {doc.error && (
-        <div className="error-box" role="alert">
-          {mask(doc.error)}
-        </div>
-      )}
-      {!doc.error && visualParseError && (
-        <div className="error-box" role="alert">
-          {mask(
-            t('config_management.visual_mode_unavailable_detail', { message: visualParseError })
-          )}
-        </div>
-      )}
-      {proxyApiKeys && (
-        <div className={styles.warningBox} role="status">
-          {t('config_management.proxy_api_keys_warning')}
-        </div>
-      )}
-
-      <div className={styles.toolbar} data-reveal>
+    <Page
+      {...frame}
+      meta={<ConfigMeta meta={headerMeta} />}
+      actions={[
+        {
+          id: 'reload',
+          label: t('config_management.reload'),
+          icon: <IconRefresh size={14} />,
+          busy: doc.loading || doc.saving,
+          onSelect: doc.handleReload,
+        },
+      ]}
+      notice={
+        doc.error || visualParseError || proxyApiKeys ? (
+          <div className={styles.notices}>
+            {doc.error ? <Callout tone="danger">{mask(doc.error)}</Callout> : null}
+            {!doc.error && visualParseError ? (
+              <Callout tone="danger">
+                {mask(
+                  t('config_management.visual_mode_unavailable_detail', {
+                    message: visualParseError,
+                  })
+                )}
+              </Callout>
+            ) : null}
+            {proxyApiKeys ? (
+              <Callout tone="warning" announce="soon">
+                {t('config_management.proxy_api_keys_warning')}
+              </Callout>
+            ) : null}
+          </div>
+        ) : undefined
+      }
+    >
+      <div className={styles.toolbar}>
         {mode === 'visual' ? (
           <ConfigSearch disabled={disableControls || doc.loading} onJump={jumpToField} />
         ) : (
@@ -355,25 +361,15 @@ export function ConfigPage() {
       </div>
 
       {mode === 'visual' ? (
-        <>
-          <div className={styles.tabsRow} data-reveal>
-            <ConfigTabs
-              active={activeSection}
-              errorCounts={errorCounts}
-              dirtyTabs={dirtyTabs}
-              disabled={doc.saving || doc.loading}
-              onChange={handleSectionChange}
-            />
-          </div>
-          <div
-            className={styles.panel}
-            role="tabpanel"
-            id={configPanelDomId(activeSection)}
-            aria-labelledby={configTabDomId(activeSection)}
-          >
-            {renderActiveSection()}
-          </div>
-        </>
+        <ConfigTabs
+          active={activeSection}
+          errorCounts={errorCounts}
+          dirtyTabs={dirtyTabs}
+          blockedReason={doc.saving || doc.loading ? t(status.labelKey) : undefined}
+          onChange={handleSectionChange}
+        >
+          {renderActiveSection()}
+        </ConfigTabs>
       ) : (
         <SourcePanel
           search={sourceSearch}
@@ -383,23 +379,6 @@ export function ConfigPage() {
           editable={!disableControls && !doc.loading && !doc.saving && !doc.diffModalOpen}
         />
       )}
-
-      <FloatingSaveBar
-        visible={isCurrentLayer && doc.isDirty}
-        statusText={t(
-          doc.recoveryRequired
-            ? 'config_management.precise_save_recovery_required'
-            : isMobile
-              ? status.shortLabelKey
-              : status.labelKey
-        )}
-        statusTone={status.tone}
-        saving={doc.saving}
-        saveDisabled={saveDisabled}
-        discardDisabled={doc.loading || doc.saving}
-        onSave={doc.handleSave}
-        onDiscard={doc.handleDiscard}
-      />
 
       <DiffModal
         open={doc.diffModalOpen}
@@ -412,6 +391,24 @@ export function ConfigPage() {
         onCancel={doc.closeDiff}
         loading={doc.saving}
       />
-    </div>
+
+      <SaveBar
+        open={isCurrentLayer && doc.isDirty}
+        status={
+          <StatusLabel
+            tone={saveBlocked ? 'warning' : STATUS_TONE[status.tone]}
+            look="dot"
+            overflow="wrap"
+          >
+            {saveBlocked ? t('config_management.status_dirty') : statusText}
+          </StatusLabel>
+        }
+        saveLabel={t('config_management.actions.save')}
+        busy={doc.saving}
+        disabledReason={saveBlocked ? statusText : undefined}
+        onSave={doc.handleSave}
+        onDiscard={doc.loading ? undefined : doc.handleDiscard}
+      />
+    </Page>
   );
 }

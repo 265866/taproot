@@ -22,7 +22,6 @@ export function SectionCommon({
   values,
   validationErrors,
   disabled,
-  animateIn,
   onChange,
 }: ConfigSectionProps) {
   const { t } = useTranslation();
@@ -34,7 +33,6 @@ export function SectionCommon({
       icon={<Icon size={16} />}
       title={t('config_management.visual.sections.common.title')}
       description={t('config_management.visual.sections.common.description')}
-      animateIn={animateIn}
     >
       <SettingList>
         <HostField {...fieldProps} />

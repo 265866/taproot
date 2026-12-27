@@ -2,7 +2,6 @@ import { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Area,
-  CartesianGrid,
   ComposedChart,
   ReferenceLine,
   ResponsiveContainer,
@@ -11,6 +10,7 @@ import {
   YAxis,
   type TooltipContentProps,
 } from 'recharts';
+import { ChartGrid } from '@/components/common/ChartGrid';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTouchReadout } from '@/hooks/useTouchReadout';
 import type { ChartRow, ChartView } from '../model/chart';
@@ -84,7 +84,7 @@ export function PoolChart({ rows, view, from, to, now, yMax, accent, ariaLabel }
               <stop offset="100%" className={styles.gradientBottom} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={!compact} horizontal />
+          <ChartGrid vertical={!compact} />
           <XAxis
             dataKey="t"
             type="number"

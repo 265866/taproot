@@ -1,13 +1,12 @@
 /**
- * 通知状态管理
- * 替代原项目中的 showNotification 方法
+ * Toasts and confirmations, from anywhere, outside React too. Pergola draws both: `AppNotices` holds
+ * its hosts and asks the open confirmation.
  */
 
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
-import type { Notification, NotificationType } from '@/types';
-import { generateId } from '@/utils/helpers';
-import { NOTIFICATION_DURATION_MS } from '@/utils/constants';
+import { toast, type ToastOptions } from 'pergola';
+import type { NotificationType } from '@/types';
 
 export interface ConfirmationOptions {
   title?: string;
@@ -20,79 +19,44 @@ export interface ConfirmationOptions {
 }
 
 interface NotificationState {
-  notifications: Notification[];
   confirmation: {
+    /** Counts the questions, so each gets a dialog of its own. */
+    id: number;
     isOpen: boolean;
-    isLoading: boolean;
     options: ConfirmationOptions | null;
   };
+  /**
+   * Shows a toast. Successes and information leave after a few seconds, or `duration` milliseconds;
+   * warnings and errors stay until they are closed, unless they get a duration. The same words again
+   * replace the toast that has them.
+   */
   showNotification: (message: string, type?: NotificationType, duration?: number) => void;
-  removeNotification: (id: string) => void;
   showConfirmation: (options: ConfirmationOptions) => void;
   hideConfirmation: () => void;
-  setConfirmationLoading: (loading: boolean) => void;
 }
 
+const TONE: Record<NotificationType, ToastOptions['tone']> = {
+  success: 'ok',
+  info: 'info',
+  warning: 'warning',
+  error: 'danger',
+};
+
 export const useNotificationStore = create<NotificationState>((set, get) => ({
-  notifications: [],
-  confirmation: {
-    isOpen: false,
-    isLoading: false,
-    options: null,
-  },
+  confirmation: { id: 0, isOpen: false, options: null },
 
-  showNotification: (message, type = 'info', duration = NOTIFICATION_DURATION_MS) => {
-    const id = generateId();
-    const notification: Notification = {
-      id,
-      message,
-      type,
-      duration,
-    };
-
-    set((state) => ({
-      notifications: [...state.notifications, notification],
-    }));
-
-    // NotificationContainer owns readable-time expiry and cleans up timers on unmount.
-    // Keeping timers out of the store allows hover/focus/hidden-tab pauses.
-  },
-
-  removeNotification: (id) => {
-    set((state) => ({
-      notifications: state.notifications.filter((n) => n.id !== id),
-    }));
+  showNotification: (message, type = 'info', duration) => {
+    toast({ tone: TONE[type], title: message, about: `${type}:${message}`, duration });
   },
 
   showConfirmation: (options) => {
     // A dialog replaced before it was answered was declined; its caller may be waiting on it.
     const replaced = get().confirmation;
     if (replaced.isOpen && replaced.options !== options) replaced.options?.onCancel?.();
-    set({
-      confirmation: {
-        isOpen: true,
-        isLoading: false,
-        options,
-      },
-    });
+    set({ confirmation: { id: replaced.id + 1, isOpen: true, options } });
   },
 
-  hideConfirmation: () => {
-    set((state) => ({
-      confirmation: {
-        ...state.confirmation,
-        isOpen: false,
-        options: null, // Cleanup
-      },
-    }));
-  },
-
-  setConfirmationLoading: (loading) => {
-    set((state) => ({
-      confirmation: {
-        ...state.confirmation,
-        isLoading: loading,
-      },
-    }));
-  },
+  // The options stay, so the dialog keeps its words while it closes.
+  hideConfirmation: () =>
+    set((state) => ({ confirmation: { ...state.confirmation, isOpen: false } })),
 }));

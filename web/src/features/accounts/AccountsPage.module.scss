@@ -1,20 +1,30 @@
-/* Accounts reuses the quota page's layout (quota.module.scss); these are its additions. */
-
+/* Room under the page for the batch bar, which floats over its end. */
 .page {
   padding-bottom: var(--auth-files-action-bar-height, 0px);
 }
 
 .headerActions {
+  display: flex;
   align-items: center;
+  gap: 8px;
 }
 
 .metaProblem {
-  color: var(--error-color);
+  color: var(--pg-danger-text);
 }
 
-/* Focus lands on the title when a managed account disappears; it is not a control. */
-.title:focus {
-  outline: none;
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A finger's 44px around the small box, without moving what stands beside it. */
+@media (pointer: coarse) {
+  .select {
+    margin: -11px;
+    padding: 11px;
+  }
 }
 
 .emptyActions {
@@ -22,43 +32,4 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-}
-
-/* Phones: the title with ⋯ and Add on its right, and the counts under them. */
-@media (max-width: $breakpoint-mobile) {
-  .header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 4px 12px;
-  }
-
-  .titleBlock {
-    display: contents;
-  }
-
-  .title {
-    grid-row: 1;
-    min-width: 0;
-  }
-
-  .headerActions {
-    grid-row: 1;
-    grid-column: 2;
-    flex-wrap: nowrap;
-  }
-
-  .meta {
-    grid-column: 1 / -1;
-    font-size: 13px;
-  }
-}
-
-// Phones: cards (`--bg-primary`) and their hairlines (`--border-color`) take the raised surface, as
-// on the Dashboard's Digest. Tablets and desktops keep the flat page.
-@media (max-width: $breakpoint-mobile) {
-  .page {
-    --bg-primary: var(--surface-raised);
-    --border-color: var(--border-raised);
-  }
 }

@@ -6,7 +6,6 @@
     "models_tile": "Models",
     "models_tile_sub": "served at /v1/models",
     "models_desc": "The models the proxy serves, as /v1/models lists them.",
-    "models_loading": "Loading available models...",
     "models_empty": "No models returned by /models",
     "models_error": "Failed to load model list",
     "models_count": "{{count}} available models",

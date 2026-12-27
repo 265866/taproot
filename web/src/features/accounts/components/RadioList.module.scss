@@ -1,0 +1,63 @@
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  color: var(--pg-text);
+  text-align: start;
+  cursor: pointer;
+
+  // Keyboard focus only: a tap leaves no ring. Inside, because the list cuts what is past its edge.
+  &:focus-visible {
+    outline: 2px solid var(--pg-focus);
+    outline-offset: -2px;
+  }
+}
+
+.tick {
+  margin-left: auto;
+}
+
+.boxed {
+  overflow: hidden;
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
+
+  .option {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: var(--pg-fs-body);
+
+    & + .option {
+      border-top: 1px solid var(--pg-line-strong);
+    }
+  }
+}
+
+.popover .option {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: var(--pg-radius-md);
+  font-size: var(--pg-fs-table);
+
+  &[aria-checked='true'] {
+    background: var(--pg-accent-soft);
+    font-weight: 600;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-checked='true']) {
+      background: var(--pg-surface-hover);
+    }
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}

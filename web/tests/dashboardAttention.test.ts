@@ -8,7 +8,11 @@ import {
   type Attention,
   type AttentionItem,
 } from '@/services/api/taprootStatus';
-import { itemAction, itemCategoryKey } from '@/features/dashboard/model/attentionActions';
+import {
+  itemAction,
+  itemCategoryKey,
+  shortLabelKey,
+} from '@/features/dashboard/model/attentionActions';
 import {
   accessLink,
   accountsLink,
@@ -20,7 +24,12 @@ import {
   usageDevicesLink,
   usageModelsLink,
 } from '@/features/dashboard/model/links';
-import { AccountGoneError, enableAccount } from '@/features/dashboard/model/inlineActions';
+import {
+  AccountGoneError,
+  UnclearAnswerError,
+  backupNow,
+  enableAccount,
+} from '@/features/dashboard/model/inlineActions';
 import { parseQuery } from '@/features/taproot-logs/model/query';
 import { readUsageParams } from '@/features/taproot-usage/hooks/useUsageParams';
 import { OAUTH_PROVIDERS, oauthCardIdForProvider, startCard } from '@/features/oauth/providers';
@@ -171,7 +180,11 @@ describe('each Needs-you action does what it says', () => {
       'action_logs',
       'action_docs',
     ]) {
-      expect(i18n.exists(`dashboard.needs.${key}`)).toBe(true);
+      const label = `dashboard.needs.${key}`;
+      expect(i18n.exists(label)).toBe(true);
+      // A phone's row has a shorter one.
+      expect(i18n.exists(shortLabelKey(label))).toBe(true);
+      expect(i18n.t(shortLabelKey(label)).length).toBeLessThanOrEqual(i18n.t(label).length);
     }
   });
 });
@@ -245,6 +258,25 @@ describe('the links into other pages', () => {
   });
 });
 
+describe('an answer that does not say it worked', () => {
+  const api = (answer: unknown) => ({
+    listByAuthIndex: async () => [{ name: 'claude-alice.json', authIndex: 7 }],
+    setStatus: async () => answer,
+    createBackup: async () => answer as never,
+  });
+
+  test('is no success for Enable or for a backup', async () => {
+    for (const answer of [undefined, null, {}, { status: 'ok' }, { disabled: true }]) {
+      await expect(enableAccount('7', api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
+    }
+    for (const answer of [undefined, null, {}, { id: 'b1' }, { bytes: 12 }]) {
+      await expect(backupNow(api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
+    }
+    await enableAccount('7', api({ status: 'ok', disabled: false }));
+    expect(await backupNow(api({ id: 'b1', bytes: 12 }))).toMatchObject({ bytes: 12 });
+  });
+});
+
 describe('enable, inline', () => {
   test('finds the credential file by auth index, then enables it', async () => {
     const calls: unknown[] = [];
@@ -253,7 +285,10 @@ describe('enable, inline', () => {
         calls.push(['list', authIndex]);
         return [{ name: 'claude-alice.json', authIndex: 7 }];
       },
-      setStatus: async (...args) => void calls.push(['set', ...args]),
+      setStatus: async (...args) => {
+        calls.push(['set', ...args]);
+        return { status: 'ok', disabled: false };
+      },
       createBackup: async () => {
         throw new Error('unused');
       },

@@ -1,0 +1,127 @@
+@layer pergola {
+  /* It never clips, so a menu or a sticky head inside still works. */
+  .pg-card {
+    --pg-card-space: 14px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-page);
+  }
+
+  /* The space inside a row, so the title lines up with the rows under it. */
+  .pg-card[data-padding="none"] {
+    --pg-card-space: 12px;
+  }
+
+  .pg-card[data-raised] {
+    background: var(--pg-surface);
+    box-shadow: var(--pg-shadow);
+  }
+
+  .pg-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px var(--pg-space-3);
+    padding: var(--pg-card-space) var(--pg-card-space) 0;
+  }
+
+  .pg-card-head:last-child {
+    padding-bottom: var(--pg-card-space);
+  }
+
+  .pg-card-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    height: calc(var(--pg-fs-body) * 1.45);
+    margin-inline-end: -4px;
+    color: var(--pg-text-faint);
+  }
+
+  .pg-card-titles {
+    flex: 1 1 120px;
+  }
+
+  .pg-card-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-card-subtitle {
+    margin-top: 1px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-card-subtitle[data-mono] {
+    font-family: var(--pg-font-mono);
+    font-feature-settings: "calt" 0;
+    font-variant-ligatures: none;
+  }
+
+  .pg-card-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2);
+    max-width: 100%;
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-card-body {
+    padding: var(--pg-card-space);
+  }
+
+  .pg-card-head + .pg-card-body {
+    padding-top: 10px;
+  }
+
+  .pg-card[data-padding="none"] > .pg-card-body {
+    padding: 0;
+  }
+
+  .pg-card[data-padding="none"] > .pg-card-head + .pg-card-body {
+    margin-top: 10px;
+    border-top: 1px solid var(--pg-line);
+  }
+
+  .pg-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2);
+    padding: 10px var(--pg-card-space);
+    border-top: 1px solid var(--pg-line);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+  }
+
+  @media (hover: hover) {
+    .pg-card[data-link]:hover {
+      border-color: var(--pg-line-hover);
+      background: var(--pg-hover);
+    }
+
+    .pg-card[data-link][data-raised]:hover {
+      background: var(--pg-surface-hover);
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-card {
+      --pg-card-space: 12px;
+    }
+
+    .pg-card[data-bleed] {
+      margin-inline: calc(-1 * var(--pg-gutter));
+      border-inline-width: 0;
+      border-radius: 0;
+    }
+  }
+}

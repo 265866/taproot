@@ -1,0 +1,40 @@
+/*
+ * What a tone looks like, once for every part that has one. Callout.css says it again, because it is
+ * also part of static.css, which this file is not.
+ */
+@layer pergola {
+  :where([class^="pg-"][data-tone="ok"]) {
+    --pg-tone: var(--pg-ok);
+    --pg-tone-text: var(--pg-ok-text);
+    --pg-tone-soft: var(--pg-ok-soft);
+    --pg-tone-border: var(--pg-ok-border);
+  }
+
+  :where([class^="pg-"][data-tone="warning"]) {
+    --pg-tone: var(--pg-warning);
+    --pg-tone-text: var(--pg-warning-text);
+    --pg-tone-soft: var(--pg-warning-soft);
+    --pg-tone-border: var(--pg-warning-border);
+  }
+
+  :where([class^="pg-"][data-tone="danger"]) {
+    --pg-tone: var(--pg-danger);
+    --pg-tone-text: var(--pg-danger-text);
+    --pg-tone-soft: var(--pg-danger-soft);
+    --pg-tone-border: var(--pg-danger-border);
+  }
+
+  :where([class^="pg-"][data-tone="info"]) {
+    --pg-tone: var(--pg-info);
+    --pg-tone-text: var(--pg-info-text);
+    --pg-tone-soft: var(--pg-info-soft);
+    --pg-tone-border: var(--pg-info-border);
+  }
+
+  :where([class^="pg-"][data-tone="neutral"]) {
+    --pg-tone: var(--pg-neutral);
+    --pg-tone-text: var(--pg-neutral-text);
+    --pg-tone-soft: var(--pg-neutral-soft);
+    --pg-tone-border: var(--pg-neutral-border);
+  }
+}

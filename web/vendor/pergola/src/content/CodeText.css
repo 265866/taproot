@@ -1,0 +1,121 @@
+@layer pergola {
+  /* Exactly as given: no ligatures, no joined spaces. */
+  .pg-code,
+  .pg-code-lines {
+    font-family: var(--pg-font-mono);
+    font-feature-settings: "calt" 0;
+    font-size: 0.96em;
+    font-variant-ligatures: none;
+    font-variant-numeric: tabular-nums;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-code[data-muted] {
+    color: var(--pg-text-muted);
+  }
+
+  .pg-code[data-look="chip"] {
+    padding: 1px 5px;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-fill);
+    box-decoration-break: clone;
+  }
+
+  .pg-code[data-overflow="nowrap"],
+  .pg-code[data-overflow="middle"] {
+    white-space: pre;
+  }
+
+  .pg-code[data-overflow="middle"] {
+    display: inline-block;
+    overflow: clip;
+    max-width: 100%;
+    vertical-align: bottom;
+  }
+
+  /*
+   * One line that may break at any letter, cut after the first. Unlike `text-overflow`, this lets a
+   * grid or flex parent be narrower than the whole text.
+   */
+  .pg-code-start {
+    --pg-code-tail: 12ch;
+    display: -webkit-inline-box;
+    overflow: hidden;
+    max-width: calc(100% - var(--pg-code-tail));
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    vertical-align: bottom;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /*
+   * A whole number of letters, so no gap opens between the two halves. The half pixels are for
+   * rounding: text that fits exactly must not lose a letter.
+   */
+  @supports (width: round(down, 100%, 1ch)) {
+    .pg-code-start {
+      max-width: calc(round(down, 100% - var(--pg-code-tail) + 0.5px, 1ch) + 0.5px);
+    }
+  }
+
+  .pg-code[data-select-all] {
+    user-select: all;
+  }
+
+  .pg-code-block {
+    overflow: clip;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-page);
+  }
+
+  .pg-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pg-space-2);
+    min-height: var(--pg-row);
+    padding: 3px 6px 3px 12px;
+    border-bottom: 1px solid var(--pg-line);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-code-title {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-code-body {
+    overflow: auto;
+    padding: 10px 12px;
+    background: var(--pg-band);
+    font-size: var(--pg-fs-table);
+    line-height: 1.55;
+  }
+
+  .pg-code-body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .pg-code-lines {
+    display: block;
+    font-size: inherit;
+  }
+
+  .pg-code-body[data-wrap="false"] > .pg-code-lines {
+    width: max-content;
+    min-width: 100%;
+    white-space: pre;
+  }
+
+  @media (pointer: coarse) {
+    /* The button's own room is the padding. */
+    .pg-code-head {
+      padding-block: 0;
+      padding-inline-end: 0;
+    }
+  }
+}

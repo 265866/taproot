@@ -1,29 +1,18 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import '@/i18n';
 import { claimPageFreshness, usePageFreshnessStore } from '@/hooks/usePageFreshness';
 import { DEMO_ATTENTION } from '@/stores/demoAttention';
-import i18n from '@/i18n';
-import { NavBadgeMark } from '@/components/layout/NavBadgeMark';
+import { navBadge } from '@/components/layout/navigation';
 import {
   ATTENTION_TITLE_DOT,
   applyDocumentTitle,
-  navBadgeText,
-  navLinkLabel,
   titleWithAttention,
   useAttentionStore,
 } from '@/stores/useAttentionStore';
 import { displayVersion } from '@/utils/appVersion';
 
-const { MainLayout } = await import('@/components/layout/MainLayout');
-
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const renderShell = (path = '/') =>
-  renderToStaticMarkup(
-    createElement(MemoryRouter, { initialEntries: [path] }, createElement(MainLayout))
-  );
 afterEach(() => useAttentionStore.getState().clearAttention());
 
 describe('the tab title dot', () => {
@@ -57,7 +46,7 @@ describe('the tab title dot', () => {
 
   test('the shell titles every page through it', () => {
     expect(read('src/components/layout/MainLayout.tsx')).toContain(
-      'applyDocumentTitle(pageTitle, attentionCount);'
+      'applyDocumentTitle(documentTitle, attentionCount);'
     );
   });
 });
@@ -79,12 +68,6 @@ describe('the attention store', () => {
     expect(useAttentionStore.getState().badges).toEqual({});
   });
 
-  test('a badge shows its count, or "!" without one', () => {
-    expect(navBadgeText({ severity: 'danger', count: 2, label: '' })).toBe('2');
-    expect(navBadgeText({ severity: 'warning', label: '' })).toBe('!');
-    expect(navBadgeText({ severity: 'info', count: 0, label: '' })).toBe('0');
-  });
-
   test('the sample loads only in development builds', () => {
     const main = read('src/main.tsx');
     expect(main).toContain(
@@ -93,72 +76,13 @@ describe('the attention store', () => {
   });
 });
 
+// `appFrameDom.test.ts` draws the sidebar with them.
 describe('sidebar badges', () => {
-  test('no badges by default', () => {
-    const html = renderShell();
-    expect(html).not.toContain('nav-badge');
-    expect(html).toContain('aria-label="Open navigation"');
-  });
-
-  test('each badge carries its severity and its text, hidden from screen readers', () => {
-    const badges = DEMO_ATTENTION.badges;
-    expect(renderToStaticMarkup(createElement(NavBadgeMark, { badge: badges.accounts }))).toBe(
-      '<span class="nav-badge nav-badge-danger" aria-hidden="true">1</span>'
-    );
-    expect(renderToStaticMarkup(createElement(NavBadgeMark, { badge: badges.backups }))).toBe(
-      '<span class="nav-badge nav-badge-warning" aria-hidden="true">!</span>'
-    );
-    expect(renderToStaticMarkup(createElement(NavBadgeMark, { badge: undefined }))).toBe('');
-  });
-
-  test('a badged link is named by the page and what the badge means', () => {
-    expect(navLinkLabel('Accounts', DEMO_ATTENTION.badges.accounts)).toBe(
-      'Accounts, 1 account needs you'
-    );
-    expect(navLinkLabel('Usage', undefined)).toBe('Usage');
-  });
-
-  test('the sidebar reads each badge from the store by its route key', () => {
-    // Server rendering reads a zustand store's creation state, so the wiring is checked in source;
-    // the browser run with ?demo-attention shows the rendered badges.
-    const source = read('src/components/layout/MainLayout.tsx');
-    expect(source).toContain('const navBadges = useAttentionStore((state) => state.badges);');
-    expect(source).toContain('badge: navBadges[key],');
-    expect(source).toContain('const accessibleLabel = navLinkLabel(itemLabel, item.badge);');
-    expect(source).toContain(
-      'aria-label={showSidebarLabels && !item.badge ? undefined : accessibleLabel}'
-    );
-    expect(source).toContain("t('sidebar.open_navigation_attention', { count: attentionCount })");
-  });
-
-  test('the phone menu button counts what needs the user', () => {
-    const t = (count: number) => i18n.t('sidebar.open_navigation_attention', { count });
-    expect(t(3)).toBe('Open navigation, 3 items need you');
-    expect(t(1)).toBe('Open navigation, 1 item needs you');
-  });
-});
-
-describe('shell structure', () => {
-  test('keeps the skip link, the named navigation landmark, and the main target', () => {
-    const html = renderShell('/usage');
-    expect(html).toContain('class="skip-link" href="#main-content"');
-    expect(html).toContain('<nav class="nav-section" aria-label="Main">');
-    expect(html).toContain('<main id="main-content" tabindex="-1"');
-  });
-
-  test('the page header names the page and holds Refresh All; the footer holds the theme', () => {
-    const html = renderShell('/usage');
-    const header = html.match(/<header[^>]*>.*?<\/header>/)?.[0] ?? '';
-    expect(header).toContain('>Usage<');
-    expect(header).toContain('aria-label="Refresh All"');
-    expect(header).toContain('aria-controls="main-navigation"');
-    const footer = html.slice(html.indexOf('sidebar-footer'));
-    expect(footer).toContain('taproot 0.0.0-test');
-    expect(footer).toContain('aria-label="Theme"');
-  });
-
-  test('the drawer has its own close button', () => {
-    expect(renderShell()).toContain('aria-label="Close navigation"');
+  test('are a count, or "!" without one, in the color of what they are about', () => {
+    const { badges } = DEMO_ATTENTION;
+    expect(navBadge(badges.accounts)).toMatchObject({ kind: 'count', count: 1, tone: 'danger' });
+    expect(navBadge(badges.backups)).toMatchObject({ kind: 'alert', tone: 'warning' });
+    expect(navBadge(undefined)).toBeUndefined();
   });
 });
 
@@ -190,12 +114,5 @@ describe('displayVersion', () => {
     expect(displayVersion('taproot-v0.4.0-3-gabc1234')).toBe('0.4.0-3-gabc1234');
     expect(displayVersion('')).toBe('dev');
     expect(displayVersion('dev')).toBe('dev');
-  });
-
-  test('the sidebar footer names the full version, readable when the label is cut off', () => {
-    const footer = renderShell().match(/<span class="sidebar-version"[^>]*>[^<]*<\/span>/)?.[0];
-    expect(footer).toBe(
-      '<span class="sidebar-version" title="taproot 0.0.0-test">taproot 0.0.0-test</span>'
-    );
   });
 });

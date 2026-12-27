@@ -1,0 +1,21 @@
+.brandMark {
+  width: 18px;
+  height: 18px;
+}
+
+.pluginIcon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.showEmails {
+  display: flex;
+  padding: 2px var(--pg-space-2);
+
+  &[data-collapsed] {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}

@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { StatGroup, StatTile } from '@/components/ui/StatTile';
+import { SegmentedControl, StatTile, StatTiles } from 'pergola';
 import type { Read, WindowSummary } from '../hooks/useDashboardData';
 import { formatCost, formatCount, formatLatency, formatShare } from '../model/format';
 import { failedTone } from '../model/views';
@@ -13,10 +12,8 @@ import {
 } from '../model/window';
 import styles from './Main.module.scss';
 
-const DASH = '—';
-
-/** The last good numbers, kept through a failed read; the chart below shows the error and Retry. */
-const isStale = (summary: Read<WindowSummary>) => summary.data !== null && summary.error !== null;
+const captionText = ({ key, values }: ReturnType<typeof rangeCaption>, t: TFunction) =>
+  t(key, values ?? {});
 
 export function WindowControl({
   value,
@@ -29,102 +26,93 @@ export function WindowControl({
 }) {
   const { t } = useTranslation();
   const shown = summary.data?.range.window === value ? summary.data : null;
-  const zone = browserTimeZone();
+  // The last good numbers, kept through a failed read; the chart below shows the error and Retry.
+  const stale = summary.data !== null && summary.error !== null;
   return (
-    <div className={styles.controls}>
+    <div className={styles.window}>
       <SegmentedControl
-        className={styles.segments}
-        ariaLabel={t('dashboard.window.label')}
+        size="sm"
+        label={t('dashboard.window.label')}
         value={value}
         onChange={onChange}
         options={DASHBOARD_WINDOWS.map((w) => ({
           value: w,
-          label: t(`dashboard.window.short_${w}`),
-          ariaLabel: t(`dashboard.window.long_${w}`),
+          label: t(`dashboard.window.long_${w}`),
+          content: t(`dashboard.window.short_${w}`),
         }))}
       />
-      <span className={styles.rangeCaption}>
+      <span className={styles.range}>
         {shown
-          ? captionText(rangeCaption(shown.range, shown.summary.firstRequestAt, zone), t)
-          : ' '}
+          ? captionText(
+              rangeCaption(shown.range, shown.summary.firstRequestAt, browserTimeZone()),
+              t
+            )
+          : ' '}
       </span>
-      {isStale(summary) ? (
-        <span className={styles.stale} title={t('console.stale_hint')}>
-          {t('console.stale')}
-        </span>
-      ) : null}
+      {stale ? <span className={styles.stale}>{t('console.stale')}</span> : null}
     </div>
   );
 }
 
-const captionText = ({ key, values }: ReturnType<typeof rangeCaption>, t: TFunction) =>
-  t(key, values ?? {});
-
-export function StatTiles({ summary }: { summary: Read<WindowSummary> }) {
+export function WindowTiles({ summary }: { summary: Read<WindowSummary> }) {
   const { t } = useTranslation();
   const totals = summary.data?.summary.totals ?? null;
   const loading = !totals && !summary.error;
-  const stale = isStale(summary);
   const unread = t('dashboard.stats.unread');
-
   const latency = totals ? formatLatency(totals.medianLatencyMs) : null;
   const ttft = totals ? formatLatency(totals.medianTtftMs) : null;
   const unpriced = totals?.unpricedModels ?? [];
 
   return (
-    <div className={styles.tiles} data-stale={stale || undefined}>
-      <StatGroup label={t('dashboard.stats.label')}>
-        <StatTile
-          loading={loading}
-          label={t('dashboard.stats.requests')}
-          value={totals ? formatCount(totals.requests) : DASH}
-          sub={totals ? t('dashboard.stats.retries', { count: totals.retries }) : unread}
-        />
-        <StatTile
-          loading={loading}
-          label={t('dashboard.stats.failed')}
-          value={totals ? formatCount(totals.failed) : DASH}
-          tone={totals ? failedTone(totals) : undefined}
-          sub={
-            totals
-              ? totals.requests > 0
-                ? t('dashboard.stats.failed_share', { share: formatShare(totals.failureRate) })
-                : t('dashboard.stats.no_requests')
-              : unread
-          }
-        />
-        <StatTile
-          loading={loading}
-          label={t('dashboard.stats.latency')}
-          value={latency ?? DASH}
-          sub={
-            totals
-              ? ttft
-                ? t('dashboard.stats.first_token', { value: ttft })
-                : t('dashboard.stats.no_first_token')
-              : unread
-          }
-        />
-        <StatTile
-          loading={loading}
-          label={t('dashboard.stats.cost')}
-          value={totals ? formatCost(totals.costUSD) : DASH}
-          sub={
-            totals ? (
-              unpriced.length > 0 ? (
-                <details className={styles.unpriced}>
-                  <summary>{t('dashboard.stats.unpriced', { count: unpriced.length })}</summary>
-                  <span>{t('dashboard.stats.unpriced_list', { models: unpriced.join(', ') })}</span>
-                </details>
-              ) : (
-                t('dashboard.stats.not_a_bill')
-              )
-            ) : (
-              unread
-            )
-          }
-        />
-      </StatGroup>
-    </div>
+    <StatTiles label={t('dashboard.stats.label')}>
+      <StatTile
+        loading={loading}
+        label={t('dashboard.stats.requests')}
+        value={totals ? formatCount(totals.requests) : null}
+        note={totals ? t('dashboard.stats.retries', { count: totals.retries }) : unread}
+      />
+      <StatTile
+        loading={loading}
+        label={t('dashboard.stats.failed')}
+        value={totals ? formatCount(totals.failed) : null}
+        tone={totals ? failedTone(totals) : undefined}
+        note={
+          !totals
+            ? unread
+            : totals.requests > 0
+              ? t('dashboard.stats.failed_share', { share: formatShare(totals.failureRate) })
+              : t('dashboard.stats.no_requests')
+        }
+      />
+      <StatTile
+        loading={loading}
+        label={t('dashboard.stats.latency')}
+        value={latency}
+        note={
+          !totals
+            ? unread
+            : ttft
+              ? t('dashboard.stats.first_token', { value: ttft })
+              : t('dashboard.stats.no_first_token')
+        }
+      />
+      <StatTile
+        loading={loading}
+        label={t('dashboard.stats.cost')}
+        value={totals ? formatCost(totals.costUSD) : null}
+        note={
+          !totals ? (
+            unread
+          ) : unpriced.length > 0 ? (
+            <details className={styles.unpriced}>
+              <summary>{t('dashboard.stats.unpriced', { count: unpriced.length })}</summary>
+              {t('dashboard.stats.unpriced_list', { models: unpriced.join(', ') })}
+            </details>
+          ) : (
+            t('dashboard.stats.not_a_bill')
+          )
+        }
+      />
+    </StatTiles>
   );
 }

@@ -30,15 +30,18 @@ const ruleStarting = (css: string, prefix: string) => {
 };
 
 const compileScss = (path: string) =>
-  compileString(read(path), {
-    url: new URL(`../${path}`, import.meta.url),
-    importers: [
-      {
-        findFileUrl: (url) => (url.startsWith('@/') ? pathToFileURL(SRC + url.slice(2)) : null),
-      },
-    ],
-    logger: { warn: () => undefined },
-  }).css;
+  compileString(
+    `@use "@/styles/variables.scss" as *;\n${read(path).replace(/^@use .*variables.*$/m, '')}`,
+    {
+      url: new URL(`../${path}`, import.meta.url),
+      importers: [
+        {
+          findFileUrl: (url) => (url.startsWith('@/') ? pathToFileURL(SRC + url.slice(2)) : null),
+        },
+      ],
+      logger: { warn: () => undefined },
+    }
+  ).css;
 
 /** The declarations of a top-level SCSS rule, up to its first nested block. */
 const ruleHead = (source: string, selector: string) => {
@@ -75,12 +78,10 @@ describe('shell scroll containers', () => {
   const transition = read('src/components/common/PageTransition.scss');
   const transitionCss = compileScss('src/components/common/PageTransition.scss');
   const transitionTsx = read('src/components/common/PageTransition.tsx');
-  const layout = read('src/styles/layout.scss');
 
   test('the page transition wrapper clips without becoming a scroll container', () => {
     const { body } = ruleStarting(transitionCss, '.page-transition, ');
-    // Only vertically: sideways, .main-content clips at the window's edge, so the Dashboard's
-    // inline rail can run its hairlines through the page's gutters.
+    // Only vertically, so nothing at a page's side is cut.
     expect(body).toMatch(/overflow:\s*visible clip;/);
     // `hidden` stays only as the fallback declared before `clip`.
     expect(body.lastIndexOf('overflow: visible clip')).toBeGreaterThan(
@@ -88,7 +89,7 @@ describe('shell scroll containers', () => {
     );
   });
 
-  test('a leaving or kept layer clips like the wrapper, so its gutter hairlines stay put', () => {
+  test('a leaving or kept layer clips like the wrapper', () => {
     const { selectors } = ruleStarting(transitionCss, '.page-transition, ');
     expect(selectors).toContain('.page-transition__layer--exit');
     expect(selectors).toContain('.page-transition__layer--stacked-keep');
@@ -111,20 +112,15 @@ describe('shell scroll containers', () => {
     expect(ruleHead(transition, '  &__layer')).not.toMatch(/transform:/);
   });
 
-  test('the main content clips horizontally with clip, not hidden', () => {
-    const head = ruleHead(layout, '.main-content');
-    expect(head.lastIndexOf('overflow-x: clip')).toBeGreaterThan(
-      head.lastIndexOf('overflow-x: hidden')
-    );
-  });
-
-  test('phones scroll the document, not a shell wrapper', () => {
-    const mobile = layout.slice(
-      layout.indexOf('@media (max-width: $breakpoint-mobile) {\n  :root')
-    );
-    const content = ruleHead(mobile, '  .content');
-    expect(content).toMatch(/overflow:\s*visible;/);
-    expect(content).not.toMatch(/overflow-y:\s*auto/);
+  test('nothing around a page scrolls sideways or makes it a scroll container', () => {
+    // Pergola's page: a wide table scrolls in its own box, and sticky bars stick to the window.
+    const page = read('vendor/pergola/src/layout/Page.css');
+    for (const selector of ['.pg-page', '.pg-page-body']) {
+      const body = page.match(new RegExp(`\\${selector} \\{([^}]*)\\}`))?.[1] ?? '';
+      expect(body).toContain('display: flex');
+      expect(body).not.toMatch(/overflow|transform|[^-]height:/);
+    }
+    expect(read('src/components/layout/MainLayout.module.scss')).not.toContain('overflow');
   });
 
   test('the app log fullscreen view needs no transform override', () => {
@@ -134,17 +130,5 @@ describe('shell scroll containers', () => {
     expect(read('src/features/taproot-logs/appLogs/AppLogsPanel.tsx')).not.toContain(
       'logs-fullscreen-active'
     );
-  });
-});
-
-describe('phone form fields', () => {
-  test('fields get 16px on phones and touch screens so iOS does not zoom on focus', () => {
-    const components = read('src/styles/components.scss');
-    const block = components.slice(
-      components.indexOf('@media (max-width: $breakpoint-mobile), (pointer: coarse) {')
-    );
-    expect(block).toMatch(/textarea[^{]*\{\s*font-size:\s*16px !important;/);
-    expect(block).toContain("input:not([type='checkbox'])");
-    expect(block).toContain('select:not([multiple])');
   });
 });

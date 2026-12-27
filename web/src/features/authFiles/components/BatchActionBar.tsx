@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { animate } from 'motion/mini';
-import { Button } from '@/components/ui/Button';
+import { Button } from 'pergola';
 import { prefersReducedMotion } from '@/hooks/motion';
 import { useActionBarHeightVar } from '@/hooks/useActionBarHeightVar';
 import styles from './BatchActionBar.module.scss';
@@ -170,7 +170,8 @@ export function BatchActionBar(props: BatchActionBarProps) {
             {t('auth_files.batch_selected', { count: selectionCount })}
           </span>
           <Button
-            variant="secondary"
+            className={styles.button}
+
             size="sm"
             onClick={onSelectAll}
             disabled={selectableCount === 0}
@@ -180,21 +181,34 @@ export function BatchActionBar(props: BatchActionBarProps) {
               short={t('auth_files.batch_select_all_short')}
             />
           </Button>
-          <Button variant="ghost" size="sm" onClick={onInvert} disabled={selectableCount === 0}>
+          <Button
+            className={styles.button}
+            variant="ghost"
+            size="sm"
+            onClick={onInvert}
+            disabled={selectableCount === 0}
+          >
             <Label long={t('auth_files.batch_invert')} short={t('auth_files.batch_invert_short')} />
           </Button>
-          <Button variant="ghost" size="sm" onClick={onDeselectAll} disabled={selectionCount === 0}>
+          <Button
+            className={styles.button}
+            variant="ghost"
+            size="sm"
+            onClick={onDeselectAll}
+            disabled={selectionCount === 0}
+          >
             {t('auth_files.batch_deselect')}
           </Button>
           {onDone && (
-            <Button variant="ghost" size="sm" onClick={onDone}>
+            <Button className={styles.button} variant="ghost" size="sm" onClick={onDone}>
               <Label long={t('auth_files.batch_done')} short={t('auth_files.batch_done_short')} />
             </Button>
           )}
         </div>
         <div className={styles.right}>
           <Button
-            variant="secondary"
+            className={styles.button}
+
             size="sm"
             onClick={onDownload}
             disabled={disableControls || selectionCount === 0}
@@ -204,13 +218,25 @@ export function BatchActionBar(props: BatchActionBarProps) {
               short={t('auth_files.batch_download_short')}
             />
           </Button>
-          <Button size="sm" onClick={onEnable} disabled={batchStatusDisabled}>
+          <Button
+            className={styles.button}
+            size="sm"
+            variant="primary"
+            onClick={onEnable}
+            disabled={batchStatusDisabled}
+          >
             {t('auth_files.batch_enable')}
           </Button>
-          <Button variant="secondary" size="sm" onClick={onDisable} disabled={batchStatusDisabled}>
+          <Button
+            className={styles.button}
+            size="sm"
+            onClick={onDisable}
+            disabled={batchStatusDisabled}
+          >
             {t('auth_files.batch_disable')}
           </Button>
           <Button
+            className={styles.button}
             variant="danger"
             size="sm"
             onClick={onDelete}

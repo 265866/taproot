@@ -1,16 +1,19 @@
+// Stands where a text field was, in the same box.
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   width: 100%;
   min-width: 0;
-  height: 34px;
+  min-height: var(--pg-control);
   padding: 0 4px 0 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-  font-size: 13px;
+  border: 1px solid var(--pg-input-border);
+  border-radius: var(--pg-radius-md);
+  background: var(--pg-accent-soft);
+
+  @media (pointer: coarse) {
+    min-height: var(--pg-touch);
+  }
 }
 
 .value {
@@ -19,27 +22,5 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: $font-mono;
-}
-
-.clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--bg-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
-  }
+  font-family: var(--pg-font-mono);
 }

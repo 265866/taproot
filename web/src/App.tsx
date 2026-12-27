@@ -1,18 +1,15 @@
-import { useEffect } from 'react';
 import { Outlet, RouterProvider, createHashRouter } from 'react-router-dom';
-import { NotificationContainer } from '@/components/common/NotificationContainer';
-import { ConfirmationModal } from '@/components/common/ConfirmationModal';
+import { AppNotices } from '@/components/layout/AppNotices';
+import { AppProvider } from '@/components/layout/AppProvider';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { AppErrorScreen } from '@/components/common/PageErrorBoundary';
 import { ConnectionGate } from '@/router/ConnectionGate';
 import { installEditedHashGuard } from '@/hooks/useUnsavedChangesGuard';
-import { useThemeStore } from '@/stores';
 
 function RootShell() {
   return (
     <>
-      <NotificationContainer />
-      <ConfirmationModal />
+      <AppNotices />
       <Outlet />
     </>
   );
@@ -38,14 +35,11 @@ const router = createHashRouter([
 ]);
 
 function App() {
-  const initializeTheme = useThemeStore((state) => state.initializeTheme);
-
-  useEffect(() => {
-    const cleanupTheme = initializeTheme();
-    return cleanupTheme;
-  }, [initializeTheme]);
-
-  return <RouterProvider router={router} />;
+  return (
+    <AppProvider>
+      <RouterProvider router={router} />
+    </AppProvider>
+  );
 }
 
 export default App;

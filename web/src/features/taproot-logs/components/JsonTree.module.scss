@@ -1,8 +1,8 @@
 .tree {
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: 12.5px;
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-fs-meta);
   line-height: 1.6;
-  color: var(--text-primary);
+  color: var(--pg-text);
   overflow-x: auto;
 }
 
@@ -27,11 +27,11 @@
   border-radius: 4px;
 
   &:hover {
-    background: var(--bg-tertiary);
+    background: var(--pg-hover);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--pg-focus);
     outline-offset: 0;
   }
 }
@@ -40,8 +40,8 @@
   flex: none;
   width: 14px;
   align-self: center;
-  color: var(--text-tertiary);
-  transition: transform var(--dur-hover, 120ms) var(--ease-out-strong, ease-out);
+  color: var(--pg-text-faint);
+  transition: transform var(--pg-press) var(--pg-ease);
 }
 
 .chevronClosed {
@@ -56,7 +56,7 @@
 .children {
   margin-left: 6px;
   padding-left: 12px;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--pg-line);
 }
 
 // A long value must not squeeze the key to one character per line; the key keeps its width up
@@ -64,22 +64,22 @@
 .key {
   flex-shrink: 0;
   max-width: 60%;
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
 }
 
 .duplicate {
   margin-left: 6px;
   padding: 0 5px;
   border-radius: 4px;
-  background: var(--amber-10);
-  color: var(--amber-text);
-  font-size: 11px;
+  background: var(--pg-warning-soft);
+  color: var(--pg-warning-text);
+  font-size: var(--pg-fs-small);
   font-style: normal;
 }
 
 .colon,
 .mark {
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
 }
 
 .close {
@@ -88,22 +88,22 @@
 
 .summary {
   margin: 0 6px;
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
   font-style: italic;
 }
 
 .string {
-  color: var(--text-primary);
+  color: var(--pg-text);
 }
 
 .number {
-  color: var(--accent-text);
+  color: var(--pg-text);
   font-weight: 600;
 }
 
 .boolean,
 .null {
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
   font-weight: 600;
 }
 
@@ -114,21 +114,21 @@
 
 .more,
 .inlineMore {
-  border: 1px solid var(--border-color);
-  background: var(--bg-primary);
-  color: var(--text-secondary);
+  border: 1px solid var(--pg-line);
+  background: var(--pg-page);
+  color: var(--pg-text-muted);
   font: inherit;
-  font-size: 12px;
-  border-radius: 6px;
+  font-size: var(--pg-fs-meta);
+  border-radius: var(--pg-radius-md);
   cursor: pointer;
 
   &:hover {
-    color: var(--text-primary);
-    background: var(--bg-tertiary);
+    color: var(--pg-text);
+    background: var(--pg-hover);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--pg-focus);
     outline-offset: 1px;
   }
 }

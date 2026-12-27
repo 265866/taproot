@@ -32,9 +32,18 @@ const rulesOf = (file: string, css: string): Rule[] =>
     body: match[2],
   }));
 
+const pergola = readFileSync(new URL('../vendor/pergola/theme.css', import.meta.url), 'utf8');
+const layer = (name: string) => Number(pergola.match(new RegExp(`--pg-z-${name}: (\\d+);`))?.[1]);
+
+/** A number, one of Pergola's layers, or one of them with a step up or down. */
 const zIndexOf = (rule: Rule) => {
-  const value = rule.body.match(/(?:^|[;\s])z-index:\s*(-?\d+)/)?.[1];
-  return value === undefined ? undefined : Number(value);
+  const value = rule.body.match(/(?:^|[;\s])z-index:\s*([^;]+)/)?.[1].trim();
+  if (value === undefined) return undefined;
+  const [, name, sign, step] =
+    value.match(/^(?:calc\()?var\(--pg-z-(\w+)\)(?: ([+-]) (\d+)\))?$/) ?? [];
+  const z = name ? layer(name) + Number(`${sign ?? '+'}${step ?? 0}`) : Number(value);
+  expect({ value, number: Number.isFinite(z) }).toEqual({ value, number: true });
+  return z;
 };
 
 const rules = readdirSync(fileURLToPath(SRC), { recursive: true, encoding: 'utf8' })
@@ -42,39 +51,47 @@ const rules = readdirSync(fileURLToPath(SRC), { recursive: true, encoding: 'utf8
   .filter((path) => path.endsWith('.scss') && path !== 'styles/variables.scss')
   .flatMap((file) => rulesOf(file, compileScss(file)));
 
-const isHeader = (rule: Rule) => rule.file.endsWith('PageHeader.module.scss');
-const headerZ = zIndexOf(
-  rules.find((rule) => isHeader(rule) && rule.selector === '.bar' && zIndexOf(rule) !== undefined)!
-);
+describe("the app's own layers sit between Pergola's", () => {
+  const zOf = (file: string, selector: string) =>
+    zIndexOf(
+      rules.find(
+        (rule) =>
+          rule.file.endsWith(file) && rule.selector === selector && zIndexOf(rule) !== undefined
+      )!
+    )!;
 
-describe('the page header stays on top of the page', () => {
-  test('it stacks under the phone drawer and its backdrop', () => {
-    expect(headerZ).toBeNumber();
-    const drawer = rules.filter(
-      (rule) =>
-        rule.file.endsWith('layout.scss') &&
-        /^\.(sidebar|sidebar-backdrop)$/.test(rule.selector) &&
-        zIndexOf(rule) !== undefined
-    );
-    expect(drawer.length).toBeGreaterThanOrEqual(2);
-    for (const rule of drawer) expect(zIndexOf(rule)!).toBeGreaterThan(headerZ!);
+  test('a dialog covers the frame, a list lies over it, and a toast over both', () => {
+    const order = ['sticky', 'strip', 'sidebar', 'drawer', 'dialog', 'popup', 'toast'].map(layer);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(order.length);
   });
 
-  // A page's sticky bar comes after the header in the document, so an equal z-index paints it
-  // over the header's buttons. A z-index in any block of that selector counts, including a phone
+  test('the full-screen log covers the frame and the phone menu, and a dialog covers it', () => {
+    const log = zOf('AppLogsPanel.module.scss', '.logCardFullscreen');
+    // The phone menu itself is one above its backdrop.
+    expect(log).toBeGreaterThan(layer('drawer') + 1);
+    expect(log).toBeLessThan(layer('dialog'));
+  });
+
+  test('a panel that opens in the page covers the frame', () => {
+    expect(zOf('AddAccount.module.scss', '.panel')).toBeGreaterThan(layer('sidebar'));
+    expect(zOf('ViewControls.module.scss', '.panel')).toBeGreaterThan(layer('sidebar'));
+  });
+
+  // A page's sticky bar comes after the strip in the document, so an equal z-index paints it
+  // over the strip's buttons. A z-index in any block of that selector counts, including a phone
   // rule where the bar is static: a grid or flex item still stacks by it.
-  test('every sticky bar inside a page stacks below it', () => {
+  test('every sticky bar inside a page stacks below the strip', () => {
     const sticky = new Set(
       rules
-        .filter((rule) => !isHeader(rule) && /position:\s*sticky/.test(rule.body))
+        .filter((rule) => /position:\s*sticky/.test(rule.body))
         .map((rule) => `${rule.file} ${rule.selector}`)
     );
     expect(sticky).toContain('features/routing/RoutingPage.module.scss .policy');
-    expect(sticky).toContain('components/common/SecondaryScreenShell.module.scss .topBar');
 
     const offenders = rules
       .filter((rule) => sticky.has(`${rule.file} ${rule.selector}`))
-      .filter((rule) => (zIndexOf(rule) ?? -Infinity) >= headerZ!)
+      .filter((rule) => (zIndexOf(rule) ?? -Infinity) >= layer('strip'))
       .map((rule) => `${rule.file} ${rule.selector}: z-index ${zIndexOf(rule)}`);
     expect(offenders).toEqual([]);
   });

@@ -1,8 +1,5 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Button } from '@/components/ui/Button';
+import { Button, Callout, FormField, Select, TextField } from 'pergola';
 import { AliasEntriesEditor } from '../policy/AliasEntriesEditor';
 import { ErrorRulesEditor } from '../policy/ErrorRulesEditor';
 import styles from './AuthFilePolicyFields.module.scss';
@@ -24,62 +21,60 @@ export function AuthFilePolicyFields({
   onChange: <K extends CredentialPolicyField>(field: K, value: CredentialPolicyValues[K]) => void;
 }) {
   const { t } = useTranslation();
-  const id = useId();
   const error = credentialPolicyError(draft);
-  const modeSelect = (field: CredentialPolicyField, label: string) => (
-    <>
-      <label id={`${id}-${field}`}>{t(label)}</label>
-      <Select
-        ariaLabelledBy={`${id}-${field}`}
+  const modeSelect = (field: CredentialPolicyField, name: string) => (
+    <FormField
+      label={t(`auth_files.policy_${name}_label`)}
+      hint={t(`auth_files.policy_${name}_hint`)}
+    >
+      <Select<PolicyMode>
         value={draft[field].mode}
         options={[
           { value: 'inherit', label: t('auth_files.policy_inherit') },
           { value: 'custom', label: t('auth_files.policy_custom') },
         ]}
         disabled={disabled}
-        onChange={(mode) => onChange(field, { ...draft[field], mode: mode as PolicyMode })}
+        onChange={(mode) => onChange(field, { ...draft[field], mode })}
       />
-    </>
+    </FormField>
   );
   return (
     <div className={styles.policyFields}>
-      <div className="form-group">
-        {modeSelect('requestRetry', 'auth_files.policy_retry_label')}
+      <div className={styles.policy}>
+        {modeSelect('requestRetry', 'retry')}
         {draft.requestRetry.mode === 'custom' && (
-          <Input
+          <FormField
             label={t('auth_files.policy_retry_count')}
-            type="number"
-            min={0}
-            step={1}
-            value={draft.requestRetry.value}
-            disabled={disabled}
             error={error === 'auth_files.policy_retry_invalid' ? t(error) : undefined}
-            onChange={(event) =>
-              onChange('requestRetry', { ...draft.requestRetry, value: event.target.value })
-            }
-          />
+          >
+            <TextField
+              type="number"
+              min={0}
+              step={1}
+              value={draft.requestRetry.value}
+              disabled={disabled}
+              onValueChange={(value) => onChange('requestRetry', { ...draft.requestRetry, value })}
+            />
+          </FormField>
         )}
-        <div className="hint">{t('auth_files.policy_retry_hint')}</div>
       </div>
       {(['modelAliases', 'errorRules'] as const).map((field) => {
         const key = field === 'modelAliases' ? 'aliases' : 'rules';
         const policy = draft[field];
         return (
-          <div className="form-group" key={field}>
-            {modeSelect(field, `auth_files.policy_${key}_label`)}
-            <div className="hint">{t(`auth_files.policy_${key}_hint`)}</div>
+          <div className={styles.policy} key={field}>
+            {modeSelect(field, key)}
             {policy.mode === 'custom' &&
               (policy.rows === null ? (
-                <div className={styles.unsupported}>
-                  <p className="hint">{t('auth_files.policy_unsupported')}</p>
+                <>
+                  <p>{t('auth_files.policy_unsupported')}</p>
                   <Button
-                    variant="secondary"
                     disabled={disabled}
                     onClick={() => onChange(field, { mode: 'custom', rows: [] })}
                   >
                     {t('auth_files.policy_replace')}
                   </Button>
-                </div>
+                </>
               ) : field === 'modelAliases' ? (
                 <AliasEntriesEditor
                   rows={draft.modelAliases.rows ?? []}
@@ -116,9 +111,9 @@ export function AuthFilePolicyFields({
         );
       })}
       {error && (
-        <div className="error-box" role="alert">
+        <Callout tone="danger" look="line">
           {t(error)}
-        </div>
+        </Callout>
       )}
     </div>
   );

@@ -1,0 +1,128 @@
+@layer pergola {
+  .pg-collapsible-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .pg-collapsible-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    border-radius: var(--pg-radius-sm);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .pg-collapsible-chevron {
+    height: 1lh;
+    color: var(--pg-text-faint);
+    transition: transform var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-collapsible[data-open] > .pg-collapsible-head .pg-collapsible-chevron {
+    transform: rotate(90deg);
+  }
+
+  .pg-collapsible-summary {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-collapsible-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-block: 4px;
+  }
+
+  .pg-collapsible[data-look="row"] {
+    border-bottom: 1px solid var(--pg-line);
+  }
+
+  /* The frame already draws a line there. */
+  .pg-section-body[data-frame="rows"] > .pg-collapsible:last-child,
+  .pg-card[data-padding="none"] > .pg-card-body > .pg-collapsible:last-child {
+    border-bottom: 0;
+  }
+
+  .pg-collapsible[data-look="row"] > .pg-collapsible-head {
+    min-height: var(--pg-row);
+    padding-inline: 12px;
+  }
+
+  .pg-collapsible[data-look="row"] > .pg-collapsible-head > .pg-collapsible-toggle {
+    flex: 1 1 150px;
+    padding-block: 8px;
+  }
+
+  .pg-collapsible[data-look="row"] > .pg-collapsible-body {
+    padding: 2px 12px 12px 32px;
+  }
+
+  .pg-collapsible[data-look="text"] > .pg-collapsible-head > .pg-collapsible-toggle {
+    margin-inline-start: -2px;
+    padding-block: 2px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-collapsible[data-look="text"] > .pg-collapsible-body {
+    padding-top: var(--pg-space-2);
+  }
+
+  @media (hover: hover) {
+    .pg-collapsible-toggle:hover,
+    .pg-collapsible-toggle:hover > .pg-collapsible-chevron,
+    .pg-collapsible[data-look="text"] > .pg-collapsible-head > .pg-collapsible-toggle:hover {
+      color: var(--pg-text);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pg-collapsible-toggle {
+      align-items: center;
+      min-height: var(--pg-touch);
+    }
+  }
+
+  .pg-clamp-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--pg-clamp-lines);
+    line-clamp: var(--pg-clamp-lines);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-clamp-text {
+    --pg-clamp-lines: 3;
+  }
+
+  .pg-clamp-text[data-open] {
+    display: block;
+    overflow: visible;
+  }
+
+  .pg-clamp-more {
+    position: relative;
+    margin-top: 2px;
+    font-size: var(--pg-fs-table);
+  }
+
+  @media (pointer: coarse) {
+    .pg-clamp-more {
+      min-width: var(--pg-touch);
+      margin-block: calc((var(--pg-touch) - 1lh) / 2);
+    }
+
+    .pg-clamp-more::after {
+      content: "";
+      position: absolute;
+      inset: calc(50% - var(--pg-touch) / 2) 0;
+    }
+  }
+}

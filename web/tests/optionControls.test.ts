@@ -1,64 +1,22 @@
 /**
- * The option controls of round 2: Accounts' View sheet and one-row desktop controls, Usage's Options
- * sheet and Group by menu, and the bottom sheet's layout, checked in static markup and the
- * compiled styles.
+ * The option controls of Accounts and Usage in static markup: one row on a desktop, and a View or
+ * Options button with a dialog on a phone. `optionControlsDom.test.ts` works them.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { compileString } from 'sass';
 import i18n from '@/i18n';
 import type { UsageSummary, UsageTotals } from '@/services/api/taproot';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ViewControls } from '@/features/accounts/components/ViewControls';
 import { viewSummary } from '@/features/accounts/viewSummary';
 import { Overview } from '@/features/taproot-usage/components/Overview';
 import { defaultRange, shiftRange } from '@/features/taproot-quota/model/range';
 
 const SRC = join(import.meta.dir, '../src');
-const PHONE = '@media (max-width: 768px)';
-const COARSE = '@media (pointer: coarse)';
 const t = i18n.t.bind(i18n);
 const html = (element: ReactElement) => renderToStaticMarkup(element);
-
-const compile = (file: string) =>
-  compileString(`@use "@/styles/variables.scss" as *;\n${readFileSync(join(SRC, file), 'utf8')}`, {
-    url: new URL(`file://${join(SRC, file)}`),
-    importers: [
-      {
-        findFileUrl: (url) =>
-          url.startsWith('@/') ? new URL(`file://${join(SRC, url.slice(2))}`) : null,
-      },
-    ],
-    logger: { warn: () => undefined },
-  }).css;
-
-/** The declarations of `selector` (exactly) inside every block that starts with `query`. */
-const rule = (css: string, selector: string, query?: string) => {
-  const scopes: string[] = [];
-  if (!query) scopes.push(css);
-  else {
-    for (let at = css.indexOf(query); at >= 0; at = css.indexOf(query, at + 1)) {
-      let depth = 0;
-      for (let i = at; i < css.length; i += 1) {
-        if (css[i] === '{') depth += 1;
-        if (css[i] === '}' && --depth === 0) {
-          scopes.push(css.slice(at, i + 1));
-          break;
-        }
-      }
-    }
-  }
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`(^|[}{;\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g');
-  return scopes.flatMap((scope) => [...scope.matchAll(re)].map((m) => m[2])).join(';');
-};
-const px = (body: string, prop: string) => {
-  const match = body.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*([\\d.]+)px`));
-  return match ? Number(match[1]) : null;
-};
 
 const CLOCK = Date.parse('2026-11-10T12:00:00Z');
 const base = {
@@ -143,24 +101,17 @@ describe('Accounts controls on a desktop', () => {
   });
 
   test('each provider segment is named with its count, and Today waits until the dates move', () => {
-    expect(out).toContain('aria-label="Claude, 3"');
-    expect(out).toContain('aria-label="All, 6"');
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Today<\/button>/);
-  });
-});
-
-describe('a segment drawn with its own content', () => {
-  test('keeps its label as its name', () => {
-    const out = html(
-      createElement(SegmentedControl<string>, {
-        ariaLabel: 'Provider',
-        value: 'a',
-        onChange: () => {},
-        options: [{ value: 'a', label: 'Claude, 3', content: createElement('i', null, 'dot') }],
-      })
+    // The dot has no words, so what a segment says is its label and its count.
+    const segments = [...out.matchAll(/<button[^>]*role="radio"[^>]*>(.*?)<\/button>/g)].map(
+      ([, inside]) => inside.replace(/<[^>]*aria-hidden="true"[^>]*>.*?<\/[^>]+>/g, '')
     );
-    expect(out).toContain('aria-label="Claude, 3"');
-    expect(out).toContain('<i>dot</i>');
+    expect(segments.map((inside) => inside.replace(/<[^>]+>/g, '')).slice(0, 3)).toEqual([
+      'All 6',
+      'Claude 3',
+      'Codex 3',
+    ]);
+    // Pergola keeps a disabled button in the Tab order and says so.
+    expect(out).toMatch(/<button[^>]*aria-disabled="true"[^>]*>(<[^>]+>)*Today/);
   });
 });
 
@@ -219,16 +170,14 @@ describe('the page wiring', () => {
       page.indexOf('{phone ? ('),
       page.indexOf(') : (', page.indexOf('{phone ? ('))
     );
-    expect(phone).toContain('<ChoiceMenu<UsageTab>');
+    expect(phone).toContain('<ChoiceButton<UsageTab>');
     expect(phone).toContain('<OptionsSheet');
     // The sheet's open state lives in OptionsSheet, so opening it does not re-render the page.
     const sheet = page.slice(page.indexOf('function OptionsSheet'));
-    expect(sheet).toContain('<SheetButton');
-    expect(sheet).toContain('<BottomSheet');
+    expect(sheet).toContain('aria-haspopup="dialog"');
+    expect(sheet).toContain('<Dialog');
     expect(sheet).toContain('useState(false)');
-    expect(page.slice(0, page.indexOf('function OptionsSheet'))).not.toMatch(
-      /optionsOpen|<BottomSheet/
-    );
+    expect(page.slice(0, page.indexOf('function OptionsSheet'))).not.toMatch(/optionsOpen|<Dialog/);
     expect(phone).not.toContain('role="tablist"');
     expect(page).toContain('stackBy={phone ? undefined : stackBy}');
     // No per-page Show emails control anywhere (R4).
@@ -237,85 +186,9 @@ describe('the page wiring', () => {
 
   test('Accounts: phones move Refresh all into the ⋯ menu and keep Add account in view', () => {
     const page = read('features/accounts/AccountsPage.tsx');
-    expect(page).toMatch(/\.\.\.\(phone\s*\?\s*\[\s*\{\s*key: 'refresh-quota'/);
+    expect(page).toMatch(/\.\.\.\(phone\s*\?\s*\[\s*\{\s*id: 'refresh-quota'/);
     expect(page).toMatch(/\{phone \? null : \(\s*<Button[^]*?refresh_all/);
     expect(page).toContain('compact={phone}');
     expect(page).not.toMatch(/ShowEmailsToggle/);
-  });
-});
-
-describe('the bottom sheet', () => {
-  const css = compile('components/ui/BottomSheet.module.scss');
-
-  test('R3: the title and Done sit midway between the handle and the rule under them', () => {
-    const handle = rule(css, '.handle');
-    expect(handle).toMatch(/margin: 8px auto 0;/);
-    const head = rule(css, '.head');
-    expect(head).toContain('align-items: center');
-    expect(head).toMatch(/padding: 10px 0;/);
-    expect(head).toContain('border-bottom: 1px solid');
-    expect(px(rule(css, '.done'), 'height')).toBe(44);
-  });
-
-  test('respects the safe areas and scrolls its body when it is taller than the screen', () => {
-    const sheet = rule(css, '.sheet');
-    expect(sheet).toContain('env(safe-area-inset-bottom)');
-    expect(sheet).toContain('env(safe-area-inset-left)');
-    expect(sheet).toContain('env(safe-area-inset-right)');
-    expect(sheet).toMatch(/max-height: calc\(100dvh - max\(24px, env\(safe-area-inset-top\)\)\)/);
-    expect(sheet).toContain('flex-direction: column');
-    expect(rule(css, '.body')).toContain('overflow-y: auto');
-  });
-
-  test('its trigger and options are 44 px', () => {
-    expect(px(rule(css, '.sheetButton'), 'height')).toBe(44);
-    const radios = compile('components/ui/RadioList.module.scss');
-    expect(px(rule(radios, '.sheet .option'), 'min-height')).toBe(44);
-    const segments = compile('components/ui/SegmentedControl.module.scss');
-    expect(px(rule(segments, '.large .segment'), 'height')).toBe(44);
-  });
-
-  test('it moves only when motion is welcome', () => {
-    expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[^}]*\.sheet\.entering[^}]*animation: none/
-    );
-  });
-});
-
-describe('touch targets of the new controls', () => {
-  test('desktop menus, popovers, and date buttons grow to 44 px on a touch screen', () => {
-    const dropdown = compile('components/ui/Dropdown.module.scss');
-    expect(px(rule(dropdown, '.trigger.compact', COARSE), 'height')).toBe(44);
-    expect(px(rule(dropdown, '.item', COARSE), 'min-height')).toBe(44);
-    expect(
-      px(
-        rule(compile('components/ui/RadioList.module.scss'), '.popover .option', COARSE),
-        'min-height'
-      )
-    ).toBe(44);
-    const view = compile('features/accounts/components/ViewControls.module.scss');
-    const dates = rule(view, '.iconButton,\n.today', COARSE) || rule(view, '.today', COARSE);
-    expect(px(dates, 'height')).toBe(44);
-    expect(px(dates, 'min-width')).toBe(44);
-  });
-
-  test('Usage tabs, phone provider tabs, and the ⋯ menu', () => {
-    expect(
-      px(
-        rule(compile('features/taproot-usage/TaprootUsage.module.scss'), '.tab', COARSE),
-        'min-height'
-      )
-    ).toBe(44);
-    expect(
-      px(
-        rule(compile('features/authFiles/components/ProviderTabs.module.scss'), '.tab', PHONE),
-        'min-height'
-      )
-    ).toBe(44);
-    const menu = compile('features/accounts/components/AccountsMenu.module.scss');
-    const trigger = rule(menu, '.trigger', '@media (max-width: 768px), (pointer: coarse)');
-    expect(px(trigger, 'width')).toBe(44);
-    expect(px(trigger, 'height')).toBe(44);
-    expect(px(rule(menu, '.item', COARSE), 'min-height')).toBe(44);
   });
 });

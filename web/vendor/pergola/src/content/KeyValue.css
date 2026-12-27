@@ -1,0 +1,155 @@
+@layer pergola {
+  .pg-kv {
+    display: grid;
+    gap: 6px var(--pg-space-3);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-kv-label {
+    color: var(--pg-text-faint);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-kv-value {
+    color: var(--pg-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-kv-value[data-tone] {
+    color: var(--pg-tone-text);
+  }
+
+  .pg-kv-line {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-kv-text {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-kv-value[data-mono] .pg-kv-text {
+    font-family: var(--pg-font-mono);
+    font-feature-settings: "calt" 0;
+    font-variant-ligatures: none;
+  }
+
+  .pg-kv-none {
+    color: var(--pg-text-faint);
+  }
+
+  /* No taller than the line, so a row with a button is as tall as one without. */
+  .pg-kv-action {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 1lh;
+  }
+
+  .pg-kv-note {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-kv-row[data-strong] > .pg-kv-value .pg-kv-text,
+  .pg-kv-row[data-strong] > .pg-kv-label {
+    color: var(--pg-text);
+    font-weight: 600;
+  }
+
+  .pg-kv-row[data-strong] > .pg-kv-value[data-tone] .pg-kv-text {
+    color: inherit;
+  }
+
+  /* The label's own limits hold the column between 76 and 160px. */
+  .pg-kv[data-layout="rows"] {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .pg-kv[data-layout="rows"] > .pg-kv-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .pg-kv[data-layout="rows"] > .pg-kv-row > .pg-kv-label {
+    min-width: 76px;
+    max-width: 160px;
+  }
+
+  .pg-kv[data-layout="grid"] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    gap: var(--pg-space-3) var(--pg-space-4);
+  }
+
+  .pg-kv[data-layout="grid"] > .pg-kv-row > .pg-kv-label {
+    margin-bottom: 1px;
+    font-size: var(--pg-fs-caption);
+  }
+
+  .pg-kv[data-layout="grid"] > .pg-kv-row[data-wide] {
+    grid-column: 1 / -1;
+  }
+
+  .pg-kv[data-layout="ends"] > .pg-kv-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--pg-space-4);
+  }
+
+  /* The label gives way first, so an amount stays whole. */
+  .pg-kv[data-layout="ends"] > .pg-kv-row > .pg-kv-value {
+    flex: none;
+    max-width: 70%;
+    text-align: end;
+  }
+
+  .pg-kv[data-layout="ends"] .pg-kv-line {
+    justify-content: flex-end;
+  }
+
+  .pg-kv[data-layout="ends"] .pg-kv-text,
+  .pg-kv[data-layout="ends"] .pg-kv-label {
+    overflow-wrap: break-word;
+  }
+
+  .pg-kv[data-divided]:not([data-layout="grid"]) {
+    row-gap: 0;
+  }
+
+  .pg-kv[data-divided]:not([data-layout="grid"]) > .pg-kv-row {
+    padding-block: 7px;
+  }
+
+  .pg-kv[data-divided]:not([data-layout="grid"]) > .pg-kv-row + .pg-kv-row {
+    border-top: 1px solid var(--pg-line);
+  }
+
+  .pg-kv[data-divided][data-layout="grid"] > .pg-kv-row {
+    padding-top: var(--pg-space-2);
+    border-top: 1px solid var(--pg-line);
+  }
+
+  @container pg-content (max-width: 419.98px) {
+    .pg-kv[data-layout="rows"] {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--pg-space-3);
+    }
+
+    .pg-kv[data-layout="rows"][data-divided] {
+      row-gap: 0;
+    }
+
+    .pg-kv[data-layout="rows"] > .pg-kv-row {
+      display: block;
+    }
+
+    .pg-kv[data-layout="rows"] > .pg-kv-row > .pg-kv-label {
+      max-width: none;
+      font-size: var(--pg-fs-caption);
+    }
+  }
+}

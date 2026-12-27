@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconAlertTriangle, IconXCircle } from '@/components/ui/icons';
+import { Badge, Callout } from 'pergola';
 import type { ClaudeLimitReading, ClaudeUsageLimits } from '@/services/api/claudeUsageLimits';
 import type { ResetWall } from '../../model/claudeResets';
 import { formatCountdown, formatResetClock } from '../../model/format';
@@ -173,9 +173,7 @@ export function ClaudeLimits({ usage, wall, surface, now, refilledFiveHour }: Cl
             <span className={styles.label}>
               {t('claude_limits.fable')}
               {fable.allowance !== null && (
-                <span className={styles.tag}>
-                  {t('claude_limits.allowance', { percent: fable.allowance })}
-                </span>
+                <Badge>{t('claude_limits.allowance', { percent: fable.allowance })}</Badge>
               )}
             </span>
             <Value left={fable.left} />
@@ -244,31 +242,23 @@ export function ClaudeLimitNotice({
       : null;
   if (wall === 'seven_day_overage_included') {
     return (
-      <div className={`${styles.notice} ${styles.warn}`} role="status">
-        <IconAlertTriangle size={14} />
-        <span>
-          <b>
-            {time
-              ? t('claude_limits.notice.fable_title', { time })
-              : t('claude_limits.notice.fable_title_open')}
-          </b>{' '}
-          {usage.extraUsageEnabled
-            ? t('claude_limits.notice.fable_credits')
-            : t('claude_limits.notice.fable_others')}
-        </span>
-      </div>
+      <Callout tone="warning" announce="soon">
+        <b>
+          {time
+            ? t('claude_limits.notice.fable_title', { time })
+            : t('claude_limits.notice.fable_title_open')}
+        </b>{' '}
+        {usage.extraUsageEnabled
+          ? t('claude_limits.notice.fable_credits')
+          : t('claude_limits.notice.fable_others')}
+      </Callout>
     );
   }
   const name = wall === 'seven_day' ? 'weekly' : 'five_hour';
   return (
-    <div className={`${styles.notice} ${styles.danger}`} role="status">
-      <IconXCircle size={14} />
-      <span>
-        <b>{t(`claude_limits.notice.${name}_title`)}</b>{' '}
-        {time
-          ? t('claude_limits.notice.blocked_until', { time })
-          : t('claude_limits.notice.blocked')}
-      </span>
-    </div>
+    <Callout tone="danger" announce="soon">
+      <b>{t(`claude_limits.notice.${name}_title`)}</b>{' '}
+      {time ? t('claude_limits.notice.blocked_until', { time }) : t('claude_limits.notice.blocked')}
+    </Callout>
   );
 }

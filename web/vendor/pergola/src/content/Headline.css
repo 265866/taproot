@@ -1,0 +1,230 @@
+@layer pergola {
+  .pg-headline {
+    --pg-headline-ink: var(--pg-text-faint);
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .pg-headline[data-state="good"],
+  .pg-headline-part[data-state="good"] {
+    --pg-headline-ink: var(--pg-ok);
+  }
+
+  .pg-headline[data-state="warning"],
+  .pg-headline-part[data-state="warning"] {
+    --pg-headline-ink: var(--pg-warning);
+  }
+
+  .pg-headline[data-state="problem"],
+  .pg-headline-part[data-state="problem"] {
+    --pg-headline-ink: var(--pg-danger);
+  }
+
+  /* As tall as the title's first line, whatever its size, so the icon stays in its middle. */
+  .pg-headline-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 21px;
+    height: calc(var(--pg-fs-headline) * 1.25);
+    color: var(--pg-headline-ink);
+  }
+
+  .pg-headline-main {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: var(--pg-space-4);
+  }
+
+  .pg-headline-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .pg-headline-eyebrow {
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-headline-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-1) var(--pg-space-2);
+  }
+
+  .pg-headline-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-headline);
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  /* It takes focus only from script, to start reading there. It is not a control. */
+  .pg-headline-title:focus-visible {
+    outline: none;
+  }
+
+  /*
+   * Each part brings the dot in front of it. The row starts one gap early and that gap is cut off,
+   * so the dot of a part that starts a line is never seen. Focus rings still have room.
+   */
+  .pg-headline-parts {
+    display: block;
+    clip-path: inset(-6px -6px -6px -4px);
+  }
+
+  .pg-headline-row {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline-start: -17px;
+  }
+
+  .pg-headline-part {
+    position: relative;
+    padding-inline-start: 17px;
+  }
+
+  .pg-headline-part::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 7px;
+    top: calc(0.625em - 1.5px);
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--pg-text);
+  }
+
+  .pg-headline-toggle {
+    position: relative;
+    border-radius: var(--pg-radius-sm);
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--pg-headline-ink) 75%, transparent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  .pg-headline-toggle[aria-pressed="true"] {
+    background: var(--pg-accent-soft);
+    box-shadow:
+      0 0 0 3px var(--pg-accent-soft),
+      0 0 0 4px var(--pg-accent-border);
+    text-decoration-color: var(--pg-headline-ink);
+  }
+
+  @media (hover: hover) {
+    .pg-headline-toggle:hover {
+      text-decoration-color: var(--pg-headline-ink);
+    }
+  }
+
+  .pg-headline-stale {
+    padding: 0 5px;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-warning-soft);
+    color: var(--pg-warning-text);
+    font-size: var(--pg-fs-tag);
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .pg-headline-detail {
+    display: flow-root;
+    min-height: 1lh;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-headline-detail > .pg-skeleton {
+    margin-block: calc((1lh - 12px) / 2);
+  }
+
+  .pg-headline-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2);
+    margin-top: var(--pg-space-1);
+  }
+
+  .pg-headline-reason {
+    color: var(--pg-danger-text);
+    font-size: var(--pg-fs-table);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-headline-more {
+    margin-top: var(--pg-space-2);
+  }
+
+  .pg-headline-action {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: var(--pg-space-2);
+    max-width: 50%;
+  }
+
+  @media (pointer: coarse) {
+    .pg-headline-row {
+      row-gap: var(--pg-space-2);
+    }
+
+    /* A finger needs more than the line. That room is between two lines of them, and before what comes under. */
+    .pg-headline-row:has(.pg-headline-toggle) {
+      row-gap: calc(var(--pg-touch) - 1lh);
+      margin-bottom: calc((var(--pg-touch) - 1lh) / 2);
+    }
+
+    /* What is cut off is not pressed either. */
+    .pg-headline-parts:has(.pg-headline-toggle) {
+      clip-path: inset(-12px -6px -6px -4px);
+    }
+
+    .pg-headline-toggle::after {
+      content: "";
+      position: absolute;
+      inset: calc(50% - 22px) -4px;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-headline {
+      padding: var(--pg-space-3);
+      border: 1px solid var(--pg-line-strong);
+      border-radius: 8px;
+    }
+
+    .pg-headline[data-state="warning"] {
+      border-color: var(--pg-warning-border);
+      background: color-mix(in srgb, var(--pg-warning) 9%, var(--pg-page));
+    }
+
+    .pg-headline[data-state="problem"] {
+      border-color: var(--pg-danger-border);
+      background: color-mix(in srgb, var(--pg-danger) 9%, var(--pg-page));
+    }
+
+    .pg-headline-main {
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pg-headline-text {
+      width: 100%;
+    }
+
+    .pg-headline-action {
+      max-width: 100%;
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconAlertTriangle, IconChevronDown, IconLoader2 } from '@/components/ui/icons';
+import { Button, FormField, IconAlert, IconChevronDown, Spinner } from 'pergola';
+import { TextArea } from '@/components/TextArea';
 import { ExcludedModelChipRow, ExcludedModelRuleChip } from './ExcludedModelRuleChip';
 import { ExcludedModelsPanel, type ExcludedModelCandidate } from './ExcludedModelsPanel';
 import {
@@ -181,9 +182,7 @@ export function ExcludedModelsPicker({
         disabled={disabled}
       >
         <span className={styles.triggerText}>
-          {catalogState === 'loading' ? (
-            <IconLoader2 size={13} className={styles.triggerSpinner} aria-hidden="true" />
-          ) : null}
+          {catalogState === 'loading' ? <Spinner size={13} /> : null}
           {summaryText()}
         </span>
         <IconChevronDown size={14} className={styles.chevron} aria-hidden="true" />
@@ -232,9 +231,9 @@ export function ExcludedModelsPicker({
                     : t('excluded_models.catalog_unavailable')}
               </span>
               {onRetryCatalog && catalogState !== 'loading' ? (
-                <button type="button" className={styles.retryButton} onClick={onRetryCatalog}>
+                <Button size="sm" onClick={onRetryCatalog}>
                   {t('excluded_models.catalog_retry')}
-                </button>
+                </Button>
               ) : null}
             </div>
           )}
@@ -283,25 +282,27 @@ export function ExcludedModelsPicker({
 
       {showRuleEditor ? (
         <div className={styles.ruleEditor}>
-          <label className={styles.ruleLabel} htmlFor={`${baseId}-rules`}>
-            {t('excluded_models.rules_label')}
-          </label>
-          <textarea
-            id={`${baseId}-rules`}
-            className="input"
-            value={ruleDraft?.text ?? formatExcludedRulesText(customRules)}
-            placeholder={t('excluded_models.rules_placeholder')}
-            rows={3}
-            disabled={disabled}
-            spellCheck={false}
-            onFocus={() => setRuleDraft({ text: formatExcludedRulesText(customRules), exactRules })}
-            onChange={(event) => handleRuleEditorChange(event.target.value)}
-            onBlur={() => setRuleDraft(null)}
-          />
+          <FormField
+            label={t('excluded_models.rules_label')}
+            hint={t('excluded_models.rules_hint')}
+          >
+            <TextArea
+              mono
+              value={ruleDraft?.text ?? formatExcludedRulesText(customRules)}
+              placeholder={t('excluded_models.rules_placeholder')}
+              rows={3}
+              disabled={disabled}
+              onFocus={() =>
+                setRuleDraft({ text: formatExcludedRulesText(customRules), exactRules })
+              }
+              onValueChange={handleRuleEditorChange}
+              onBlur={() => setRuleDraft(null)}
+            />
+          </FormField>
 
           {reservedHit ? (
             <p className={styles.ruleWarning}>
-              <IconAlertTriangle size={12} aria-hidden="true" />
+              <IconAlert size={12} aria-hidden="true" />
               {reservedRuleMessage ?? t('excluded_models.rules_reserved')}
             </p>
           ) : null}
@@ -321,8 +322,6 @@ export function ExcludedModelsPicker({
               ))}
             </ul>
           ) : null}
-
-          <p className="hint">{t('excluded_models.rules_hint')}</p>
         </div>
       ) : null}
     </div>

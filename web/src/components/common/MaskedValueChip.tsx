@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconX } from '@/components/ui/icons';
+import { IconButton, IconX } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import styles from './MaskedValueChip.module.scss';
 
@@ -21,15 +21,12 @@ export function MaskedValueChip({
       <span className={styles.value} title={masked}>
         {masked}
       </span>
-      <button
-        type="button"
-        className={styles.clear}
+      <IconButton
+        size="sm"
+        icon={<IconX size={12} />}
+        label={t('common.clear_value', { label })}
         onClick={onClear}
-        aria-label={t('common.clear_value', { label })}
-        title={t('common.clear_value', { label })}
-      >
-        <IconX size={12} />
-      </button>
+      />
     </span>
   );
 }

@@ -1,0 +1,41 @@
+/*
+ * Optional. Maps Pergola's colors to shadcn/ui's names, for an app that also uses shadcn components.
+ * shadcn calls the brand color `primary` and uses `accent` for hover fills.
+ */
+@layer pergola {
+  :root {
+    --background: var(--pg-page);
+    --foreground: var(--pg-text);
+    --card: var(--pg-page);
+    --card-foreground: var(--pg-text);
+    --popover: var(--pg-surface);
+    --popover-foreground: var(--pg-text);
+    --primary: var(--pg-accent);
+    --primary-foreground: var(--pg-on-accent);
+    --secondary: var(--pg-fill);
+    --secondary-foreground: var(--pg-text);
+    --muted: var(--pg-fill);
+    --muted-foreground: var(--pg-text-muted);
+    --accent: var(--pg-hover);
+    --accent-foreground: var(--pg-text);
+    --destructive: var(--pg-danger-fill);
+    --destructive-foreground: var(--pg-on-danger);
+    --border: var(--pg-line-strong);
+    --input: var(--pg-input-border);
+    --ring: var(--pg-focus);
+    --radius: var(--pg-radius);
+    --chart-1: var(--pg-chart-1);
+    --chart-2: var(--pg-chart-2);
+    --chart-3: var(--pg-series-1);
+    --chart-4: var(--pg-series-2);
+    --chart-5: var(--pg-series-3);
+    --sidebar: var(--pg-page);
+    --sidebar-foreground: var(--pg-text-muted);
+    --sidebar-primary: var(--pg-accent);
+    --sidebar-primary-foreground: var(--pg-on-accent);
+    --sidebar-accent: var(--pg-accent-soft);
+    --sidebar-accent-foreground: var(--pg-text);
+    --sidebar-border: var(--pg-line);
+    --sidebar-ring: var(--pg-focus);
+  }
+}

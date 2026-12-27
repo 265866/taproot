@@ -1,0 +1,142 @@
+@layer pergola {
+  .pg-callout {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 10px var(--pg-space-3);
+    border: 1px solid var(--pg-callout-border);
+    border-radius: var(--pg-radius);
+    background: var(--pg-callout-soft);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+  }
+
+  .pg-callout[data-tone="ok"] {
+    --pg-callout-ink: var(--pg-ok);
+    --pg-callout-text: var(--pg-ok-text);
+    --pg-callout-soft: var(--pg-ok-soft);
+    --pg-callout-border: var(--pg-ok-border);
+  }
+
+  .pg-callout[data-tone="warning"] {
+    --pg-callout-ink: var(--pg-warning);
+    --pg-callout-text: var(--pg-warning-text);
+    --pg-callout-soft: var(--pg-warning-soft);
+    --pg-callout-border: var(--pg-warning-border);
+  }
+
+  .pg-callout[data-tone="danger"] {
+    --pg-callout-ink: var(--pg-danger);
+    --pg-callout-text: var(--pg-danger-text);
+    --pg-callout-soft: var(--pg-danger-soft);
+    --pg-callout-border: var(--pg-danger-border);
+  }
+
+  .pg-callout[data-tone="info"] {
+    --pg-callout-ink: var(--pg-info);
+    --pg-callout-text: var(--pg-info-text);
+    --pg-callout-soft: var(--pg-info-soft);
+    --pg-callout-border: var(--pg-info-border);
+  }
+
+  .pg-callout[data-tone="neutral"] {
+    --pg-callout-ink: var(--pg-neutral);
+    --pg-callout-text: var(--pg-neutral-text);
+    --pg-callout-soft: var(--pg-neutral-soft);
+    --pg-callout-border: var(--pg-neutral-border);
+  }
+
+  .pg-callout[data-colored] {
+    --pg-callout-ink: var(--pg-tone);
+    --pg-callout-text: var(--pg-text);
+    --pg-callout-soft: color-mix(in srgb, var(--pg-tone) 10%, var(--pg-page));
+    --pg-callout-border: color-mix(in srgb, var(--pg-tone) 45%, var(--pg-page));
+  }
+
+  /* The empty letter gives the icon a baseline, so it stays on the first line of the text. */
+  .pg-callout-icon,
+  .pg-callout-close {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 1lh;
+  }
+
+  .pg-callout-icon {
+    color: var(--pg-callout-ink);
+  }
+
+  .pg-callout-icon::before,
+  .pg-callout-close::before {
+    content: "\200b";
+  }
+
+  /* The action goes under the text when the text would get less than this beside it. */
+  .pg-callout-main {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2) var(--pg-space-3);
+  }
+
+  .pg-callout-text {
+    flex: 1 1 26ch;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-callout-title {
+    color: var(--pg-callout-text);
+    font-weight: 600;
+  }
+
+  .pg-callout-title + .pg-callout-body {
+    margin-top: 1px;
+  }
+
+  .pg-callout-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-callout-close {
+    margin-inline-end: -4px;
+  }
+
+  .pg-callout[data-look="line"] {
+    padding: 6px var(--pg-space-3);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-callout[data-look="line"] .pg-callout-title,
+  .pg-callout[data-look="line"] .pg-callout-body {
+    display: inline;
+  }
+
+  .pg-callout[data-look="line"] .pg-callout-title {
+    margin-inline-end: 6px;
+  }
+
+  .pg-callout[data-solid] {
+    --pg-callout-ink: currentcolor;
+    --pg-callout-text: currentcolor;
+    border-color: var(--pg-danger-fill);
+    background: var(--pg-danger-fill);
+    color: var(--pg-on-danger);
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-callout-text {
+      flex-basis: 100%;
+    }
+  }
+
+  @media (pointer: coarse) {
+    /* The room that the button keeps for a finger is the callout's padding. */
+    .pg-callout-close {
+      margin-inline-end: -12px;
+    }
+  }
+}

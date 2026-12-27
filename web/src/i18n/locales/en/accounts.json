@@ -1,6 +1,5 @@
 {
   "accounts": {
-    "title": "Accounts",
     "meta_one": "{{count}} account · {{reporting}} reporting quota",
     "meta_other": "{{count}} accounts · {{reporting}} reporting quota",
     "meta_problem_one": "{{count}} problem",

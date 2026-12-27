@@ -1,0 +1,151 @@
+@layer pergola {
+  /* One time column for the whole list, as wide as its longest time. */
+  .pg-timeline {
+    display: grid;
+    grid-template-columns: max-content 16px minmax(0, 1fr);
+    column-gap: 10px;
+    font-size: var(--pg-fs-body);
+  }
+
+  .pg-timeline-group,
+  .pg-timeline-items,
+  .pg-timeline-item {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .pg-timeline-day {
+    grid-column: 1 / -1;
+    padding: 6px 12px;
+    background: var(--pg-band);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-meta);
+    font-weight: 600;
+  }
+
+  .pg-timeline-count {
+    color: var(--pg-text-faint);
+    font-weight: 400;
+  }
+
+  .pg-timeline-item {
+    align-items: baseline;
+    padding: 7px 12px;
+  }
+
+  .pg-timeline-time {
+    max-width: 14ch;
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-timeline-mark {
+    display: grid;
+    align-self: start;
+    place-items: center;
+    height: 1lh;
+    color: var(--pg-tone);
+  }
+
+  .pg-timeline-main {
+    display: flex;
+    gap: var(--pg-space-3);
+    align-items: baseline;
+  }
+
+  .pg-timeline-text {
+    flex: 1;
+  }
+
+  .pg-timeline-title {
+    color: var(--pg-text);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  /* A block, so the time lines up with its first line and not its last. */
+  .pg-timeline-item[data-expandable] .pg-timeline-title {
+    display: block;
+    cursor: pointer;
+  }
+
+  .pg-timeline-chevron {
+    display: inline-block;
+    margin-inline-start: 4px;
+    color: var(--pg-text-faint);
+    vertical-align: -2px;
+    transition: transform var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-timeline-item[data-open] .pg-timeline-chevron {
+    transform: rotate(180deg);
+  }
+
+  .pg-timeline-detail {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-timeline-end {
+    flex: none;
+    max-width: 50%;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-timeline-more {
+    position: relative;
+    z-index: 1;
+    grid-column: 3;
+    padding-top: 6px;
+  }
+
+  .pg-timeline-item[data-muted] .pg-timeline-title {
+    color: var(--pg-text-muted);
+    font-weight: 400;
+  }
+
+  .pg-timeline-item[data-muted] .pg-timeline-detail,
+  .pg-timeline-item[data-muted] .pg-timeline-end {
+    color: var(--pg-text-faint);
+  }
+
+  .pg-timeline-item[data-selected] {
+    background: var(--pg-accent-soft);
+    box-shadow: inset 2px 0 0 var(--pg-accent);
+  }
+
+  @media (hover: hover) {
+    .pg-timeline-item[data-link]:hover:not([data-selected]),
+    .pg-timeline-item[data-expandable]:hover:not([data-selected]) {
+      background: var(--pg-hover);
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-timeline-main {
+      flex-direction: column;
+      gap: 1px;
+      align-items: stretch;
+    }
+
+    .pg-timeline-end {
+      max-width: none;
+      text-align: start;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pg-timeline-item[data-link],
+    .pg-timeline-item[data-expandable] {
+      min-height: var(--pg-touch);
+      align-content: center;
+    }
+  }
+}

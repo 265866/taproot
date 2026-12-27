@@ -1,0 +1,129 @@
+@layer pergola {
+  .pg-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--pg-space-3) var(--pg-space-5);
+  }
+
+  .pg-page-header-main {
+    display: flex;
+    flex: 1 1 280px;
+    gap: 10px;
+  }
+
+  /* As tall as the title's first line, so the icon stays level with it when the title wraps. */
+  .pg-page-header-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    height: calc(var(--pg-fs-page) * var(--pg-lh-tight));
+    color: var(--pg-text-muted);
+  }
+
+  .pg-page-header-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--pg-space-1);
+  }
+
+  /* Text, not a row of boxes, so the count and status follow the last word of a long title. */
+  .pg-page-header-line {
+    font-size: var(--pg-fs-page);
+    line-height: var(--pg-lh-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-page-header-title {
+    display: inline;
+    color: var(--pg-text);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  /* Focus lands here after a page change. Nothing can be done with it, so it needs no ring. */
+  .pg-page-header-title:focus-visible {
+    outline: none;
+  }
+
+  .pg-page-header-count {
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-title);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-page-header-status {
+    display: inline-block;
+    max-width: 100%;
+    font-size: var(--pg-fs-body);
+    line-height: var(--pg-lh-body);
+  }
+
+  .pg-page-header-meta {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-body);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-page-header-action {
+    display: flex;
+  }
+
+  .pg-page-header-action[data-on="phone"] {
+    display: none;
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-page-header-action[data-on="phone"] {
+      display: flex;
+    }
+
+    .pg-page-header-action[data-on="desktop"] {
+      display: none;
+    }
+
+    /* A short title shares its line with the button. A longer one has the line to itself. */
+    .pg-page-header-main {
+      flex-basis: auto;
+    }
+
+    /* Three dots alone take no line of their own. The title wraps beside them. */
+    .pg-page-header[data-phone-menu] > .pg-page-header-main {
+      flex: 1 1 0;
+    }
+
+    .pg-page-header-end {
+      flex: 1 1 100%;
+    }
+  }
+
+  @media (max-width: 1023.98px) {
+    .pg-shell[data-phone-below="1024"] .pg-page-header-action[data-on="phone"] {
+      display: flex;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-page-header-action[data-on="desktop"] {
+      display: none;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-page-header-main {
+      flex-basis: auto;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-page-header[data-phone-menu] > .pg-page-header-main {
+      flex: 1 1 0;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-page-header-end {
+      flex: 1 1 100%;
+    }
+  }
+}

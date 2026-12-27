@@ -1,0 +1,22 @@
+@layer pergola {
+  .pg-countdown {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-countdown[data-tone="ok"] {
+    color: var(--pg-ok-text);
+  }
+
+  .pg-countdown[data-tone="warning"] {
+    color: var(--pg-warning-text);
+  }
+
+  .pg-countdown[data-tone="danger"] {
+    color: var(--pg-danger-text);
+  }
+
+  .pg-countdown[data-tone="info"] {
+    color: var(--pg-info-text);
+  }
+}

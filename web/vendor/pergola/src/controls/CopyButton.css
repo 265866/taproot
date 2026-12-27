@@ -1,0 +1,63 @@
+@layer pergola {
+  .pg-copy {
+    position: relative;
+    display: inline-flex;
+    vertical-align: middle;
+  }
+
+  .pg-copy:has(> .pg-icon-button) {
+    flex: none;
+  }
+
+  /* Both texts take part in the width, so "Copied" moves nothing. */
+  .pg-copy-label {
+    display: grid;
+    justify-items: center;
+  }
+
+  .pg-copy-label::before,
+  .pg-copy-label::after {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .pg-copy-label::before {
+    content: attr(data-text) / "";
+  }
+
+  .pg-copy-label::after {
+    content: attr(data-other) / "";
+  }
+
+  @media (hover: hover) {
+    .pg-copy[data-quiet][data-state="idle"] {
+      opacity: 0;
+      transition: opacity var(--pg-press) var(--pg-ease);
+    }
+
+    :is(:hover, :focus-within) > .pg-copy[data-quiet],
+    :is(.pg-table-row, .pg-row, .pg-kv-row, .pg-crumbs, .pg-card):is(:hover, :focus-within)
+      .pg-copy[data-quiet],
+    .pg-copy[data-quiet]:focus-within {
+      opacity: 1;
+    }
+  }
+
+  .pg-copy-value {
+    display: block;
+    width: 100%;
+    max-height: 40dvh;
+    padding: 8px 10px;
+    border: 1px solid var(--pg-input-border);
+    border-radius: var(--pg-radius-md);
+    background: var(--pg-page);
+    color: var(--pg-text);
+    font-family: var(--pg-font-mono);
+    font-size: var(--pg-fs-input);
+    font-variant-ligatures: none;
+    field-sizing: content;
+    overflow-wrap: anywhere;
+    resize: vertical;
+  }
+}

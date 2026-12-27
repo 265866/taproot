@@ -20,3 +20,11 @@ export function isSidebarToggleShortcut(event: {
 export function getSidebarShortcutLabel(isMac: boolean): string {
   return isMac ? '⌘B' : 'Ctrl+B';
 }
+
+export function isMacPlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const { userAgentData } = navigator as { userAgentData?: { platform?: string } };
+  return /(Mac|iPhone|iPod|iPad)/i.test(
+    userAgentData?.platform || navigator.platform || navigator.userAgent || ''
+  );
+}

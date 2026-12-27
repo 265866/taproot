@@ -1,0 +1,28 @@
+@layer pergola {
+  .pg-number-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-number-field-unit {
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-number-field-reading,
+  .pg-number-field-error {
+    font-size: var(--pg-fs-meta);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-number-field-reading {
+    color: var(--pg-text-muted);
+  }
+
+  .pg-number-field-error {
+    color: var(--pg-danger-text);
+  }
+}

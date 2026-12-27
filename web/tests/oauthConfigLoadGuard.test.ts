@@ -22,8 +22,8 @@ describe('OAuth configuration load guards', () => {
       })
     );
 
-    expect(markup).toContain('disabled=""');
-    expect(markup).toContain('empty-action');
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>.*?Add /);
+    expect(markup).toMatch(/role="alert".*Refresh<\/span><\/button>/);
   });
 
   test('disables model-alias writes and exposes retry after a load failure', () => {
@@ -47,7 +47,7 @@ describe('OAuth configuration load guards', () => {
       })
     );
 
-    expect(markup).toContain('disabled=""');
-    expect(markup).toContain('empty-action');
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>.*?Add /);
+    expect(markup).toMatch(/role="alert".*Refresh<\/span><\/button>/);
   });
 });

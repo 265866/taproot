@@ -7,7 +7,7 @@ const PROVIDER_COLORS: Record<string, string> = {
 };
 
 function slot(index: number): string {
-  return `var(--usage-series-${(index % (MAX_GROUP_SERIES + 1)) + 1})`;
+  return `var(--pg-series-${(index % (MAX_GROUP_SERIES + 1)) + 1})`;
 }
 
 /**
@@ -23,7 +23,7 @@ export function groupColors(
   const colors = new Map<string, string>();
   const used = new Set<number>();
   for (const key of keys) {
-    if (key === OTHER_GROUP) colors.set(key, 'var(--usage-series-other)');
+    if (key === OTHER_GROUP) colors.set(key, 'var(--pg-series-other)');
     else if (groupBy === 'provider' && PROVIDER_COLORS[key]) colors.set(key, PROVIDER_COLORS[key]);
     else if (groupBy === 'account') {
       const index = accountOrder.indexOf(key);

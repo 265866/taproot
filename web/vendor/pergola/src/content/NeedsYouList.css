@@ -1,0 +1,271 @@
+@layer pergola {
+  .pg-needs {
+    container: pg-needs / inline-size;
+  }
+
+  .pg-needs .pg-section-wait {
+    padding: 0;
+  }
+
+  .pg-needs-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid var(--pg-tone-border);
+    border-radius: 9px;
+    background: var(--pg-tone-soft);
+    color: var(--pg-tone-text);
+    font-size: var(--pg-fs-small);
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .pg-needs-item {
+    display: grid;
+    grid-template-areas:
+      "icon head action"
+      "icon detail action"
+      "icon note action"
+      "icon result action";
+    grid-template-columns: 17px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+  }
+
+  .pg-needs-item + .pg-needs-item,
+  .pg-needs-rest,
+  .pg-needs-items + .pg-needs-calm {
+    border-top: 1px solid var(--pg-line);
+  }
+
+  .pg-needs-icon {
+    grid-area: icon;
+    color: var(--pg-tone);
+  }
+
+  .pg-needs-head {
+    grid-area: head;
+    border-radius: var(--pg-radius-sm);
+  }
+
+  .pg-needs-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    min-height: 18px;
+    margin-bottom: 1px;
+  }
+
+  .pg-needs-from {
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-needs-category + .pg-needs-since::before {
+    content: " · ";
+  }
+
+  .pg-needs-title {
+    min-height: 1lh;
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-needs-code {
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-needs-detail,
+  .pg-needs-note {
+    min-height: 1lh;
+    margin-top: 1px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-needs-detail {
+    grid-area: detail;
+  }
+
+  .pg-needs-note {
+    grid-area: note;
+  }
+
+  .pg-needs-title > .pg-skeleton,
+  .pg-needs-detail > .pg-skeleton {
+    position: relative;
+    top: calc((1lh - 12px) / 2);
+  }
+
+  .pg-needs-result {
+    grid-area: result;
+    margin-top: 2px;
+    color: var(--pg-ok-text);
+    font-size: var(--pg-fs-table);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-needs-result[data-state="failed"] {
+    color: var(--pg-danger-text);
+  }
+
+  .pg-needs-action {
+    grid-area: action;
+  }
+
+  .pg-needs-button {
+    height: var(--pg-control-sm);
+  }
+
+  .pg-needs-toggle,
+  .pg-needs-short {
+    display: none;
+  }
+
+  .pg-needs-rest {
+    display: block;
+    width: 100%;
+    min-height: var(--pg-row);
+    padding: 0 12px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    cursor: pointer;
+  }
+
+  .pg-needs-rest:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    .pg-needs-rest:hover {
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+  }
+
+  .pg-needs-calm {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    color: var(--pg-text-muted);
+  }
+
+  .pg-needs-calm-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    height: 1lh;
+    color: var(--pg-ok);
+  }
+
+  .pg-needs-calm-text {
+    overflow-wrap: anywhere;
+  }
+
+  /* In the rail there is no room beside the text, so the button goes under it. */
+  @container pg-needs (max-width: 459.98px) {
+    .pg-needs-item {
+      grid-template-areas:
+        "icon head"
+        "icon detail"
+        "icon note"
+        "icon result"
+        "icon action";
+      grid-template-columns: 17px minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .pg-needs-action {
+      margin-top: var(--pg-space-2);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pg-needs-rest {
+      min-height: var(--pg-touch);
+    }
+
+    .pg-needs-button {
+      height: var(--pg-touch);
+    }
+
+    /* All of it is pressed, so it is as tall as a finger needs, and reaches into nothing under it. */
+    .pg-needs-head:has(> .pg-needs-meta > .pg-needs-toggle) {
+      min-height: var(--pg-touch);
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-needs-item {
+      grid-template-areas:
+        "icon head action"
+        "icon detail detail"
+        "icon note note"
+        "icon result result";
+      grid-template-columns: 17px minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .pg-needs-item > .pg-needs-icon {
+      align-self: start;
+      margin-top: 1px;
+    }
+
+    .pg-needs-action {
+      margin-top: 0;
+    }
+
+    .pg-needs-category,
+    .pg-needs-long,
+    .pg-needs-detail[data-open="false"] {
+      display: none;
+    }
+
+    .pg-needs-category + .pg-needs-since::before {
+      content: none;
+    }
+
+    .pg-needs-short {
+      display: inline;
+    }
+
+    .pg-needs-toggle {
+      display: block;
+      color: var(--pg-text-faint);
+      cursor: pointer;
+    }
+
+    .pg-needs-toggle > .pg-icon {
+      transition: transform var(--pg-press) var(--pg-ease);
+    }
+
+    .pg-needs-toggle[aria-expanded="true"] > .pg-icon {
+      transform: rotate(180deg);
+    }
+  }
+
+  @container pg-needs (max-width: 299.98px) {
+    .pg-needs-item {
+      grid-template-areas:
+        "icon head"
+        "icon detail"
+        "icon note"
+        "icon result"
+        "icon action";
+      grid-template-columns: 17px minmax(0, 1fr);
+    }
+
+    .pg-needs-action {
+      margin-top: var(--pg-space-2);
+    }
+  }
+}

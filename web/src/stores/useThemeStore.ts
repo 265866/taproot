@@ -1,112 +1,30 @@
-/**
- * 主题状态管理
- * 从原项目 src/modules/theme.js 迁移
- */
-
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import type { Theme } from '@/types';
+import type { ThemeOptions } from 'pergola';
 import { STORAGE_KEY_THEME } from '@/utils/constants';
 
-type ResolvedTheme = 'light' | 'dark';
-type AppliedTheme = ResolvedTheme | 'white';
-
 interface ThemeState {
-  theme: Theme;
-  resolvedTheme: ResolvedTheme;
-  setTheme: (theme: Theme) => void;
-  initializeTheme: () => () => void;
+  /** What is on screen: the choice, or the system's side of "auto". */
+  resolvedTheme: 'light' | 'dark';
 }
 
-const THEMES: readonly Theme[] = ['light', 'white', 'dark', 'auto'];
-const DEFAULT_THEME: Theme = 'dark';
+// index.html's script has set the mode by the time this loads.
+const firstMode = (): ThemeState['resolvedTheme'] =>
+  typeof document !== 'undefined' && document.documentElement.dataset.pgMode === 'light'
+    ? 'light'
+    : 'dark';
 
-/** The stored theme, or the default when storage holds something else (the key is shared). */
-export const validTheme = (value: unknown): Theme =>
-  THEMES.includes(value as Theme) ? (value as Theme) : DEFAULT_THEME;
+/**
+ * The theme for pages that pick an icon or an editor theme by it. Pergola keeps the choice, applies
+ * it, and follows the system and other tabs; a page that uses Pergola reads its `useTheme()`.
+ */
+export const useThemeStore = create<ThemeState>(() => ({ resolvedTheme: firstMode() }));
 
-const getSystemTheme = (): ResolvedTheme => {
-  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
+/**
+ * For Pergola's provider. The key is the one the theme was always kept under, and Pergola also
+ * reads what older versions stored there. index.html's script has the same key and default.
+ */
+export const THEME_OPTIONS: ThemeOptions = {
+  storageKey: STORAGE_KEY_THEME,
+  defaultChoice: 'dark',
+  onChange: ({ mode }) => useThemeStore.setState({ resolvedTheme: mode }),
 };
-
-const resolveAutoTheme = (): AppliedTheme => {
-  return getSystemTheme() === 'dark' ? 'dark' : 'white';
-};
-
-const normalizeResolvedTheme = (theme: AppliedTheme): ResolvedTheme => {
-  return theme === 'dark' ? 'dark' : 'light';
-};
-
-const resolveTheme = (theme: Theme): AppliedTheme => {
-  if (theme === 'auto') {
-    return resolveAutoTheme();
-  }
-  if (theme === 'white') {
-    return 'white';
-  }
-  return theme;
-};
-
-const applyTheme = (resolved: AppliedTheme) => {
-  if (resolved === 'dark') {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    return;
-  }
-
-  if (resolved === 'white') {
-    document.documentElement.setAttribute('data-theme', 'white');
-    return;
-  }
-
-  document.documentElement.removeAttribute('data-theme');
-};
-
-export const useThemeStore = create<ThemeState>()(
-  persist(
-    (set, get) => ({
-      theme: DEFAULT_THEME,
-      resolvedTheme: 'dark',
-
-      setTheme: (theme) => {
-        const resolved = resolveTheme(theme);
-        applyTheme(resolved);
-        set({
-          theme,
-          resolvedTheme: normalizeResolvedTheme(resolved),
-        });
-      },
-
-      initializeTheme: () => {
-        const { theme, setTheme } = get();
-
-        // 应用已保存的主题
-        setTheme(validTheme(theme));
-
-        // 监听系统主题变化（仅在 auto 模式下生效）
-        if (!window.matchMedia) {
-          return () => {};
-        }
-
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        const listener = () => {
-          const { theme: currentTheme } = get();
-          if (currentTheme === 'auto') {
-            const resolved = resolveAutoTheme();
-            applyTheme(resolved);
-            set({ resolvedTheme: normalizeResolvedTheme(resolved) });
-          }
-        };
-
-        mediaQuery.addEventListener('change', listener);
-
-        return () => mediaQuery.removeEventListener('change', listener);
-      },
-    }),
-    {
-      name: STORAGE_KEY_THEME,
-    }
-  )
-);

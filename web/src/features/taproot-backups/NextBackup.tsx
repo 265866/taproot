@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { KeyValue, KeyValueRow } from 'pergola';
 import { formatBrowserTime, formatServerTime, type ServerZone } from './model/schedule';
 import styles from './NextBackup.module.scss';
 
@@ -23,15 +24,14 @@ export function NextBackup({
   ] as const;
   return (
     <div className={styles.next}>
-      <span className={styles.title}>{t('taproot_backups.next.title')}</span>
-      <dl className={styles.rows}>
+      <span>{t('taproot_backups.next.title')}</span>
+      <KeyValue label={t('taproot_backups.next.title')}>
         {rows.map(([label, { time, zone: name }]) => (
-          <div key={label} className={styles.row}>
-            <dt>{label}</dt>
-            <dd>{t('taproot_backups.next.zoned', { time, zone: name })}</dd>
-          </div>
+          <KeyValueRow key={label} label={label}>
+            {t('taproot_backups.next.zoned', { time, zone: name })}
+          </KeyValueRow>
         ))}
-      </dl>
+      </KeyValue>
     </div>
   );
 }

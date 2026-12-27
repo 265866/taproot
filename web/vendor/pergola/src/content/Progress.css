@@ -1,0 +1,207 @@
+@layer pergola {
+  @keyframes pg-progress-move {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(333%);
+    }
+  }
+
+  @keyframes pg-progress-breathe {
+    50% {
+      opacity: 0.2;
+    }
+  }
+
+  .pg-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+
+  /* The bar is only color, so it keeps it when the system replaces the colors of a page. */
+  .pg-progress-track,
+  .pg-meter-track {
+    position: relative;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--pg-fill);
+    forced-color-adjust: none;
+  }
+
+  .pg-progress-track {
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .pg-progress[data-size="sm"] > .pg-progress-track,
+  .pg-meter[data-size="sm"] > .pg-meter-track {
+    height: 2px;
+  }
+
+  .pg-progress[data-size="lg"] > .pg-progress-track,
+  .pg-meter[data-size="lg"] > .pg-meter-track {
+    height: 8px;
+  }
+
+  .pg-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pg-accent);
+    transition: width var(--pg-move) var(--pg-ease);
+  }
+
+  .pg-progress-track[data-unknown] > .pg-progress-fill {
+    width: 30%;
+    animation: pg-progress-move 1.4s ease-in-out infinite;
+  }
+
+  .pg-progress-text {
+    flex: none;
+    max-width: 60%;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* Still saying that something runs, without anything moving, and too faint to look finished. */
+  @media (prefers-reduced-motion: reduce) {
+    .pg-progress-track[data-unknown] > .pg-progress-fill {
+      width: 100%;
+      opacity: 0.45;
+      animation: pg-progress-breathe 2.4s ease-in-out infinite;
+    }
+  }
+
+  .pg-meter {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-meter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--pg-space-3);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-meter-label {
+    color: var(--pg-text);
+  }
+
+  .pg-meter-value {
+    margin-inline-start: auto;
+    color: var(--pg-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Without a label beside it, it starts where the track does. */
+  .pg-meter-value:only-child {
+    margin-inline-start: 0;
+  }
+
+  .pg-meter[data-tone="warning"] > .pg-meter-head > .pg-meter-value,
+  .pg-meter[data-tone="danger"] > .pg-meter-head > .pg-meter-value {
+    color: var(--pg-tone-text);
+    font-weight: 500;
+  }
+
+  .pg-meter-value[data-unknown] {
+    color: var(--pg-text-faint);
+  }
+
+  .pg-meter-track {
+    display: flex;
+    gap: 2px;
+  }
+
+  .pg-meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pg-chart-1);
+    transition: width var(--pg-move) var(--pg-ease);
+  }
+
+  .pg-meter[data-tone] > .pg-meter-track > .pg-meter-fill {
+    background: var(--pg-tone);
+  }
+
+  .pg-meter-track[data-unknown] {
+    border: 1px dashed var(--pg-line-hover);
+    background: transparent;
+  }
+
+  .pg-meter-part {
+    display: block;
+    flex: 0 1 auto;
+    height: 100%;
+    background: var(--pg-tone);
+  }
+
+  .pg-meter-part:first-child {
+    border-start-start-radius: 4px;
+    border-end-start-radius: 4px;
+  }
+
+  .pg-meter-part[data-striped],
+  .pg-meter-swatch[data-striped] {
+    background: repeating-linear-gradient(135deg, var(--pg-tone) 0 2px, transparent 2px 5px);
+  }
+
+  .pg-meter-marker {
+    position: absolute;
+    inset-block: -3px;
+    width: 2px;
+    margin-inline-start: -1px;
+    background: var(--pg-text);
+    box-shadow: 0 0 0 1px var(--pg-page);
+  }
+
+  .pg-meter-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--pg-space-3);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-caption);
+  }
+
+  .pg-meter-entry {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-meter-swatch {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--pg-tone);
+    forced-color-adjust: none;
+  }
+
+  .pg-meter-swatch[data-marker] {
+    align-self: center;
+    width: 2px;
+    height: 10px;
+    border-radius: 0;
+    background: var(--pg-text);
+  }
+
+  .pg-meter-note {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-caption);
+    overflow-wrap: anywhere;
+  }
+}

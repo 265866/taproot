@@ -132,7 +132,7 @@ describe('routing board rendering', () => {
       })
     );
     expect(html).toContain('role="radiogroup"');
-    expect(html).toMatch(/role="radio" aria-checked="true" tabindex="0"[^>]*>.*Weighted/);
+    expect(html).toMatch(/role="radio"[^>]*aria-checked="true"[^>]*tabindex="0"[^>]*>.*Weighted/);
     expect(html).toContain('Requests are split across the tier by weight.');
   });
 
@@ -150,10 +150,10 @@ describe('routing board rendering', () => {
       })
     );
     expect(html).toMatch(
-      /role="radio" aria-checked="true" tabindex="0"[^>]*>.*Soonest reset first/
+      /role="radio"[^>]*aria-checked="true"[^>]*tabindex="0"[^>]*>.*Soonest reset first/
     );
     expect(html).toContain('The credential whose weekly quota resets soonest serves first');
-    expect(html).toMatch(/<input type="checkbox" aria-label="Session affinity"[^>]*checked=""/);
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"[^>]*aria-label="Session affinity"/);
   });
 
   test('retry counts show stored values beyond the old caps', async () => {
@@ -187,31 +187,40 @@ describe('routing board rendering', () => {
   test('styles respect reduced motion and the route is registered behind navigation', () => {
     const page = readFileSync('src/features/routing/RoutingPage.module.scss', 'utf8');
     const card = readFileSync('src/features/routing/components/MemberCard.module.scss', 'utf8');
-    const bar = readFileSync('src/features/routing/components/RoutingSaveBar.module.scss', 'utf8');
     expect(page).toContain('@media (prefers-reduced-motion: reduce)');
     expect(card).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(bar).toContain('@media (prefers-reduced-motion: reduce)');
     expect(readFileSync('src/router/MainRoutes.tsx', 'utf8')).toContain(
       '{ path: ROUTES.routing, element: <RoutingPage /> }'
     );
-    expect(readFileSync('src/components/layout/MainLayout.tsx', 'utf8')).toContain(
-      "link('routing', 'nav.routing')"
+    expect(readFileSync('src/components/layout/navigation.tsx', 'utf8')).toContain(
+      "routing: { label: 'nav.routing'"
     );
   });
 });
 
 describe('routing save bar', () => {
-  test('floats over the policy column, outside the transition layer', () => {
-    const bar = readFileSync('src/features/routing/components/RoutingSaveBar.tsx', 'utf8');
-    const policy = readFileSync('src/features/routing/components/PolicyPanel.tsx', 'utf8');
+  test('shows only while the draft differs, and not on a page that is sliding out', () => {
     const page = readFileSync('src/features/routing/RoutingPage.tsx', 'utf8');
-    // Portalled: sticky/fixed inside the page-transition layer does not track the viewport.
-    expect(bar).toContain('createPortal(');
-    // The bar measures the column the policy panel marks.
-    expect(bar).toContain("POLICY_COLUMN_ATTR = 'data-routing-policy-column'");
-    expect(policy).toContain('data-routing-policy-column=""');
-    // A page sliding out must not leave its bar behind.
-    expect(page).toContain('visible={isCurrentLayer && dirty}');
+    expect(page).toContain('open={isCurrentLayer && dirty}');
+  });
+
+  test('while a save runs, every control of the policy is blocked', async () => {
+    await i18n.changeLanguage('en');
+    const render = (disabled: boolean) =>
+      renderToStaticMarkup(
+        createElement(PolicyPanel, {
+          settings: {
+            strategy: 'round-robin',
+            sessionAffinity: false,
+            requestRetry: 3,
+            maxRetryCredentials: 0,
+          },
+          disabled,
+          onChange: () => {},
+        })
+      );
+    expect(render(true)).toMatch(/<fieldset[^>]*disabled=""/);
+    expect(render(false)).not.toContain('disabled=""');
   });
 });
 

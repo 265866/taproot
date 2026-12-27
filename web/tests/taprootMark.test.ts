@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TAPROOT_FAVICON_DATA_URL, TAPROOT_MARK_FILLED_PATHS } from '../src/assets/taprootMark';
 import { TaprootMark } from '../src/components/common/TaprootMark';
+import { THEMES } from './helpers/themeTokens';
 
 const webRoot = join(import.meta.dir, '..');
 const faviconSvg = decodeURIComponent(TAPROOT_FAVICON_DATA_URL.replace('data:image/svg+xml,', ''));
@@ -32,10 +33,8 @@ describe('taproot mark', () => {
     for (const d of TAPROOT_MARK_FILLED_PATHS) expect(markup).toContain(`d="${d}"`);
   });
 
-  test('every theme defines the mark color, white in dark', () => {
-    const themes = readFileSync(join(webRoot, 'src/styles/themes.scss'), 'utf8');
-    const dark = themes.slice(themes.indexOf("[data-theme='dark'] {"));
-    expect(themes).toMatch(/:root \{[^}]*--mark-color: var\(--text-primary\);/);
-    expect(dark).toMatch(/--mark-color: #f5f5f5;/);
+  test('every theme defines the mark color, the text color in light and white in dark', () => {
+    expect(THEMES.white['mark-color']).toBe(THEMES.white['pg-text']);
+    expect(THEMES.dark['mark-color']).toBe('#f5f5f5');
   });
 });

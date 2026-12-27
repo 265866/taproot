@@ -67,8 +67,6 @@
   "plugin_store": {
     "title": "Plugin Store",
     "description": "Browse the plugin registry, then install or update plugins for the current backend.",
-    "description_show_more": "Show more",
-    "description_show_less": "Show less",
     "source_name": "Source: {{source}}",
     "cli_proxy_api_source": "CLIProxyAPI source",
     "refresh": "Refresh",
@@ -162,7 +160,6 @@
     "gate_step3_hint": "Enter the exact identifier shown above to enable installation."
   },
   "plugin_resource": {
-    "page_count": "{{count}} pages",
     "load_failed": "Failed to load plugin page",
     "unavailable": "Plugin page unavailable",
     "not_found": "Plugin page not found",

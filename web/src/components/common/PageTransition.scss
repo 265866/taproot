@@ -1,5 +1,3 @@
-@use '@/styles/variables.scss' as *;
-
 .page-transition {
   position: relative;
   flex: 1 1 auto;
@@ -7,11 +5,9 @@
   flex-direction: column;
   min-height: 0;
   // One rule for the wrapper and every layer. clip, not hidden: hidden would make this the scroll
-  // container of every sticky element in a page, which never scrolls, so sticky bars would scroll
-  // away with the page. Only the block axis: sideways, .main-content clips at the window's edge, so
-  // a page can draw full-width rules into its gutter (the Dashboard's inline rail does), and keeps
-  // them while it leaves. A horizontal slide clips sideways too, or the sliding layers would cross
-  // the gutters. A browser without clip keeps hidden.
+  // container of every sticky element in a page, which never scrolls, so the strip and sticky bars
+  // would scroll away with the page. Only the block axis, so nothing at a page's side is cut. A
+  // horizontal slide clips sideways too. A browser without clip keeps hidden.
   &,
   &__layer--exit,
   &__layer--stacked-keep {
@@ -26,40 +22,46 @@
     overflow: clip;
   }
 
+  // The page in front covers the one behind it. Everywhere else both show the window's background.
+  &--sliding .pg-page-body {
+    background: var(--pg-page);
+  }
+
   &__layer {
     display: flex;
     flex-direction: column;
-    gap: $spacing-lg;
     min-height: 0;
     flex: 1;
-    background: var(--bg-secondary);
-    backface-visibility: hidden;
 
     // During animation, exit layer uses absolute positioning
     &--exit {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      will-change: transform, opacity;
+
+      // The new page's strip is there already, in the same place.
+      .pg-strip {
+        visibility: hidden;
+      }
     }
 
     &--stacked {
       display: none;
 
-      // Keep the previous layer rendered (but invisible) to avoid a blank flash when popping back.
-      // Older stacked layers remain `display: none` for performance.
+      // Keep the previous layer laid out (but invisible) to avoid a blank flash when popping back.
+      // Older stacked layers remain `display: none` for performance. Hidden rather than
+      // transparent: Pergola looks for the new page's heading to focus, and passes over hidden ones.
       &.page-transition__layer--stacked-keep {
         display: flex;
         position: absolute;
         inset: 0;
         pointer-events: none;
-        opacity: 0;
-        will-change: transform, opacity;
+        visibility: hidden;
       }
     }
   }
 
-  &--animating &__layer {
+  &--animating .pg-page-body {
     will-change: transform, opacity;
   }
 

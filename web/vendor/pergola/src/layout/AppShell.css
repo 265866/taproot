@@ -1,0 +1,95 @@
+@layer pergola {
+  .pg-shell {
+    display: grid;
+    grid-template-areas: "banner banner" "side main";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: var(--pg-sidebar-width) minmax(0, 1fr);
+    min-height: 100dvh;
+    background: var(--pg-page);
+  }
+
+  .pg-shell[data-collapsed] {
+    grid-template-columns: var(--pg-sidebar-collapsed) minmax(0, 1fr);
+  }
+
+  .pg-shell-banner {
+    position: sticky;
+    top: 0;
+    z-index: var(--pg-z-strip);
+    grid-area: banner;
+    background: var(--pg-page);
+  }
+
+  .pg-shell-main {
+    display: flex;
+    flex-direction: column;
+    grid-area: main;
+  }
+
+  .pg-shell-main:focus-visible {
+    outline: none;
+  }
+
+  .pg-shell-scrim {
+    display: none;
+  }
+
+  /* One bar at the top instead of a sidebar. The page strip under it scrolls away. */
+  .pg-shell[data-layout="topbar"] {
+    grid-template-areas: "banner" "side" "main";
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root:has(.pg-shell[data-layout="topbar"]) {
+    --pg-sticky-top: calc(var(--pg-banner-height) + 52px + var(--pg-tabs-height));
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-shell[data-layout="sidebar"][data-phone-below="768"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "banner" "main";
+    }
+
+    .pg-shell[data-phone-below="768"][data-menu-open] > .pg-shell-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: var(--pg-z-drawer);
+      display: block;
+      background: var(--pg-overlay);
+      touch-action: none;
+    }
+
+    :root:has(.pg-shell[data-phone-below="768"][data-menu-open]) {
+      overflow: hidden;
+    }
+
+    :root:has(.pg-shell[data-phone-below="768"][data-phone-nav="bar"]) {
+      --pg-phone-bar-height: calc(58px + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (max-width: 1023.98px) {
+    .pg-shell[data-layout="sidebar"][data-phone-below="1024"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "banner" "main";
+    }
+
+    .pg-shell[data-phone-below="1024"][data-menu-open] > .pg-shell-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: var(--pg-z-drawer);
+      display: block;
+      background: var(--pg-overlay);
+      touch-action: none;
+    }
+
+    :root:has(.pg-shell[data-phone-below="1024"][data-menu-open]) {
+      overflow: hidden;
+    }
+
+    :root:has(.pg-shell[data-phone-below="1024"][data-phone-nav="bar"]) {
+      --pg-phone-bar-height: calc(58px + env(safe-area-inset-bottom));
+    }
+  }
+}

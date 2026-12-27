@@ -1,0 +1,185 @@
+@layer pergola {
+  .pg-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--pg-control);
+    padding: 5px 12px;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius-md);
+    background: var(--pg-page);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    transition:
+      background-color var(--pg-press) var(--pg-ease),
+      border-color var(--pg-press) var(--pg-ease),
+      color var(--pg-press) var(--pg-ease);
+  }
+
+  .pg-button[data-size="sm"] {
+    min-height: var(--pg-control-sm);
+    padding: 3px 10px;
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-button[data-block] {
+    display: flex;
+    width: 100%;
+  }
+
+  .pg-button-label {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-button-label:empty {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    .pg-button:hover:not([aria-disabled]) {
+      border-color: var(--pg-line-hover);
+      background: var(--pg-hover);
+    }
+  }
+
+  .pg-button[data-variant="primary"] {
+    border-color: var(--pg-accent);
+    background: var(--pg-accent);
+    color: var(--pg-on-accent);
+    font-weight: 600;
+  }
+
+  .pg-button[data-variant="danger"] {
+    border-color: var(--pg-danger-fill);
+    background: var(--pg-danger-fill);
+    color: var(--pg-on-danger);
+    font-weight: 600;
+  }
+
+  .pg-button[data-variant="danger-quiet"] {
+    color: var(--pg-danger-text);
+  }
+
+  .pg-button[data-variant="ghost"] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--pg-text-muted);
+  }
+
+  .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-accent-border);
+    background: var(--pg-accent-soft);
+    color: var(--pg-text);
+  }
+
+  .pg-button[data-variant="link"] {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--pg-radius-sm);
+    background: none;
+    color: var(--pg-accent);
+    font-size: inherit;
+    line-height: inherit;
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+    text-underline-offset: 3px;
+    user-select: auto;
+  }
+
+  .pg-button[data-variant="link"] > .pg-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline: 0.25em;
+    vertical-align: -0.12em;
+  }
+
+  .pg-button[data-variant="link"] > .pg-icon:first-child {
+    margin-inline-start: 0;
+  }
+
+  .pg-button[data-variant="link"] > .pg-icon:last-child {
+    margin-inline-end: 0;
+  }
+
+  @media (hover: hover) {
+    .pg-button[data-variant="primary"]:hover:not([aria-disabled]) {
+      border-color: var(--pg-accent-hover);
+      background: var(--pg-accent-hover);
+    }
+
+    .pg-button[data-variant="danger"]:hover:not([aria-disabled]) {
+      border-color: var(--pg-danger-fill-hover);
+      background: var(--pg-danger-fill-hover);
+    }
+
+    .pg-button[data-variant="danger-quiet"]:hover:not([aria-disabled]) {
+      border-color: var(--pg-danger-border);
+      background: var(--pg-danger-soft);
+    }
+
+    .pg-button[data-variant="ghost"]:hover:not([aria-disabled]) {
+      border-color: transparent;
+      background: var(--pg-hover);
+      color: var(--pg-text);
+    }
+
+    .pg-button[data-variant="link"]:hover:not([aria-disabled]) {
+      background: none;
+      text-decoration-color: currentcolor;
+    }
+  }
+
+  .pg-button[aria-disabled] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .pg-button[aria-busy] {
+    cursor: progress;
+    opacity: 0.8;
+  }
+
+  .pg-button-group {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--pg-space-1);
+  }
+
+  .pg-button-group[data-block] {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .pg-button-reason {
+    max-width: 36ch;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    line-height: 1.35;
+  }
+
+  @media (pointer: coarse) {
+    .pg-button:not([data-variant="link"]) {
+      min-height: var(--pg-touch);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .pg-button[aria-disabled] {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+  }
+}

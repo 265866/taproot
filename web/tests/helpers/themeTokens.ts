@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compile } from 'sass';
+import { cascade, readDeclarations, resolveColor } from '../../vendor/pergola/src/theme/evaluate';
 
 export const readWeb = (path: string) => readFileSync(join(import.meta.dir, '../..', path), 'utf8');
 
@@ -25,14 +27,44 @@ export function rawTokens(source: string, selector: string): Record<string, stri
   return tokens;
 }
 
-const themes = readWeb('src/styles/themes.scss');
-const light = rawTokens(themes, ':root');
+/** Pergola's tokens and taproot's own, as the browser gets them. */
+const declarations = readDeclarations(
+  [
+    readWeb('vendor/pergola/theme.css'),
+    compile(join(import.meta.dir, '../../src/styles/app.scss')).css,
+  ]
+    .join('\n')
+    // The choice and the mode are the same for the two themes read here.
+    .replaceAll('data-pg-mode', 'data-theme')
+);
 
-/** Every theme's tokens as the browser resolves them: light is `:root`, the others override it. */
-export const THEMES: Record<'light' | 'white' | 'dark', Record<string, string>> = {
-  light,
-  white: { ...light, ...rawTokens(themes, "[data-theme='white']") },
-  dark: { ...light, ...rawTokens(themes, "[data-theme='dark']") },
+/** Every token of one theme: colors as hex or rgba(), other values with their `var()` followed. */
+function tokensOf(mode: 'light' | 'dark'): Record<string, string> {
+  const { values } = cascade(declarations, { choice: mode, system: mode });
+  const follow = (value: string): string => {
+    const ref = value.match(/^var\((--[\w-]+)\)$/)?.[1];
+    return ref && values.has(ref) ? follow(values.get(ref)!) : value;
+  };
+  const written = (value: string): string => {
+    try {
+      const { r, g, b, a } = resolveColor(value, mode, values);
+      const [red, green, blue] = [r, g, b].map((channel) => Math.round(channel * 255));
+      return a < 1
+        ? `rgba(${red}, ${green}, ${blue}, ${a})`
+        : `#${[red, green, blue].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    } catch {
+      return follow(value); // Not a color, such as a size or a shadow.
+    }
+  };
+  return Object.fromEntries(
+    [...values].map(([name, value]) => [name.slice(2), written(value)] as const)
+  );
+}
+
+/** Both themes' tokens as the browser resolves them. */
+export const THEMES: Record<'white' | 'dark', Record<string, string>> = {
+  white: tokensOf('light'),
+  dark: tokensOf('dark'),
 };
 
 /** Resolves `var(--name)` chains and parses the hex or rgba() value the token ends at. */

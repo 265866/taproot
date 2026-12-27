@@ -22,6 +22,7 @@
 
     /* Path mapping */
     "paths": {
+      "pergola": ["./vendor/pergola"], "pergola/*": ["./vendor/pergola/*"],
       "@/*": ["./src/*"]
     }
   },

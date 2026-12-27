@@ -107,10 +107,11 @@ describe('alerts section', () => {
   });
 
   test('without a webhook the Send alerts switch reads off, even when taproot.yaml says on', () => {
-    const toggle = (html: string) => /<input[^>]*type="checkbox"[^>]*>/.exec(html)?.[0] ?? '';
-    expect(toggle(render(none))).not.toContain('checked');
-    expect(toggle(render(none))).toContain('disabled');
-    expect(toggle(render(active))).toContain('checked');
+    const toggle = (html: string) => /<button[^>]*role="switch"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(toggle(render(none))).toContain('aria-checked="false"');
+    expect(toggle(render(none))).toContain('aria-disabled="true"');
+    expect(toggle(render(active))).toContain('aria-checked="true"');
+    expect(toggle(render(active))).not.toContain('disabled');
   });
 
   test('a saved webhook with alerts switched off reads as off', () => {
@@ -137,8 +138,9 @@ describe('alerts client', () => {
 
 describe('a link to the alerts section', () => {
   test('makes its heading the focus target, and only then', () => {
-    const heading = (html: string) => /<h2 id="settings-alerts-title"[^>]*>/.exec(html)?.[0] ?? '';
+    const heading = (html: string) => /<h2[^>]*>.*?<\/h2>/.exec(html)?.[0] ?? '';
     expect(heading(render(none, true))).toContain('tabindex="-1"');
+    expect(heading(render(none))).toContain('Alerts');
     expect(heading(render(none))).not.toContain('tabindex');
   });
 });

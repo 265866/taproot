@@ -151,7 +151,6 @@
       "copy_line": "Copy this line",
       "download_cached": "Download cached logs",
       "clear_application_confirm": "Clear application logs on the server? Request log files will not be deleted. This action cannot be undone.",
-      "clear_search": "Clear search",
       "reading_enabled": "Continuous reading",
       "filter_load_more": "Show more matching logs",
       "title": "Application logs",

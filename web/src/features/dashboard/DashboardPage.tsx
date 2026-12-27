@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageAside } from '@/components/layout/PageAside';
-import { Button } from '@/components/ui/Button';
-import { IconCircleAlert } from '@/components/ui/icons';
+import { Button, Callout, Page, RAIL_QUERY, RightRail } from 'pergola';
+import { TaprootMark } from '@/components/common/TaprootMark';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -19,8 +19,6 @@ import {
   type DashboardReads,
   type Read,
 } from './hooks/useDashboardData';
-import { useFixRuns } from './hooks/useFixRuns';
-import { useKeepFocus } from './hooks/useKeepFocus';
 import {
   addressHint,
   devicesApproved,
@@ -31,12 +29,12 @@ import {
 import { FirstRun } from './components/FirstRun';
 import { RecentFailures, TopLists } from './components/Lists';
 import { NeedsYou } from './components/NeedsYou';
-import { PoolsRail } from './components/PoolsRail';
+import { Pools } from './components/Pools';
 import { TrafficChart } from './components/TrafficChart';
 import { Verdict } from './components/Verdict';
-import { StatTiles, WindowControl } from './components/WindowStats';
+import { WindowControl, WindowTiles } from './components/WindowStats';
+import styles from './components/Main.module.scss';
 import type { DashboardWindow } from './model/window';
-import styles from './DashboardPage.module.scss';
 
 /**
  * The home page: "is everything OK, and what needs me?" The main column follows the chosen
@@ -62,10 +60,6 @@ export function DashboardPage() {
         : [proxyBaseUrl(window.location), addressHint(window.location)],
     []
   );
-  // `$breakpoint-page-aside`.
-  const railBeside = useMediaQuery('(min-width: 1192px)');
-  // `$breakpoint-mobile`: phones get the Digest's compact Needs you and pool facts.
-  const digest = useMediaQuery('(max-width: 768px)');
 
   return (
     <DashboardView
@@ -74,12 +68,11 @@ export function DashboardPage() {
       reads={reads}
       attention={attention}
       loggingToFile={loggingToFile}
-      railBeside={railBeside}
-      digest={digest}
+      railBeside={useMediaQuery(RAIL_QUERY)}
       baseUrl={baseUrl}
       hint={hint}
       onRetry={() => void load()}
-      onChanged={reloadAfterAction}
+      onChanged={() => void reloadAfterAction()}
     />
   );
 }
@@ -88,29 +81,22 @@ export interface DashboardViewProps {
   timeWindow: DashboardWindow;
   setWindow: (window: DashboardWindow) => void;
   reads: DashboardReads;
-  attention: Read<Attention> & { loadedAt: number | null };
+  attention: Read<Attention>;
   loggingToFile: boolean | null;
-  /** The window is at least `$breakpoint-page-aside` wide, where the rail sits beside the page. */
+  /** The window is wide enough for the rail to stand beside the page. */
   railBeside: boolean;
-  /** Below `$breakpoint-mobile`: the phone Digest, with compact Needs you rows and pool facts. */
-  digest?: boolean;
   baseUrl: string;
   hint: ReturnType<typeof addressHint>;
   onRetry: () => void;
-  onChanged: () => Promise<void>;
-  /** Where the rail renders; the shell's `PageAside` unless a test gives its own. */
-  Aside?: ComponentType<{ label: string; children: ReactNode }>;
+  onChanged: () => void;
 }
 
 /**
- * The page for a set of reads. Below `$breakpoint-page-aside` the rail comes first, inline at the
- * top of the page, so the verdict renders at its top there and at the page's top above it; CSS
- * shows one copy. Inline, the rail is part of the page rather than the shell's `PageAside`, so it
- * mounts with the page instead of above an already painted one. On first run on a narrow screen,
- * the rail's empty Needs you and pools would push the checklist off a phone's screen, so they
- * follow the checklist instead. When every read fails with the same error, the page says it once,
- * with the one Retry: a section with data keeps it, marked stale, and one without says quietly
- * that nothing loaded.
+ * The page for a set of reads. In a narrow window Pergola puts the rail right under the headline. On
+ * first run the rail's empty Needs you and pools would push the checklist off a phone's screen, so
+ * there they follow the checklist instead. When every read fails with the same error, the page says
+ * it once, with the one Retry: a section with data keeps it, marked stale, and one without says
+ * quietly that nothing loaded.
  */
 export function DashboardView({
   timeWindow,
@@ -119,15 +105,14 @@ export function DashboardView({
   attention: givenAttention,
   loggingToFile,
   railBeside,
-  digest = false,
   baseUrl,
   hint,
   onRetry: retry,
   onChanged,
-  Aside = PageAside,
 }: DashboardViewProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
+  const frame = usePageFrame();
   const nowMs = given.checkedAt ?? 0;
   const pageError = sharedError([
     given.status.error,
@@ -163,59 +148,51 @@ export function DashboardView({
       ? showFirstRun({ hasAccount: hasAccounts(pools), hasClientRequest: anyRequest })
       : false;
 
-  const fixes = useFixRuns(onChanged);
-  const pageRef = useRef<HTMLDivElement>(null);
-  const railRef = useKeepFocus(pageRef, digest);
-
-  const verdict = (className: string) => (
-    <Verdict status={reads.status} onRetry={retry} className={className} />
-  );
-
-  const rail: ReactNode = (
-    <div className={styles.rail} ref={railRef}>
-      {firstRun ? null : verdict(styles.verdictInRail)}
+  const rail = (
+    <RightRail label={t('dashboard.rail_label')}>
       <NeedsYou
         attention={attention}
         firstRun={firstRun}
         loggingToFile={loggingToFile}
-        nowMs={Math.max(attention.loadedAt ?? 0, nowMs)}
         onRetry={retryAttention}
-        fixes={fixes}
-        compact={digest}
+        onChanged={onChanged}
       />
-      <PoolsRail pools={reads.pools} nowMs={nowMs} onRetry={retry} compact={digest} />
-    </div>
+      <Pools pools={reads.pools} nowMs={nowMs} onRetry={retry} />
+    </RightRail>
   );
-  const railInline = (
-    <section
-      className={firstRun ? styles.railAfter : styles.railInline}
-      aria-label={t('dashboard.rail_label')}
-    >
-      {rail}
-    </section>
-  );
+  const railAfter = firstRun && !railBeside;
 
   return (
-    <div className={styles.page} ref={pageRef}>
-      {pageError !== null ? (
-        <div className={styles.pageError} role="alert">
-          <IconCircleAlert size={14} className={styles.pageErrorIcon} />
-          <span>
+    <Page
+      {...frame}
+      // Until the first read ends, the strip says that it is loading. When only some of the page
+      // could be read, no stamp is true of all of it.
+      updatedAt={given.updatedAt ?? (given.checkedAt !== null && anyHeld ? undefined : null)}
+      refreshing={frame.refreshing || given.checkedAt === null}
+      headline={firstRun ? undefined : <Verdict status={reads.status} onRetry={retry} />}
+      heading={t('dashboard.setup.title')}
+      icon={<TaprootMark className={styles.setupMark} />}
+      meta={t('dashboard.setup.lede')}
+      notice={
+        pageError === null ? undefined : (
+          <Callout
+            tone="danger"
+            action={
+              <Button size="sm" onClick={retryAll}>
+                {t('console.retry')}
+              </Button>
+            }
+          >
             {mask(
               t(anyHeld ? 'dashboard.page_error' : 'dashboard.page_error_nothing', {
                 message: pageError,
               })
             )}
-          </span>
-          <Button variant="secondary" size="sm" onClick={retryAll}>
-            {t('console.retry')}
-          </Button>
-        </div>
-      ) : null}
-
-      {railBeside ? <Aside label={t('dashboard.rail_label')}>{rail}</Aside> : null}
-      {!railBeside && !firstRun ? railInline : null}
-
+          </Callout>
+        )
+      }
+      rail={railAfter ? undefined : rail}
+    >
       {firstRun && pools && anyRequest !== null ? (
         <>
           <FirstRun
@@ -228,15 +205,12 @@ export function DashboardView({
               devicesApproved: reads.access.data ? devicesApproved(reads.access.data) : false,
             }}
           />
-          {railBeside ? null : railInline}
+          {railAfter ? rail : null}
         </>
       ) : (
         <>
-          {verdict(styles.verdictInPage)}
-          <div className={styles.windowBlock}>
-            <WindowControl value={timeWindow} onChange={setWindow} summary={summary} />
-            <StatTiles summary={summary} />
-          </div>
+          <WindowControl value={timeWindow} onChange={setWindow} summary={summary} />
+          <WindowTiles summary={summary} />
           <TrafficChart summary={summary} onRetry={retry} />
           <RecentFailures
             failures={reads.failures}
@@ -248,6 +222,6 @@ export function DashboardView({
           <TopLists summary={summary} timeWindow={timeWindow} onRetry={retry} />
         </>
       )}
-    </div>
+    </Page>
   );
 }

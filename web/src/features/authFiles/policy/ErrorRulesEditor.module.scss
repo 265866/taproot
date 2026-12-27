@@ -1,14 +1,48 @@
 .editor {
-  button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
 
-  input,
-  select,
-  textarea {
-    min-width: 0;
+.text {
+  margin: 0;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-table);
+}
+
+.rule {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
+
+  > div {
+    width: 100%;
   }
+}
+
+.ruleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--pg-text);
+  font-size: var(--pg-fs-table);
+  font-weight: 500;
+}
+
+.ruleActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 
 .ruleFields {
@@ -20,20 +54,13 @@
 .matchRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  gap: 8px;
   align-items: start;
+  gap: 8px;
 }
 
-.matchInput {
-  height: auto;
-  min-height: 36px;
-  resize: vertical;
-  line-height: 1.4;
-}
-
+/* Level with the fields, which start under their labels. */
 .removeMatch {
-  margin-top: 22px;
-  min-height: 32px;
+  margin-top: 24px;
 }
 
 @media (max-width: 520px) {

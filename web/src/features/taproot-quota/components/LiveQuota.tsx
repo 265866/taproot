@@ -36,7 +36,6 @@ export function LiveQuotaGrid({ entries }: { entries: QuotaFileEntry[] }) {
             resolvedTheme={resolvedTheme}
             canRefresh={!disableControls && !entry.file.disabled}
             resetting={resettingQuotaName === key}
-            entranceDelayMs={null}
             onRefresh={() => void refreshQuota(entry.file, adapter)}
             onReset={() => resetQuota(entry.file, adapter)}
           />

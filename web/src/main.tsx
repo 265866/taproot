@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@/styles/global.scss';
+import 'pergola/styles.css';
+import 'pergola/fonts.css';
+import '@/styles/app.scss';
 import '@/i18n';
 import { purgeLegacyStorage } from '@/utils/legacyStorage';
 import { preloadPage } from '@/router/pageImports';
@@ -22,12 +24,6 @@ if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo
     holdAttentionBadges();
     useAttentionStore.getState().setAttention(DEMO_ATTENTION);
   });
-}
-
-if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo-aside')) {
-  void import('@/components/layout/DemoPageAside').then(({ DemoPageAside }) =>
-    createRoot(document.createElement('div')).render(<DemoPageAside />)
-  );
 }
 
 try {

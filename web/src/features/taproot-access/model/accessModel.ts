@@ -18,75 +18,259 @@ export interface Permissions {
 }
 
 /**
- * The page's unsaved state: every device's switches and label, devices to forget, and the
- * addresses.
+ * Why an edit waits for a decision and is not sent: the server's state changed after it was made,
+ * or a save that gave the permission had no clear answer, so it may have been given and taken back.
  */
-export interface AccessDraft {
-  devices: Record<string, Permissions>;
-  labels: Record<string, string>;
-  forget: string[];
-  addresses: AddressGrant[];
+export type Asks = 'changed' | 'unclear';
+
+/** A change to one permission. `seen` is what the server gave the device when it was made. */
+export interface PermissionEdit {
+  to: boolean;
+  seen: Permissions;
+  /** The same without a save that ran at that moment, for when it fails. */
+  under?: Permissions;
+  /** A save without a clear answer may have moved this switch, so moving it back counts too. */
+  unsure?: true;
+  asks?: Asks;
 }
 
-export function draftFrom(data: AccessDevices): AccessDraft {
-  const devices: Record<string, Permissions> = {};
-  const labels: Record<string, string> = {};
-  for (const d of data.devices) {
-    devices[d.id] = { proxy: d.proxy, admin: d.admin };
-    labels[d.id] = d.label;
-  }
-  return { devices, labels, forget: [], addresses: data.addresses.map((a) => ({ ...a })) };
+export interface LabelEdit {
+  to: string;
+  seen: string;
+  asks?: Asks;
 }
 
-const addressKey = (a: AddressGrant) => `${a.cidr}\n${a.note}`;
-const sameAddresses = (a: AddressGrant[], b: AddressGrant[]) =>
-  a.length === b.length && a.every((x, i) => addressKey(x) === addressKey(b[i]));
+export interface DeviceEdits {
+  proxy?: PermissionEdit;
+  admin?: PermissionEdit;
+  label?: LabelEdit;
+}
+
+export type EditField = keyof DeviceEdits;
 
 /**
- * Carries the unsaved changes in `draft`, made against `before`, over to freshly loaded `after`,
- * so saving one request does not throw away switches the person was still editing. An edit to
- * something the server changed in between is dropped: saving it would undo that change.
+ * What somebody did on this page and has not saved: switches, names, devices to forget, and
+ * addresses added or switched off. Nothing else is ever sent as a change. What the server says never
+ * becomes an edit, and an edit is used up by the save that takes it.
  */
-export function rebaseDraft(
-  before: AccessDevices,
+export interface AccessDraft {
+  devices: Record<string, DeviceEdits>;
+  forget: string[];
+  add: { address: AddressGrant; asks?: Asks; unsure?: true }[];
+  /** Addresses switched off, as the server compares them. */
+  remove: string[];
+}
+
+export const draftFrom = (): AccessDraft => ({ devices: {}, forget: [], add: [], remove: [] });
+
+export const PERMISSIONS = ['proxy', 'admin'] as const;
+
+/**
+ * Whether the server still has what an edit was made on. Taking a permission away needs no more than
+ * that somebody did. Giving one is another matter once anything about the device's access changed:
+ * that may have been to lock it out.
+ */
+function stands(field: EditField, edits: DeviceEdits, device: AccessDevice): boolean {
+  if (field === 'label') return edits.label?.seen === device.label;
+  const edit = edits[field];
+  if (!edit?.to) return true;
+  return edit.seen.proxy === device.proxy && edit.seen.admin === device.admin;
+}
+
+/**
+ * Whether an edit has no row to show it. A device that the tailnet does not list keeps what it has
+ * and can lose it, and gets nothing more.
+ */
+export const isHeld = (device: AccessDevice | undefined, edit: PermissionEdit | LabelEdit) =>
+  !device || (!device.onTailnet && edit.to !== false);
+
+/**
+ * How many edits wait for the tailnet: while it cannot be read, the lists have only the devices with
+ * a permission. They are neither shown nor saved until then.
+ */
+export function heldCount(data: AccessDevices, draft: AccessDraft): number {
+  if (!data.tailnetError) return 0;
+  const devices = new Map(data.devices.map((d) => [d.id, d]));
+  return Object.entries(draft.devices).flatMap(([id, edits]) =>
+    Object.values(edits).filter((edit: PermissionEdit | LabelEdit) => isHeld(devices.get(id), edit))
+  ).length;
+}
+
+/** The fields whose edit waits for a decision. */
+export function openQuestions(device: AccessDevice, draft: AccessDraft): EditField[] {
+  const edits = draft.devices[device.id] ?? {};
+  const fields = Object.keys(edits) as EditField[];
+  return fields.filter((field) => {
+    const edit = edits[field];
+    if (!edit?.asks || edit.to === device[field] || isHeld(device, edit)) return false;
+    return field !== 'label' || canRename(device, draft);
+  });
+}
+
+/** A draft with one field's edit replaced, or dropped for `undefined`. */
+export function withEdit<F extends EditField>(
   draft: AccessDraft,
-  after: AccessDevices
+  id: string,
+  field: F,
+  edit: DeviceEdits[F] | undefined
 ): AccessDraft {
-  const next = draftFrom(after);
-  const saved = new Map(before.devices.map((d) => [d.id, d]));
-  const fresh = new Map(after.devices.map((d) => [d.id, d]));
-  for (const [id, p] of Object.entries(draft.devices)) {
-    const old = saved.get(id);
-    const now = fresh.get(id);
-    if (
-      old &&
-      now &&
-      (old.proxy !== p.proxy || old.admin !== p.admin) &&
-      old.proxy === now.proxy &&
-      old.admin === now.admin
-    ) {
-      next.devices[id] = { ...p };
+  const edits: DeviceEdits = { ...draft.devices[id], [field]: edit };
+  if (edit === undefined) delete edits[field];
+  const devices = { ...draft.devices, [id]: edits };
+  if (Object.keys(edits).length === 0) delete devices[id];
+  return { ...draft, devices };
+}
+
+const permissionsOf = ({ proxy, admin }: Permissions): Permissions => ({ proxy, admin });
+
+/**
+ * A switch moved by hand. `device` is as the page shows it, without the draft. Moving it back to that
+ * leaves no edit, unless a save may have moved it on the server.
+ */
+export function setPermission(
+  draft: AccessDraft,
+  device: AccessDevice,
+  field: keyof Permissions,
+  to: boolean
+): AccessDraft {
+  const before = draft.devices[device.id]?.[field];
+  const unsure = before?.unsure || before?.asks === 'unclear' ? { unsure: true as const } : {};
+  return withEdit(
+    draft,
+    device.id,
+    field,
+    to === device[field] && !unsure.unsure
+      ? undefined
+      : { to, seen: permissionsOf(device), ...unsure }
+  );
+}
+
+export function setLabel(draft: AccessDraft, device: AccessDevice, to: string): AccessDraft {
+  const edit = to === device.label ? undefined : { to, seen: device.label };
+  return withEdit(draft, device.id, 'label', edit);
+}
+
+/** Answers an open question: makes the edit again for what the server has now, or drops it. */
+export function decide(
+  draft: AccessDraft,
+  device: AccessDevice,
+  field: EditField,
+  apply: boolean
+): AccessDraft {
+  const edit = draft.devices[device.id]?.[field];
+  if (!apply || !edit) return withEdit(draft, device.id, field, undefined);
+  return field === 'label'
+    ? setLabel(draft, device, (edit as LabelEdit).to)
+    : setPermission(draft, device, field, (edit as PermissionEdit).to);
+}
+
+export function setForget(draft: AccessDraft, id: string, forget: boolean): AccessDraft {
+  const others = draft.forget.filter((other) => other !== id);
+  return { ...draft, forget: forget ? [...others, id] : others };
+}
+
+/** Switches an address on or off. `saved` are the server's. */
+export function setAddress(
+  draft: AccessDraft,
+  saved: readonly AddressGrant[],
+  address: AddressGrant,
+  on: boolean
+): AccessDraft {
+  const key = canonicalText(address.cidr);
+  const isSaved = saved.some((a) => canonicalText(a.cidr) === key);
+  const same = (cidr: string) => canonicalText(cidr) === key;
+  const last = draft.add.find((entry) => same(entry.address.cidr));
+  const add = draft.add.filter((entry) => entry !== last);
+  const remove = draft.remove.filter((other) => other !== key);
+  // A save without a clear answer may have added it, so taking it back counts, and so on.
+  const unsure =
+    last?.unsure || last?.asks === 'unclear' || (!isSaved && draft.remove.includes(key));
+  if (!on) return { ...draft, add, remove: isSaved || unsure ? [...remove, key] : remove };
+  // One that is saved is only on again. Should it be gone after all, it is added after a question.
+  const entry = { address, ...(isSaved ? { asks: 'changed' as const } : {}) };
+  return { ...draft, add: [...add, unsure ? { ...entry, unsure: true } : entry], remove };
+}
+
+export interface DraftAddress {
+  address: AddressGrant;
+  on: boolean;
+  saved: boolean;
+  /** Added in a save that failed while the addresses changed, and waits for a decision. */
+  asks: boolean;
+}
+
+/** The addresses as the page lists them: the saved ones, on or off, then the added ones. */
+export function draftAddresses(saved: readonly AddressGrant[], draft: AccessDraft): DraftAddress[] {
+  const keys = new Set(saved.map(({ cidr }) => canonicalText(cidr)));
+  return [
+    ...saved.map((address) => ({
+      address,
+      on: !draft.remove.includes(canonicalText(address.cidr)),
+      saved: true,
+      asks: false,
+    })),
+    ...draft.add
+      .filter(({ address }) => !keys.has(canonicalText(address.cidr)))
+      .map(({ address, asks }) => ({ address, on: !asks, saved: false, asks: asks !== undefined })),
+  ];
+}
+
+/** Marks the edits made on something else than the server has now: they wait for a decision. */
+export function withQuestions(data: AccessDevices, draft: AccessDraft): AccessDraft {
+  const devices = { ...draft.devices };
+  for (const device of data.devices) {
+    const edits = devices[device.id];
+    if (!edits) continue;
+    const marked = { ...edits };
+    for (const field of Object.keys(edits) as EditField[]) {
+      const edit = edits[field];
+      if (edit && !edit.asks && !stands(field, edits, device)) {
+        Object.assign(marked, { [field]: { ...edit, asks: 'changed' } });
+      }
+    }
+    devices[device.id] = marked;
+  }
+  return { ...draft, devices };
+}
+
+/**
+ * Compares the edits with what the server has now. It drops those that `data` already has, and those
+ * of devices and addresses that are gone. While the tailnet cannot be read no device is known to be.
+ */
+export function reconcile(data: AccessDevices, draft: AccessDraft): AccessDraft {
+  let next = withQuestions(data, draft);
+  const devices = new Map(data.devices.map((d) => [d.id, d]));
+  for (const [id, edits] of Object.entries(draft.devices)) {
+    const device = devices.get(id);
+    for (const field of Object.keys(edits) as EditField[]) {
+      const edit = edits[field];
+      if (!edit) continue;
+      const gone = !data.tailnetError && isHeld(device, edit);
+      // A device that is not listed has no permission, also while the tailnet cannot be read.
+      const has = device ? device[field] : field === 'label' ? undefined : false;
+      if (gone || edit.to === has) {
+        next = withEdit(next, id, field, undefined);
+      }
     }
   }
-  for (const [id, label] of Object.entries(draft.labels)) {
-    const old = saved.get(id);
-    const now = fresh.get(id);
-    if (old && now && old.label !== label && old.label === now.label) next.labels[id] = label;
-  }
-  next.forget = draft.forget.filter((id) => fresh.has(id));
-  if (
-    !sameAddresses(draft.addresses, before.addresses) &&
-    sameAddresses(before.addresses, after.addresses)
-  ) {
-    next.addresses = draft.addresses;
-  }
-  return next;
+  const saved = new Set(data.addresses.map((a) => canonicalText(a.cidr)));
+  return {
+    ...next,
+    forget: draft.forget.filter((id) => devices.has(id)),
+    add: draft.add.filter(({ address }) => !saved.has(canonicalText(address.cidr))),
+    remove: draft.remove.filter((key) => saved.has(key)),
+  };
 }
 
 /** The switches the draft shows for a device. The server always has Proxy and never Admin. */
 export function draftPermissions(device: AccessDevice, draft: AccessDraft): Permissions {
   if (device.server) return { proxy: true, admin: false };
-  return draft.devices[device.id] ?? { proxy: device.proxy, admin: device.admin };
+  const edits = draft.devices[device.id];
+  const shown = (key: keyof Permissions) => {
+    const edit = edits?.[key];
+    return edit && !edit.asks && !isHeld(device, edit) ? edit.to : device[key];
+  };
+  return { proxy: shown('proxy'), admin: shown('admin') };
 }
 
 /**
@@ -101,7 +285,10 @@ export function canRename(device: AccessDevice, draft: AccessDraft): boolean {
 
 /** The label a row shows: the draft's when the device can keep one, else the saved one. */
 export function draftLabel(device: AccessDevice, draft: AccessDraft): string {
-  return canRename(device, draft) ? (draft.labels[device.id] ?? device.label) : device.label;
+  const edit = draft.devices[device.id]?.label;
+  return edit && !edit.asks && !isHeld(device, edit) && canRename(device, draft)
+    ? edit.to
+    : device.label;
 }
 
 /** The device the dashboard is open on, when it came through the tailnet. */
@@ -288,18 +475,27 @@ export function layoutDevices(
  * saved, so it is not a change.
  */
 export function changeCount(data: AccessDevices, draft: AccessDraft): number {
-  let n = draft.forget.length;
+  let n =
+    draft.forget.length +
+    draftAddresses(data.addresses, draft).filter((a) => !a.asks && a.on !== a.saved).length;
   for (const d of data.devices) {
-    const p = draft.devices[d.id];
-    if ((p && (p.proxy !== d.proxy || p.admin !== d.admin)) || draftLabel(d, draft) !== d.label) {
+    const p = draftPermissions(d, draft);
+    if (
+      !d.server &&
+      (p.proxy !== d.proxy || p.admin !== d.admin || draftLabel(d, draft) !== d.label)
+    ) {
       n++;
     }
   }
-  const saved = new Set(data.addresses.map(addressKey));
-  const next = new Set(draft.addresses.map(addressKey));
-  for (const key of next) if (!saved.has(key)) n++;
-  for (const key of saved) if (!next.has(key)) n++;
   return n;
+}
+
+/** How many edits wait for a decision. A save leaves them out. */
+export function questionCount(data: AccessDevices, draft: AccessDraft): number {
+  return data.devices.reduce(
+    (n, device) => n + openQuestions(device, draft).length,
+    draftAddresses(data.addresses, draft).filter(({ asks }) => asks).length
+  );
 }
 
 export type Validation<T> = { ok: true; update: T } | { ok: false; error: string; detail?: string };
@@ -330,7 +526,10 @@ export function accessUpdate(
   }
   const own = ownDeviceId(me);
   if (own && !devices.some((d) => d.id === own && d.admin)) return { ok: false, error: 'lockout' };
-  const update = { devices, addresses: draft.addresses };
+  const addresses = draftAddresses(data.addresses, draft)
+    .filter(({ on }) => on)
+    .map(({ address }) => address);
+  const update = { devices, addresses };
   // An older server sends no version and checks none.
   return { ok: true, update: data.version ? { version: data.version, ...update } : update };
 }
@@ -396,7 +595,13 @@ export function allowUpdate(
   return {
     ok: true,
     update: {
-      device: { id: request.nodeId, name, label: label.update, proxy: form.proxy, admin: form.admin },
+      device: {
+        id: request.nodeId,
+        name,
+        label: label.update,
+        proxy: form.proxy,
+        admin: form.admin,
+      },
     },
   };
 }
@@ -455,7 +660,10 @@ function parsePrefix(text: string): Prefix | null {
   if (!bytes) return null;
   if (bits === undefined) {
     const mapped =
-      bytes.length === 16 && bytes.slice(0, 10).every((b) => b === 0) && bytes[10] === 0xff && bytes[11] === 0xff;
+      bytes.length === 16 &&
+      bytes.slice(0, 10).every((b) => b === 0) &&
+      bytes[10] === 0xff &&
+      bytes[11] === 0xff;
     return mapped ? { bytes: bytes.slice(12), bits: 32 } : { bytes, bits: bytes.length * 8 };
   }
   if (!/^(0|[1-9]\d{0,2})$/.test(bits) || Number(bits) > bytes.length * 8) return null;
@@ -501,20 +709,20 @@ function canonical(prefix: Prefix): string {
   return `${masked.join('.')}/${bits}`;
 }
 
-const canonicalText = (cidr: string) => {
+/** An address as the server compares it. */
+export const canonicalText = (cidr: string) => {
   const prefix = parsePrefix(cidr.trim());
   return prefix ? canonical(prefix) : cidr.trim();
 };
 
 /**
- * Checks a new address entry. It may not repeat an entry in the draft or a saved one switched off
- * in it, compared as the server compares them, so 10.0.0.5/24 repeats 10.0.0.0/24.
+ * Checks a new address entry. It may not repeat a listed entry, on or off, compared as the server
+ * compares them, so 10.0.0.5/24 repeats 10.0.0.0/24.
  */
 export function newAddress(
   cidr: string,
   note: string,
-  draft: AccessDraft,
-  saved: AddressGrant[] = []
+  listed: readonly Pick<DraftAddress, 'address' | 'on'>[]
 ): Validation<AddressGrant> {
   const value = cidr.trim();
   const prefix = parsePrefix(value);
@@ -523,32 +731,15 @@ export function newAddress(
     return { ok: false, error: 'address_tailnet', detail: value };
   }
   const key = canonical(prefix);
-  if (draft.addresses.some((a) => canonicalText(a.cidr) === key)) {
-    return { ok: false, error: 'address_duplicate', detail: value };
-  }
-  if (saved.some((a) => canonicalText(a.cidr) === key)) {
-    return { ok: false, error: 'address_switched_off', detail: value };
+  const same = listed.find(({ address }) => canonicalText(address.cidr) === key);
+  if (same) {
+    return {
+      ok: false,
+      error: same.on ? 'address_duplicate' : 'address_switched_off',
+      detail: value,
+    };
   }
   return { ok: true, update: { cidr: value, note: note.trim() } };
-}
-
-const sameAddress = (a: AddressGrant, b: AddressGrant) => a.cidr === b.cidr && a.note === b.note;
-
-/**
- * The draft's addresses after switching a saved one back on: saved entries keep their saved
- * order, and entries added in this draft follow.
- */
-export function enableAddress(
-  saved: AddressGrant[],
-  addresses: AddressGrant[],
-  address: AddressGrant
-): AddressGrant[] {
-  const on = [...addresses, address];
-  const isSaved = (a: AddressGrant) => saved.some((s) => sameAddress(s, a));
-  return [
-    ...saved.filter((s) => on.some((a) => sameAddress(s, a))),
-    ...addresses.filter((a) => !isSaved(a)),
-  ];
 }
 
 /** The steps of Allow, in order: save the grant, close the request, reload the page. */

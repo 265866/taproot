@@ -1,0 +1,6 @@
+@layer pergola {
+  .pg-time {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}

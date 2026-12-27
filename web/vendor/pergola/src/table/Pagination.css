@@ -1,0 +1,56 @@
+@layer pergola {
+  .pg-pages {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-3);
+  }
+
+  .pg-pages-range {
+    flex: 1;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .pg-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2) var(--pg-space-3);
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* In the frame of a section, in line with its rows. */
+  .pg-section-body[data-frame="rows"] > .pg-more {
+    padding: var(--pg-space-2) 12px;
+    border-top: 1px solid var(--pg-line);
+  }
+
+  .pg-more-note {
+    margin-inline-end: auto;
+  }
+
+  .pg-more-error {
+    display: flex;
+    flex: 1 1 34ch;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--pg-danger-text);
+  }
+
+  .pg-more-error > .pg-icon {
+    align-self: center;
+    color: var(--pg-danger);
+  }
+
+  .pg-more-error-text {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-more-end:focus-visible {
+    outline: none;
+  }
+}

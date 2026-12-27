@@ -57,16 +57,14 @@
     "model_alias_placeholder": "Model alias (optional)",
     "invalid_provider_index": "Invalid provider index.",
     "unsaved_changes_title": "Unsaved changes",
-    "unsaved_changes_message": "You have unsaved changes. Leaving now will discard them. Do you want to leave?"
+    "unsaved_changes_message": "You have unsaved changes. Leaving now will discard them. Do you want to leave?",
+    "answer_unclear": "The answer did not say what changed. Check what is saved now before trying again.",
+    "answer_unreadable": "The answer could not be read."
   },
   "notification": {
     "trusted_proxies_restart_required": "Trusted proxy settings saved. Restart the backend to apply them.",
     "listener_restart_required": "Host, port, or TLS settings saved. Restart the backend to apply them.",
     "region_label": "Notifications",
-    "type_success": "Success",
-    "type_info": "Information",
-    "type_warning": "Warning",
-    "type_error": "Error",
     "request_log_updated": "Request logging setting updated",
     "data_refreshed": "Data refreshed successfully",
     "connection_required": "Please establish connection first",
@@ -78,7 +76,9 @@
     "download_failed": "Download failed",
     "commercial_mode_restart_required": "Commercial mode setting changed. Please restart the service for it to take effect",
     "copy_failed": "Copy failed",
-    "link_copied": "Link copied to clipboard"
+    "link_copied": "Link copied to clipboard",
+    "save_failed": "Save failed",
+    "load_failed": "Load failed"
   },
   "stats": {
     "success": "Success",

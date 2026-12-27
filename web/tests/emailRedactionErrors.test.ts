@@ -3,22 +3,26 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { EmptyState } from '../src/components/ui/EmptyState';
+import { EmptyState } from 'pergola';
 import { usePrivacyStore } from '../src/stores/usePrivacyStore';
+import { withApp } from './helpers/withApp';
 
 afterEach(() => {
   usePrivacyStore.setState({ showEmails: false });
 });
 
-test('EmptyState masks server text in its title and description', () => {
+test('the app masks the server text that a part of Pergola draws', () => {
   const render = () =>
     renderToStaticMarkup(
-      createElement(EmptyState, {
-        title: 'Could not load: auths/claude-ab12cd34-zebrafinch.alpha@mail.example.com.json',
-        description: 'quokkabeta@example.com is locked',
-      })
+      withApp(
+        createElement(EmptyState, {
+          title: 'Could not load: auths/claude-ab12cd34-zebrafinch.alpha@mail.example.com.json',
+          children: 'quokkabeta@example.com is locked',
+        })
+      )
     );
   const hidden = render();
+  expect(hidden).toContain('Could not load');
   expect(hidden).not.toContain('zebrafinch');
   expect(hidden).not.toContain('quokkabeta');
   usePrivacyStore.getState().toggleShowEmails();
@@ -29,8 +33,6 @@ test('EmptyState masks server text in its title and description', () => {
 // purpose, and form fields show their own validation, so they are out of scope.
 const EXEMPT = [
   'features/taproot-settings/',
-  'components/ui/Input.tsx',
-  'components/ui/AutocompleteInput.tsx',
   'features/config/components/fields/',
   'features/config/components/blocks/',
 ];

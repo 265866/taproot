@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconDownload } from '@/components/ui/icons';
+import { IconDownload } from 'pergola';
 import { taprootApi, type RequestLogBlob } from '@/services/api/taproot';
 import { formatBytes } from '../model/format';
 import styles from './BlobRef.module.scss';
@@ -37,7 +37,7 @@ export function BlobRef({ hash, blob }: { hash: string; blob: RequestLogBlob }) 
   }
   return (
     <a className={styles.blob} href={url} download title={t('taproot_logs.blob.download')}>
-      <IconDownload size={12} aria-hidden="true" />
+      <IconDownload size={12} />
       <span className={styles.caption}>{t('taproot_logs.blob.binary', { size })}</span>
     </a>
   );

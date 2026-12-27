@@ -1,9 +1,8 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Button, FormField, TextField } from 'pergola';
 import { makeClientId, type CodexLiveICEServerDraft } from '@/types/visualConfig';
-import { FieldGrid, FieldShell } from '../fields/FieldPrimitives';
+import { FieldGrid } from '../fields/FieldPrimitives';
+import { TextArea } from '@/components/TextArea';
 import styles from './Blocks.module.scss';
 
 /**
@@ -24,7 +23,6 @@ export function CodexLiveICEServersEditor({
   onChange: (next: CodexLiveICEServerDraft[]) => void;
 }) {
   const { t } = useTranslation();
-  const id = useId();
   const updateServer = (serverId: string, patch: Partial<CodexLiveICEServerDraft>) =>
     onChange(value.map((server) => (server.id === serverId ? { ...server, ...patch } : server)));
 
@@ -37,13 +35,11 @@ export function CodexLiveICEServersEditor({
         const removeLabel = t('config_management.visual.additions.iceRemove', {
           index: index + 1,
         });
-        const urlsId = `${id}-${server.id}-urls`;
         return (
           <div key={server.id} role="group" aria-label={serverLabel} className={styles.ruleCard}>
             <div className={styles.ruleCardHeader}>
               <span className={styles.ruleCardTitle}>{serverLabel}</span>
               <Button
-                type="button"
                 variant="ghost"
                 size="sm"
                 disabled={disabled}
@@ -53,46 +49,44 @@ export function CodexLiveICEServersEditor({
                 {removeLabel}
               </Button>
             </div>
-            <FieldShell label={t('config_management.visual.additions.iceURLs')} htmlFor={urlsId}>
-              <textarea
-                id={urlsId}
-                className="input"
+            <FormField label={t('config_management.visual.additions.iceURLs')}>
+              <TextArea
+                mono
                 rows={3}
                 value={server.urlsText}
                 disabled={disabled}
-                spellCheck={false}
                 aria-invalid={invalid}
                 aria-describedby={describedBy}
-                onChange={(event) => updateServer(server.id, { urlsText: event.target.value })}
+                onValueChange={(urlsText) => updateServer(server.id, { urlsText })}
               />
-            </FieldShell>
+            </FormField>
             <FieldGrid>
-              <Input
-                label={t('config_management.visual.additions.iceUsername')}
-                value={server.username}
-                disabled={disabled}
-                autoComplete="off"
-                spellCheck={false}
-                aria-describedby={describedBy}
-                onChange={(event) => updateServer(server.id, { username: event.target.value })}
-              />
-              <Input
-                label={t('config_management.visual.additions.iceCredential')}
-                type="password"
-                value={server.credential}
-                disabled={disabled}
-                autoComplete="new-password"
-                aria-describedby={describedBy}
-                onChange={(event) => updateServer(server.id, { credential: event.target.value })}
-              />
+              <FormField label={t('config_management.visual.additions.iceUsername')}>
+                <TextField
+                  value={server.username}
+                  disabled={disabled}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-describedby={describedBy}
+                  onValueChange={(username) => updateServer(server.id, { username })}
+                />
+              </FormField>
+              <FormField label={t('config_management.visual.additions.iceCredential')}>
+                <TextField
+                  type="password"
+                  value={server.credential}
+                  disabled={disabled}
+                  autoComplete="new-password"
+                  aria-describedby={describedBy}
+                  onValueChange={(credential) => updateServer(server.id, { credential })}
+                />
+              </FormField>
             </FieldGrid>
           </div>
         );
       })}
       <div>
         <Button
-          type="button"
-          variant="secondary"
           size="sm"
           disabled={disabled}
           onClick={() =>

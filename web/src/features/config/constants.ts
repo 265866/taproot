@@ -1,14 +1,14 @@
 import type { ComponentType } from 'react';
+import { IconKey } from 'pergola';
 import {
   IconCode,
-  IconKey,
   IconNetwork,
   IconSatellite,
   IconScrollText,
   IconShield,
   IconSlidersHorizontal,
   type IconProps,
-} from '@/components/ui/icons';
+} from '@/components/icons';
 import type { VisualConfigFieldPath } from '@/types/visualConfig';
 import type { VisualSectionId } from './searchIndex';
 
@@ -28,16 +28,6 @@ export const CONFIG_SECTION_IDS = [
 ] as const satisfies readonly VisualSectionId[];
 
 export const CONFIG_TAB_IDS: readonly ConfigTabId[] = ['common', ...CONFIG_SECTION_IDS];
-
-/** 分区序号（01–06）。常用 tab 是别名视图，不占序号。 */
-export const SECTION_INDEX_LABELS: Record<VisualSectionId, string> = {
-  connectivity: '01',
-  network: '02',
-  logging: '03',
-  streaming: '04',
-  advanced: '05',
-  payload: '06',
-};
 
 export const CONFIG_TAB_ICONS: Record<ConfigTabId, ComponentType<IconProps>> = {
   common: IconSlidersHorizontal,
@@ -193,10 +183,6 @@ export const FIELD_VALUE_KEYS: Record<string, readonly string[]> = {
   payloadOverrideRawRules: ['payloadOverrideRawRules'],
   payloadFilterRules: ['payloadFilterRules'],
 };
-
-/** tab / tabpanel 的 DOM id：单点定义，ConfigTabs 与页面侧面板用同一函数生成 aria 关联。 */
-export const configTabDomId = (id: ConfigTabId) => `config-tab-${id}`;
-export const configPanelDomId = (id: ConfigTabId) => `config-panel-${id}`;
 
 /** localStorage 键：mode 沿用旧键（'visual' | 'source' 值域不变）；section 为新键。 */
 export const CONFIG_MODE_STORAGE_KEY = 'config-management:tab';

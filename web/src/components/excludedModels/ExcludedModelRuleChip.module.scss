@@ -12,10 +12,11 @@
   min-width: 0;
   max-width: 100%;
   padding: 4px 5px 4px 9px;
-  border-radius: $radius-full;
-  color: var(--text-primary);
-  font-family: $font-mono;
-  font-size: 11px;
+  border: 1px dashed var(--pg-line-hover);
+  border-radius: 999px;
+  color: var(--pg-text-muted);
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-fs-small);
   line-height: 1.5;
 }
 
@@ -26,55 +27,50 @@
 }
 
 .detail {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-  font-size: 10px;
+  flex: none;
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-tag);
 }
 
-/* 显式勾选：实线 + primary 染色，读起来是「我选的」。 */
+/* 显式勾选：实线，读起来是「我选的」。虚线 = 不是逐个挑的，是某条规则算出来的。 */
 .exact {
-  border: 1px solid color-mix(in srgb, var(--primary-color) 45%, var(--border-color));
-  background: color-mix(in srgb, var(--primary-color) 8%, var(--bg-primary));
+  border-style: solid;
+  border-color: var(--pg-accent-border);
+  background: var(--pg-accent-soft);
+  color: var(--pg-text);
 }
 
-/* 规则派生：虚线 = 「不是逐个挑的，是某条规则算出来的」。 */
 .wildcard {
-  border: 1px dashed color-mix(in srgb, var(--primary-color) 38%, var(--border-color));
-  background: transparent;
-  color: var(--text-secondary);
+  padding-right: 9px;
 }
 
-/* 目录外的精确规则：同样虚线，但更弱——它指向一个我们无法确认存在的模型。 */
+/* 目录外的精确规则：更弱——它指向一个我们无法确认存在的模型。 */
 .unknown {
-  border: 1px dashed var(--border-color);
-  background: transparent;
-  color: var(--text-tertiary);
+  border-color: var(--pg-line-strong);
+  color: var(--pg-text-faint);
 }
 
 .remove {
+  position: relative;
   display: inline-flex;
-  flex-shrink: 0;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
-  padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
   cursor: pointer;
-  transition:
-    background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
 
-  &:active:not(:disabled) {
-    transform: scale(0.9);
+  &:hover:not(:disabled) {
+    background: var(--pg-hover);
+    color: var(--pg-text);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--pg-focus);
     outline-offset: 1px;
   }
 
@@ -83,20 +79,12 @@
     opacity: 0.5;
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
+  // A finger's 44px, without making the chip taller.
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px;
     }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .remove {
-    transition: none;
-  }
-
-  .remove:active:not(:disabled) {
-    transform: none;
   }
 }

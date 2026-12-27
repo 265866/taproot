@@ -1,20 +1,25 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouteError } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
+import { Button, ErrorState, Page } from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { getErrorMessage } from '@/utils/helpers';
 
-/** A plain recovery card: what failed, the reason, and a reload. */
+/** What failed, the reason, and a reload. */
 export function PageErrorView({ error }: { error: unknown }) {
   const { t } = useTranslation();
-  const message = getErrorMessage(error);
   return (
-    <div className="connection-gate-card" role="alert">
-      <h1 className="connection-gate-title">{t('shell.page_error_title')}</h1>
-      <p className="connection-gate-body">{t('shell.page_error_body')}</p>
-      {message ? <p className="connection-gate-hint">{message}</p> : null}
-      <Button onClick={() => window.location.reload()}>{t('shell.page_error_reload')}</Button>
-    </div>
+    <ErrorState
+      look="page"
+      title={t('shell.page_error_title')}
+      error={getErrorMessage(error) || undefined}
+      note={t('shell.page_error_body')}
+      action={
+        <Button variant="primary" onClick={() => window.location.reload()}>
+          {t('shell.page_error_reload')}
+        </Button>
+      }
+    />
   );
 }
 
@@ -22,9 +27,18 @@ export function PageErrorView({ error }: { error: unknown }) {
 export function AppErrorScreen() {
   const error = useRouteError();
   return (
-    <div className="connection-gate">
+    <main>
       <PageErrorView error={error} />
-    </div>
+    </main>
+  );
+}
+
+/** The error in the page's place, under its strip. */
+function FailedPage({ error }: { error: unknown }) {
+  return (
+    <Page {...usePageFrame()} headline={false}>
+      <PageErrorView error={error} />
+    </Page>
   );
 }
 
@@ -59,6 +73,7 @@ export class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErr
   }
 
   render() {
-    return this.state.error ? <PageErrorView error={this.state.error} /> : this.props.children;
+    if (!this.state.error) return this.props.children;
+    return <FailedPage error={this.state.error} />;
   }
 }

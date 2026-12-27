@@ -5,7 +5,6 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  CartesianGrid,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -16,6 +15,7 @@ import {
   type TooltipValueType,
 } from 'recharts';
 import type { UsageBucket } from '@/services/api/taproot';
+import { ChartGrid } from '@/components/common/ChartGrid';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTouchReadout } from '@/hooks/useTouchReadout';
 import {
@@ -38,7 +38,7 @@ import {
 import { providerName } from '../logic/accounts';
 import type { DayZone } from '../logic/range';
 import { providerColor } from '../logic/viz';
-import styles from '../TaprootUsage.module.scss';
+import styles from '../Usage.module.scss';
 
 export interface TimeAxis {
   bucket: UsageBucket;
@@ -54,7 +54,7 @@ export interface LegendEntry {
   line?: boolean;
 }
 
-const AXIS_TICK = { fill: 'var(--text-tertiary)', fontSize: 11 };
+const AXIS_TICK = { fill: 'var(--pg-chart-axis)', fontSize: 11 };
 const CHART_MARGIN = { top: 6, right: 6, bottom: 0, left: 0 };
 
 /**
@@ -71,10 +71,10 @@ export function Legend({ entries }: { entries: LegendEntry[] }) {
   return (
     <ul className={styles.legend}>
       {entries.map((entry) => (
-        <li key={entry.id} className={styles.legendItem} title={entry.label}>
+        <li key={entry.id} className={styles.named}>
           {entry.line ? (
             <i
-              className={`${styles.swatchLine} ${entry.dashed ? styles.swatchDashed : ''}`}
+              className={`${styles.line} ${entry.dashed ? styles.dashed : ''}`}
               style={{ color: entry.color }}
               aria-hidden="true"
             />
@@ -113,7 +113,7 @@ function TooltipBody({ props, axis, entries, format, total }: TooltipBodyProps):
       </div>
       {[...rows].reverse().map(({ entry, value }) => (
         <div key={entry.id} className={styles.tooltipRow}>
-          <span>
+          <span className={styles.named}>
             <i className={styles.swatch} style={{ background: entry.color }} aria-hidden="true" />
             {entry.label}
           </span>
@@ -141,7 +141,7 @@ function XAxisFor({ axis }: { axis: TimeAxis }) {
       dataKey="t"
       tick={AXIS_TICK}
       tickLine={false}
-      axisLine={{ stroke: 'var(--border-color)' }}
+      axisLine={{ stroke: 'var(--pg-line)' }}
       tickFormatter={(value: number) =>
         formatBucketTick(value, axis.bucket, axis.spanMs, axis.dayZone)
       }
@@ -204,18 +204,18 @@ export function StackedSeries({
     return (
       <div
         ref={touchRef}
-        className={`${styles.chartBox} ${className ?? ''}`}
+        className={`${styles.chart} ${className ?? ''}`}
         role="img"
         aria-label={summary}
       >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows as object[]} margin={CHART_MARGIN} accessibilityLayer={false}>
-            <CartesianGrid vertical={false} stroke="var(--usage-grid)" />
+            <ChartGrid vertical={false} stroke="var(--pg-chart-grid)" />
             <XAxisFor axis={axis} />
             {yAxis}
             <Tooltip
               active={touchHidden ? false : undefined}
-              cursor={{ stroke: 'var(--border-hover)' }}
+              cursor={{ stroke: 'var(--pg-line-hover)' }}
               content={tooltipContent}
             />
             {entries.map((entry) => (
@@ -242,7 +242,7 @@ export function StackedSeries({
   return (
     <div
       ref={touchRef}
-      className={`${styles.chartBox} ${className ?? ''}`}
+      className={`${styles.chart} ${className ?? ''}`}
       role="img"
       aria-label={summary}
     >
@@ -253,12 +253,12 @@ export function StackedSeries({
           barCategoryGap="18%"
           accessibilityLayer={false}
         >
-          <CartesianGrid vertical={false} stroke="var(--usage-grid)" />
+          <ChartGrid vertical={false} stroke="var(--pg-chart-grid)" />
           <XAxisFor axis={axis} />
           {yAxis}
           <Tooltip
             active={touchHidden ? false : undefined}
-            cursor={{ fill: 'var(--bg-tertiary)', opacity: 0.6 }}
+            cursor={{ fill: 'var(--pg-hover)', opacity: 0.6 }}
             content={tooltipContent}
           />
           {entries.map((entry, index) => (
@@ -268,7 +268,7 @@ export function StackedSeries({
               name={entry.label}
               stackId="stack"
               fill={entry.color}
-              stroke="var(--bg-primary)"
+              stroke="var(--pg-page)"
               strokeWidth={entries.length > 1 ? 1 : 0}
               radius={index === last ? [3, 3, 0, 0] : 0}
               isAnimationActive={animate}
@@ -299,7 +299,7 @@ export function CostChart({
         axis={axis}
         format={formatUSD}
         tickFormat={(v) => `$${formatAxisNumber(v)}`}
-        className={styles.chartBoxTall}
+        className={styles.chartTall}
         ariaLabel={t('taproot_usage.charts.cost_title')}
       />
       <Legend entries={entries} />
@@ -314,9 +314,9 @@ export function RequestsChart({ rows, axis }: { rows: RequestRow[]; axis: TimeAx
       {
         id: 'succeeded',
         label: t('taproot_usage.charts.succeeded'),
-        color: 'var(--usage-series-1)',
+        color: 'var(--pg-series-1)',
       },
-      { id: 'failures', label: t('taproot_usage.charts.failed'), color: 'var(--viz-failure)' },
+      { id: 'failures', label: t('taproot_usage.charts.failed'), color: 'var(--pg-chart-failure)' },
     ],
     [t]
   );
@@ -336,10 +336,10 @@ export function RequestsChart({ rows, axis }: { rows: RequestRow[]; axis: TimeAx
 }
 
 const TOKEN_KINDS = [
-  { id: 'input', labelKey: 'taproot_usage.kpi.input', color: 'var(--usage-series-1)' },
-  { id: 'output', labelKey: 'taproot_usage.kpi.output', color: 'var(--usage-series-2)' },
-  { id: 'cacheRead', labelKey: 'taproot_usage.kpi.cache_read', color: 'var(--usage-series-3)' },
-  { id: 'cacheWrite', labelKey: 'taproot_usage.kpi.cache_write', color: 'var(--usage-series-4)' },
+  { id: 'input', labelKey: 'taproot_usage.kpi.input', color: 'var(--pg-series-1)' },
+  { id: 'output', labelKey: 'taproot_usage.kpi.output', color: 'var(--pg-series-2)' },
+  { id: 'cacheRead', labelKey: 'taproot_usage.kpi.cache_read', color: 'var(--pg-series-3)' },
+  { id: 'cacheWrite', labelKey: 'taproot_usage.kpi.cache_write', color: 'var(--pg-series-4)' },
 ] as const;
 
 /** One small chart per token kind: their magnitudes differ by two orders, so no shared axis. */
@@ -354,7 +354,7 @@ export function TokenMultiples({ rows, axis }: { rows: TokenRow[]; axis: TimeAxi
         return (
           <div key={kind.id}>
             <div className={styles.multipleHead}>
-              <span className={styles.swatchLabel}>
+              <span className={styles.named}>
                 <i
                   className={styles.swatch}
                   style={{ background: kind.color }}
@@ -362,7 +362,7 @@ export function TokenMultiples({ rows, axis }: { rows: TokenRow[]; axis: TimeAxi
                 />
                 {label}
               </span>
-              <span className={styles.multipleTotal}>{formatTokens(total)}</span>
+              <span>{formatTokens(total)}</span>
             </div>
             <StackedSeries
               rows={rows}
@@ -370,7 +370,7 @@ export function TokenMultiples({ rows, axis }: { rows: TokenRow[]; axis: TimeAxi
               axis={axis}
               format={(v) => v.toLocaleString()}
               tickFormat={formatAxisNumber}
-              className={styles.chartBoxSmall}
+              className={styles.chartSmall}
               ariaLabel={label}
             />
           </div>
@@ -436,10 +436,10 @@ export function PercentileChart({
   }, [entries, rows, axis, ariaLabel, t]);
   return (
     <>
-      <div ref={touchRef} className={styles.chartBox} role="img" aria-label={summary}>
+      <div ref={touchRef} className={styles.chart} role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={CHART_MARGIN} accessibilityLayer={false}>
-            <CartesianGrid vertical={false} stroke="var(--usage-grid)" />
+            <ChartGrid vertical={false} stroke="var(--pg-chart-grid)" />
             <XAxisFor axis={axis} />
             <YAxis
               tick={AXIS_TICK}
@@ -450,7 +450,7 @@ export function PercentileChart({
             />
             <Tooltip
               active={touchHidden ? false : undefined}
-              cursor={{ stroke: 'var(--border-hover)' }}
+              cursor={{ stroke: 'var(--pg-line-hover)' }}
               content={(props) => (
                 <TooltipBody props={props} axis={axis} entries={entries} format={formatMs} />
               )}
@@ -477,9 +477,7 @@ export function PercentileChart({
                     <g key={props.index} />
                   )
                 }
-                activeDot={
-                  touchHidden ? false : { r: 4, stroke: 'var(--bg-primary)', strokeWidth: 2 }
-                }
+                activeDot={touchHidden ? false : { r: 4, stroke: 'var(--pg-page)', strokeWidth: 2 }}
                 connectNulls={false}
                 isAnimationActive={animate}
                 animationDuration={300}

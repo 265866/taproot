@@ -270,8 +270,9 @@ describe('stream events', () => {
       })
     );
     expect(html).toContain('[DONE]');
-    // The body's own Formatted/Raw pair, plus one toggle for each JSON event.
-    expect(html.match(/aria-pressed=/g)).toHaveLength(4);
+    // One toggle for each JSON event, beside the body's own Formatted and Raw.
+    expect(html.match(/aria-pressed=/g)).toHaveLength(2);
+    expect(html.match(/role="radio"/g)).toHaveLength(2);
   });
 });
 
@@ -392,7 +393,7 @@ describe('log colors meet WCAG AA', () => {
     test(`${mode}: every text color reads at 4.5:1 on the cards and the page`, () => {
       const failures: string[] = [];
       for (const ink of inks) {
-        for (const surface of ['bg-primary', 'bg-secondary', 'bg-tertiary']) {
+        for (const surface of ['pg-page', 'pg-surface', 'pg-band']) {
           const ratio = contrast(mustColor(tokens, ink), mustColor(tokens, surface));
           if (ratio < 4.5) failures.push(`--${ink} on --${surface}: ${ratio.toFixed(2)}`);
         }

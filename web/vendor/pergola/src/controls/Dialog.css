@@ -1,0 +1,223 @@
+@layer pergola {
+  .pg-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--pg-z-dialog);
+    background: var(--pg-overlay);
+    transition: opacity var(--pg-move) var(--pg-ease);
+  }
+
+  .pg-dialog-backdrop[data-ending-style] {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .pg-dialog-backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* The space under the box is at least as tall as the toasts, so they never cover its buttons. */
+  .pg-dialog-viewport {
+    position: fixed;
+    inset: 0;
+    z-index: var(--pg-z-dialog);
+    display: grid;
+    grid-template-rows: 1fr auto minmax(var(--pg-toast-height), 1fr);
+    justify-items: center;
+    padding: 16px;
+    overflow: hidden;
+  }
+
+  .pg-dialog-viewport[data-closed] {
+    pointer-events: none;
+  }
+
+  .pg-dialog {
+    display: flex;
+    grid-row: 2;
+    flex-direction: column;
+    width: 100%;
+    max-width: 560px;
+    max-height: min(85dvh, calc(100dvh - var(--pg-toast-height) - 32px));
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-surface);
+    box-shadow: var(--pg-shadow);
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    transition:
+      opacity var(--pg-move) var(--pg-ease),
+      transform var(--pg-move) var(--pg-ease);
+  }
+
+  .pg-dialog:focus,
+  .pg-dialog:focus-visible {
+    outline: none;
+  }
+
+  .pg-dialog[data-size="sm"] {
+    max-width: 400px;
+  }
+
+  .pg-dialog[data-size="lg"] {
+    max-width: 760px;
+  }
+
+  .pg-dialog[data-size="xl"] {
+    max-width: 960px;
+  }
+
+  .pg-dialog[data-ending-style] {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  @starting-style {
+    .pg-dialog {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  .pg-dialog-head {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: var(--pg-space-3);
+    padding: 16px 18px 12px;
+  }
+
+  .pg-dialog-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-height: 20px;
+    color: var(--pg-text-muted);
+  }
+
+  .pg-dialog-words {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+
+  .pg-dialog-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-title);
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-dialog-description {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-body);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-dialog-head > .pg-dialog-close {
+    flex: none;
+    margin: -6px -8px -6px 0;
+  }
+
+  .pg-dialog-body {
+    flex: 1 1 auto;
+    padding: 2px 18px 18px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+  }
+
+  .pg-dialog-body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .pg-dialog[data-padding="none"] > .pg-dialog-body {
+    padding: 0;
+  }
+
+  .pg-dialog-status {
+    flex: none;
+    padding: 10px 18px;
+    border-top: 1px solid var(--pg-line);
+  }
+
+  .pg-dialog-footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: var(--pg-space-2);
+    padding: 12px 18px;
+    border-top: 1px solid var(--pg-line);
+  }
+
+  /* A small dialog in a wide window never reaches the toasts in the corner. */
+  @media (min-width: 1192px) {
+    .pg-dialog-viewport[data-size="sm"] {
+      grid-template-rows: 1fr auto 1fr;
+    }
+
+    .pg-dialog[data-size="sm"] {
+      max-height: 85dvh;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-dialog-viewport {
+      grid-template-rows: 1fr auto;
+      padding: 0;
+    }
+
+    .pg-dialog,
+    .pg-dialog[data-size] {
+      max-width: none;
+      max-height: min(85dvh, calc(100dvh - var(--pg-toast-height) - 8px));
+      padding-bottom: env(safe-area-inset-bottom);
+      border-width: 1px 0 0;
+      border-radius: 12px 12px 0 0;
+    }
+
+    .pg-dialog[data-ending-style] {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+
+    @starting-style {
+      .pg-dialog {
+        opacity: 1;
+        transform: translateY(100%);
+      }
+    }
+
+    .pg-dialog-head {
+      padding: 16px 16px 12px;
+    }
+
+    .pg-dialog-body {
+      padding: 2px 16px 16px;
+    }
+
+    .pg-dialog-status {
+      padding: 10px 16px;
+    }
+
+    /* The main button comes last in the source, and first under the thumb. */
+    .pg-dialog-footer {
+      flex-direction: column-reverse;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      padding: 12px 16px;
+    }
+
+    .pg-dialog-footer > .pg-button-group {
+      display: flex;
+      align-items: stretch;
+    }
+  }
+}

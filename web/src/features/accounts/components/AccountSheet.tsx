@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
-import { Button } from '@/components/ui/Button';
-import { Collapsible } from '@/components/ui/Collapsible';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Sheet } from '@/components/ui/Sheet';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconDownload, IconInfo, IconRefreshCw, IconTrash2 } from '@/components/ui/icons';
+import {
+  Button,
+  Callout,
+  Collapsible,
+  Dialog,
+  IconDownload,
+  IconRefresh,
+  IconTrash,
+  Section,
+  Switch,
+} from 'pergola';
 import {
   formatModified,
   getAuthFileStatusMessage,
@@ -43,7 +47,7 @@ import type { AuthFileItem } from '@/types';
 import { formatFileSize } from '@/utils/format';
 import type { StatusBarData } from '@/utils/recentRequests';
 import { ClaudeQuotaSection } from './ClaudeQuotaSection';
-import bar from './statusBar.module.scss';
+import { RequestStatusBar } from './RequestStatusBar';
 import styles from './AccountSheet.module.scss';
 
 type FileActions = Pick<
@@ -74,15 +78,6 @@ export interface AccountSheetProps {
   editor: UseAuthFilesPrefixProxyEditorResult;
   onCopyText: (text: string) => void;
   onClose: () => void;
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className={styles.section} aria-label={title}>
-      <h3 className={styles.sectionTitle}>{title}</h3>
-      {children}
-    </section>
-  );
 }
 
 /**
@@ -151,9 +146,7 @@ export function AccountSheet(props: AccountSheetProps) {
     });
   };
 
-  if (!account) {
-    return <Sheet open={false} onClose={onClose} />;
-  }
+  if (!account) return null;
 
   const name = accountName(account, showEmails);
   const row = buildLedgerRow(
@@ -182,13 +175,12 @@ export function AccountSheet(props: AccountSheetProps) {
 
   const footer = (
     <>
-      <Button variant="secondary" onClick={handleCancel} disabled={saving}>
+      <Button onClick={handleCancel} disabled={saving}>
         {dirty ? t('common.cancel') : t('common.close')}
       </Button>
       {editing && (
         <>
           <Button
-            variant="secondary"
             onClick={() =>
               editor.prefixProxyUpdatedText && onCopyText(editor.prefixProxyUpdatedText)
             }
@@ -197,8 +189,9 @@ export function AccountSheet(props: AccountSheetProps) {
             {t('common.copy')}
           </Button>
           <Button
+            variant="primary"
             onClick={() => void editor.handlePrefixProxySave()}
-            loading={saving}
+            busy={saving}
             disabled={disableControls || !canSaveAuthFileDetails(editorState, dirty)}
           >
             {t('common.save')}
@@ -209,25 +202,30 @@ export function AccountSheet(props: AccountSheetProps) {
   );
 
   return (
-    <Sheet
+    <Dialog
       open={open}
-      onClose={close}
-      confirmClose={confirmDiscard}
+      onClose={handleCancel}
       size="lg"
-      closeDisabled={saving}
-      eyebrow={eyebrow}
-      title={<span className={showEmails ? undefined : styles.masked}>{name}</span>}
-      description={file ? mask(file.name) : t('accounts.sheet.no_file')}
+      busy={saving}
+      closeOnOutside
+      title={name}
+      description={
+        <>
+          <span className={styles.line}>{eyebrow}</span>
+          <span className={styles.line}>
+            {file ? mask(file.name) : t('accounts.sheet.no_file')}
+          </span>
+        </>
+      }
       footer={footer}
     >
       <div className={styles.body}>
         <div className={styles.overview}>
           {file && !runtimeOnly ? (
-            <ToggleSwitch
+            <Switch
               label={t('accounts.sheet.enabled')}
-              ariaLabel={t('accounts.enable', { name })}
               checked={!file.disabled}
-              disabled={disableControls || statusUpdating || manualRefreshing}
+              busy={disableControls || statusUpdating || manualRefreshing}
               onChange={(value) => void actions.handleStatusToggle(file, value)}
             />
           ) : file ? (
@@ -270,10 +268,9 @@ export function AccountSheet(props: AccountSheetProps) {
           </dl>
           {note && <p className={styles.note}>{note}</p>}
           {statusMessage && file && hasAuthFileStatusWarning(file) && (
-            <div className={styles.warning} role="status">
-              <IconInfo size={14} />
-              <span>{statusMessage}</span>
-            </div>
+            <Callout tone="danger" look="line" announce="soon">
+              {statusMessage}
+            </Callout>
           )}
         </div>
 
@@ -289,83 +286,88 @@ export function AccountSheet(props: AccountSheetProps) {
             refresh={refresh}
           />
         ) : (
-          <Section title={t('accounts.sheet.quota')}>
-            {columns.length > 0 ? (
-              <div
-                className={styles.windows}
-                style={{ ['--window-count' as string]: Math.min(columns.length, 3) }}
-              >
-                {columns.map((column) => (
-                  <WindowCell
-                    key={column.window}
-                    column={column}
-                    cell={row.cells.get(column.window)}
-                    now={now}
-                  />
-                ))}
-              </div>
-            ) : liveEntry ? null : (
-              <p className={styles.muted}>{t('taproot_quota.ledger.no_windows')}</p>
-            )}
-            {/* Without recorded quota the live read is all there is; for Codex it also holds the
+          <Section title={t('accounts.sheet.quota')} headingLevel={3} frame="none">
+            <div className={styles.section}>
+              {columns.length > 0 ? (
+                <div
+                  className={styles.windows}
+                  style={{ ['--window-count' as string]: Math.min(columns.length, 3) }}
+                >
+                  {columns.map((column) => (
+                    <WindowCell
+                      key={column.window}
+                      column={column}
+                      cell={row.cells.get(column.window)}
+                      now={now}
+                    />
+                  ))}
+                </div>
+              ) : liveEntry ? null : (
+                <p className={styles.muted}>{t('taproot_quota.ledger.no_windows')}</p>
+              )}
+              {/* Without recorded quota the live read is all there is; for Codex it also holds the
               reset credits, which taproot does not record. */}
-            {liveEntry && (columns.length === 0 || account.provider === 'codex') && (
-              <LiveQuotaGrid entries={[liveEntry]} />
-            )}
-            <QuotaActions
-              provider={account.provider}
-              target={{ authIndex: account.authIndex, name }}
-              refreshing={refresh.busy.has(account.authIndex)}
-              refreshLocked={refresh.allRunning}
-              onRefresh={(target) => void refresh.refreshOne(target)}
-            />
+              {liveEntry && (columns.length === 0 || account.provider === 'codex') && (
+                <LiveQuotaGrid entries={[liveEntry]} />
+              )}
+              <QuotaActions
+                provider={account.provider}
+                target={{ authIndex: account.authIndex, name }}
+                refreshing={refresh.busy.has(account.authIndex)}
+                refreshLocked={refresh.allRunning}
+                onRefresh={(target) => void refresh.refreshOne(target)}
+              />
+            </div>
           </Section>
         )}
 
         {file && (
-          <Section title={t('accounts.sheet.health')}>
-            <div className={styles.requests}>
-              <div className={styles.requestsHead}>
-                <span>{t('accounts.recent_requests')}</span>
-                <span className={styles.counts}>
-                  <span data-live={successCount > 0 || undefined} data-kind="ok">
-                    {t('stats.success')} {successCount}
+          <Section title={t('accounts.sheet.health')} headingLevel={3} frame="none">
+            <div className={styles.section}>
+              <div className={styles.requests}>
+                <div className={styles.requestsHead}>
+                  <span>{t('accounts.recent_requests')}</span>
+                  <span className={styles.counts}>
+                    <span data-live={successCount > 0 || undefined} data-kind="ok">
+                      {t('stats.success')} {successCount}
+                    </span>
+                    <span data-live={failureCount > 0 || undefined} data-kind="fail">
+                      {t('stats.failure')} {failureCount}
+                    </span>
                   </span>
-                  <span data-live={failureCount > 0 || undefined} data-kind="fail">
-                    {t('stats.failure')} {failureCount}
-                  </span>
-                </span>
+                </div>
+                {statusData && <RequestStatusBar statusData={statusData} />}
               </div>
-              {statusData && <ProviderStatusBar statusData={statusData} styles={bar} />}
+              <AuthFileCooldownSection
+                snapshot={file.cooldownSnapshot}
+                resetting={cooldownResetting}
+                resetDisabled={disableControls || statusUpdating || manualRefreshing}
+                onReset={authIndex ? () => actions.handleCooldownReset(file) : undefined}
+              />
+              {row.cooldown.kind === 'blocked' ? (
+                <p className={styles.blocked}>
+                  {row.cooldown.until === null
+                    ? t('accounts.sheet.blocked')
+                    : t('accounts.sheet.blocked_until', {
+                        time: formatMoment(row.cooldown.until, now, i18n.resolvedLanguage),
+                      })}
+                </p>
+              ) : (
+                !file.cooldownSnapshot?.records?.length && (
+                  <p className={styles.muted}>{t('accounts.sheet.no_cooldown')}</p>
+                )
+              )}
             </div>
-            <AuthFileCooldownSection
-              snapshot={file.cooldownSnapshot}
-              resetting={cooldownResetting}
-              resetDisabled={disableControls || statusUpdating || manualRefreshing}
-              onReset={authIndex ? () => actions.handleCooldownReset(file) : undefined}
-            />
-            {row.cooldown.kind === 'blocked' ? (
-              <p className={styles.blocked}>
-                {row.cooldown.until === null
-                  ? t('accounts.sheet.blocked')
-                  : t('accounts.sheet.blocked_until', {
-                      time: formatMoment(row.cooldown.until, now, i18n.resolvedLanguage),
-                    })}
-              </p>
-            ) : (
-              !file.cooldownSnapshot?.records?.length && (
-                <p className={styles.muted}>{t('accounts.sheet.no_cooldown')}</p>
-              )
-            )}
           </Section>
         )}
 
         {file && showModels && (
           <Collapsible
-            className={styles.collapsible}
-            label={t('auth_files.models_button')}
-            onToggle={(event) => {
-              if (!event.currentTarget.open) return;
+            look="text"
+            keepMounted
+            summary={t('auth_files.models_button')}
+            onOpenChange={(opened) => {
+              if (!opened) return;
               if (!models.modelsOpen || models.modelsFileName !== file.name) {
                 void models.showModels(file);
               }
@@ -383,39 +385,32 @@ export function AccountSheet(props: AccountSheetProps) {
         )}
 
         {file && !runtimeOnly && (
-          <Section title={t('accounts.sheet.credential')}>
+          <Section title={t('accounts.sheet.credential')} headingLevel={3} frame="none">
             <div className={styles.credentialActions}>
               {canManualRefresh && (
                 <Button
-                  variant="secondary"
-                  size="sm"
+                  icon={<IconRefresh size={14} />}
                   onClick={() => void actions.handleManualRefresh(file)}
-                  disabled={disableControls || file.disabled || statusUpdating || manualRefreshing}
+                  busy={manualRefreshing}
+                  disabled={disableControls || file.disabled || statusUpdating}
                 >
-                  {manualRefreshing ? <LoadingSpinner size={14} /> : <IconRefreshCw size={14} />}
                   {t('auth_files.manual_refresh_button')}
                 </Button>
               )}
               <Button
-                variant="secondary"
-                size="sm"
+                icon={<IconDownload size={14} />}
                 onClick={() => void actions.handleDownload(file.name)}
                 disabled={disableControls}
               >
-                <IconDownload size={14} />
                 {t('auth_files.download_button')}
               </Button>
               <Button
                 variant="danger"
-                size="sm"
+                icon={<IconTrash size={14} />}
                 onClick={() => actions.handleDelete(file.name)}
-                disabled={disableControls || actions.deleting === file.name || manualRefreshing}
+                busy={actions.deleting === file.name}
+                disabled={disableControls || manualRefreshing}
               >
-                {actions.deleting === file.name ? (
-                  <LoadingSpinner size={14} />
-                ) : (
-                  <IconTrash2 size={14} />
-                )}
                 {t('auth_files.delete_button')}
               </Button>
             </div>
@@ -424,11 +419,16 @@ export function AccountSheet(props: AccountSheetProps) {
 
         {file && !runtimeOnly && (
           <Collapsible
-            className={styles.collapsible}
-            label={t('accounts.sheet.advanced')}
-            hint={t('accounts.sheet.advanced_hint')}
+            look="text"
+            keepMounted
+            summary={
+              <>
+                {t('accounts.sheet.advanced')}{' '}
+                <span className={styles.hint}>{t('accounts.sheet.advanced_hint')}</span>
+              </>
+            }
             open={advancedOpen}
-            onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+            onOpenChange={setAdvancedOpen}
           >
             {editing && editorState ? (
               <AuthFileDetailsForm
@@ -440,8 +440,6 @@ export function AccountSheet(props: AccountSheetProps) {
               />
             ) : (
               <Button
-                variant="secondary"
-                size="sm"
                 onClick={() => void editor.openPrefixProxyEditor(file)}
                 disabled={disableControls}
               >
@@ -451,6 +449,6 @@ export function AccountSheet(props: AccountSheetProps) {
           </Collapsible>
         )}
       </div>
-    </Sheet>
+    </Dialog>
   );
 }

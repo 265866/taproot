@@ -1,0 +1,112 @@
+@layer pergola {
+  .pg-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-space-2);
+  }
+
+  .pg-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-1) var(--pg-space-2);
+    min-height: 20px;
+  }
+
+  .pg-section-icon {
+    color: var(--pg-text-faint);
+  }
+
+  .pg-section-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-section-count,
+  .pg-section-caption {
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-section-stale {
+    padding: 0 5px;
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-warning-soft);
+    color: var(--pg-warning-text);
+    font-size: var(--pg-fs-tag);
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  .pg-section-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2) var(--pg-space-3);
+    margin-inline-start: auto;
+    font-size: var(--pg-fs-meta);
+  }
+
+  /* Clipped, not hidden: `overflow: hidden` would stop a sticky table head inside. */
+  .pg-section-body[data-frame="rows"],
+  .pg-section-body[data-frame="padded"] {
+    overflow: clip;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-page);
+  }
+
+  .pg-section-body[data-frame="padded"] {
+    padding: 14px;
+  }
+
+  .pg-section-wait {
+    padding: 14px;
+  }
+
+  .pg-section-body[data-frame="padded"] > .pg-section-wait,
+  .pg-section-body[data-frame="none"] > .pg-section-wait {
+    padding: 0;
+  }
+
+  .pg-section-note {
+    padding: var(--pg-space-3) 14px;
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-section-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2);
+    padding: var(--pg-space-2) 14px;
+    border: 1px solid var(--pg-danger-border);
+    border-radius: var(--pg-radius);
+    background: var(--pg-danger-soft);
+    color: var(--pg-danger-text);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-section-body > .pg-section-error {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .pg-section-body[data-frame="padded"] > .pg-section-error {
+    margin: -14px;
+  }
+
+  .pg-section-error > .pg-icon {
+    color: var(--pg-danger);
+  }
+
+  .pg-section-error-text {
+    flex: 1 1 24ch;
+    overflow-wrap: anywhere;
+  }
+}

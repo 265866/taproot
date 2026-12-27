@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react';
-import { IconX } from '@/components/ui/icons';
+import { IconX } from 'pergola';
 import styles from './ExcludedModelRuleChip.module.scss';
 
 /**
- * 排除项 chip —— 按**来源**区分三种形态，取代两处近乎重复的手写标记
- * （`AuthFileDetailsSheet.module.scss` 的 `.excludedModelChip` 与
- * `AuthFilesOAuthExcludedEditPage.module.scss` 的 `.customRuleChip`）。
+ * 排除项 chip —— 按**来源**区分三种形态。Pergola 的 `Badge` 不能移除，也没有虚线。
  *
- * - `exact`    实线 primary 染色：用户显式勾选的模型，可直接移除。
+ * - `exact`    实线：用户显式勾选的模型，可直接移除。
  * - `wildcard` 虚线：由通配符规则派生出的模型。没有 ✕——要移除得去改那条规则，
  *              直接给个 ✕ 会承诺一件它做不到的事。
  * - `unknown`  虚线弱化：精确规则但目录里没有（如已下线的模型 id），可移除。

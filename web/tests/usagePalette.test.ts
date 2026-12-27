@@ -6,45 +6,41 @@ import {
   hex,
   mustColor,
   oklch,
-  rawTokens,
   readWeb,
   type Rgba,
 } from './helpers/themeTokens';
 
-const usage = readWeb('src/features/taproot-usage/TaprootUsage.module.scss');
-const lightSeries = rawTokens(usage, '.vizRoot');
 const series = {
-  light: lightSeries,
-  white: lightSeries,
-  dark: { ...lightSeries, ...rawTokens(usage, ":global([data-theme='dark']) .vizRoot") },
+  white: seriesOf('white'),
+  dark: seriesOf('dark'),
 };
 
+/** Pergola's chart colors, which Usage draws its series with. */
+function seriesOf(mode: 'white' | 'dark'): Record<string, string> {
+  const css = readWeb('vendor/pergola/theme.css');
+  const pairs = [...css.matchAll(/--pg-(series-\d): light-dark\((#\w{6}), (#\w{6})\)/g)];
+  return Object.fromEntries(
+    pairs.map(([, name, light, dark]) => [name, mode === 'dark' ? dark : light])
+  );
+}
+
 const slots = (mode: keyof typeof series): Rgba[] =>
-  Array.from({ length: 8 }, (_, i) => hex(series[mode][`usage-series-${i + 1}`]));
+  Array.from({ length: 8 }, (_, i) => hex(series[mode][`series-${i + 1}`]));
 
 // A series must never read as one of these: the provider hues identify provider data, the status
 // colors carry success, failure, and warning, and the accent and primary button mark interface.
-const RESERVED = [
-  'accent',
-  'button-primary-bg',
-  'provider-claude',
-  'provider-codex',
-  'viz-success',
-  'viz-failure',
-  'amber-color',
-  'quota-medium-color',
-];
+const RESERVED = ['pg-accent', 'provider-claude', 'provider-codex', 'pg-chart-failure'];
 
 describe('usage series palette', () => {
   test('defines eight literal slots in both palettes', () => {
-    for (const tokens of [series.light, series.dark]) {
-      const names = Object.keys(tokens).filter((k) => /^usage-series-\d$/.test(k));
+    for (const tokens of [series.white, series.dark]) {
+      const names = Object.keys(tokens).filter((k) => /^series-\d$/.test(k));
       expect(names).toHaveLength(8);
       for (const name of names) expect(tokens[name]).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
 
-  for (const mode of ['light', 'white', 'dark'] as const) {
+  for (const mode of ['white', 'dark'] as const) {
     describe(`${mode} theme`, () => {
       const tokens = THEMES[mode];
       const colors = slots(mode);
@@ -53,6 +49,11 @@ describe('usage series palette', () => {
         colors.forEach((color, i) => {
           for (const name of RESERVED) {
             const far = deltaE(color, mustColor(tokens, name)) >= 12;
+            expect({ slot: i + 1, name, far }).toEqual({ slot: i + 1, name, far: true });
+          }
+          // No chart draws these two among series. They keep the distance that two series keep.
+          for (const name of ['pg-chart-ok', 'pg-warning']) {
+            const far = deltaE(color, mustColor(tokens, name)) >= 8;
             expect({ slot: i + 1, name, far }).toEqual({ slot: i + 1, name, far: true });
           }
         });
@@ -82,7 +83,7 @@ describe('usage series palette', () => {
       });
 
       test('series are muted, cool, and visible on the chart surface', () => {
-        const surface = mustColor(tokens, 'bg-primary');
+        const surface = mustColor(tokens, 'pg-page');
         colors.forEach((color, i) => {
           const { c, h } = oklch(color);
           // Claude orange stays the only warm series: no slot sits in the red-to-yellow hues.

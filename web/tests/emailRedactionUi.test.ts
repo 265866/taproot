@@ -8,7 +8,7 @@ import { draftFromBoard, resolveRoute } from '../src/features/routing/logic';
 import { TierLadder } from '../src/features/routing/components/TierLadder';
 import { MemoryRouter } from 'react-router-dom';
 import { ShowEmailsSwitch } from '../src/components/layout/ShowEmailsSwitch';
-import { PoolsRail } from '../src/features/dashboard/components/PoolsRail';
+import { Pools } from '../src/features/dashboard/components/Pools';
 import { AccessView } from '../src/features/taproot-access/TaprootAccessPage';
 import { draftFrom } from '../src/features/taproot-access/model/accessModel';
 import { normalizePools } from '../src/services/api/taprootStatus';
@@ -130,35 +130,32 @@ describe('email preference', () => {
   });
 
   test('the sidebar switch is off by default and turns on', () => {
-    const off = renderToStaticMarkup(createElement(ShowEmailsSwitch, { iconOnly: false }));
+    const off = renderToStaticMarkup(createElement(ShowEmailsSwitch, { collapsed: false }));
     expect(off).toContain('role="switch"');
     expect(off).toContain('aria-checked="false"');
     expect(off).toContain('>Show emails<');
     clickToggle();
-    const on = renderToStaticMarkup(createElement(ShowEmailsSwitch, { iconOnly: false }));
+    const on = renderToStaticMarkup(createElement(ShowEmailsSwitch, { collapsed: false }));
     expect(on).toContain('aria-checked="true"');
     expect(on).toContain('>Show emails<');
   });
 
-  test('collapsed, the switch is an icon button that keeps its name and state', () => {
-    const off = renderToStaticMarkup(
-      createElement(ShowEmailsSwitch, { iconOnly: true, describedBy: 'tip' })
-    );
+  test('folded, the switch stands alone, and keeps its name, its state, and a tooltip with both', () => {
+    const off = renderToStaticMarkup(createElement(ShowEmailsSwitch, { collapsed: true }));
     expect(off).toContain('role="switch"');
     expect(off).toContain('aria-label="Show emails"');
     expect(off).toContain('aria-checked="false"');
-    expect(off).toContain('aria-describedby="tip"');
+    expect(off).toContain('data-tip="Show emails. Off: account emails are masked"');
     expect(off).not.toContain('>Show emails<');
     clickToggle();
-    expect(renderToStaticMarkup(createElement(ShowEmailsSwitch, { iconOnly: true }))).toContain(
+    expect(renderToStaticMarkup(createElement(ShowEmailsSwitch, { collapsed: true }))).toContain(
       'aria-checked="true"'
     );
   });
 
   test('the switch lives once, in the sidebar footer, and no page has its own', () => {
     const layout = readFileSync('src/components/layout/MainLayout.tsx', 'utf8');
-    const footer = layout.slice(layout.indexOf('className="sidebar-footer"'));
-    expect(footer).toContain('<ShowEmailsSwitch');
+    expect(layout).toMatch(/sidebarFooter=\{[^}]*\}\) => <ShowEmailsSwitch/);
     expect(layout.split('<ShowEmailsSwitch').length - 1).toBe(1);
     const pages = [
       'src/features/accounts/AccountsPage.tsx',
@@ -188,7 +185,7 @@ describe('Dashboard Pools', () => {
       createElement(
         MemoryRouter,
         null,
-        createElement(PoolsRail, {
+        createElement(Pools, {
           pools: { data: pools, error: null },
           nowMs: 0,
           onRetry: () => {},
@@ -199,7 +196,7 @@ describe('Dashboard Pools', () => {
   test('follow the switch', () => {
     expect(leaks(renderPools())).toEqual([]);
     clickToggle();
-    expect(renderPools()).toContain('anthropic1@mail.example.org');
+    expect(renderPools()).toContain('anthropic1@<wbr/>mail.example.org');
   });
 });
 

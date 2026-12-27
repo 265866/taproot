@@ -1,0 +1,241 @@
+@layer pergola {
+  .pg-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .pg-strip {
+    position: sticky;
+    top: var(--pg-banner-height);
+    z-index: var(--pg-z-strip);
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--pg-space-2);
+    height: var(--pg-strip-height);
+    padding-inline: max(var(--pg-gutter), env(safe-area-inset-left))
+      max(var(--pg-gutter), env(safe-area-inset-right));
+    border-bottom: 1px solid var(--pg-line);
+    background: var(--pg-page);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+  }
+
+  /* Under a top bar, the strip scrolls away with the page. */
+  .pg-shell[data-layout="topbar"] .pg-strip {
+    position: static;
+  }
+
+  /* With nothing but the page's name, which the link above and the title below already say. */
+  .pg-shell[data-layout="topbar"] .pg-strip[data-bare] {
+    display: none;
+  }
+
+  .pg-strip-crumbs,
+  .pg-strip-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-strip-title[data-with-crumbs],
+  .pg-strip-back,
+  .pg-strip-menu,
+  .pg-strip-time-short,
+  .pg-strip-phone-status {
+    display: none;
+  }
+
+  .pg-strip-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--pg-space-2);
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  /* A long one leaves room for the page's name. */
+  .pg-strip-phone-status {
+    max-width: 40vw;
+  }
+
+  /* An icon button's room for a finger may lie over the padding and the gaps of the strip. */
+  @media (pointer: coarse) {
+    .pg-strip-back,
+    .pg-strip-menu {
+      margin-inline: -6px;
+    }
+
+    .pg-strip-end > .pg-strip-refresh {
+      margin-inline: 0;
+    }
+  }
+
+  .pg-page-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--pg-gap);
+    width: 100%;
+    max-width: 1400px;
+    margin-inline: auto;
+    padding-top: var(--pg-gap);
+  }
+
+  .pg-page-body[data-width="wide"],
+  .pg-page-body[data-width="bleed"] {
+    max-width: none;
+  }
+
+  .pg-page-lead,
+  .pg-page-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pg-gap);
+    padding-inline: max(var(--pg-gutter), env(safe-area-inset-left))
+      max(var(--pg-gutter), env(safe-area-inset-right));
+  }
+
+  /*
+   * No box of its own: sticky tabs stay only as long as the box around them, which has to be the
+   * whole page. What it holds takes the gutters instead.
+   */
+  .pg-page-tabs {
+    display: contents;
+  }
+
+  .pg-page-tabs > *,
+  .pg-page-tabs > .pg-tabs-group > .pg-tab-panel {
+    padding-inline: max(var(--pg-gutter), env(safe-area-inset-left))
+      max(var(--pg-gutter), env(safe-area-inset-right));
+  }
+
+  .pg-page-tabs > .pg-tabs-group {
+    padding: 0;
+  }
+
+  .pg-page-tabs > .pg-tabs,
+  .pg-page-tabs > .pg-tabs-group > .pg-tabs {
+    --pg-tabs-inset: max(var(--pg-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+
+    padding-inline: var(--pg-tabs-inset);
+  }
+
+  .pg-page-rail {
+    padding-inline: var(--pg-gutter);
+  }
+
+  /* Parts lay themselves out by the width of the content, which the rail and sidebar change. */
+  .pg-page-content {
+    flex: 1 0 auto;
+    container: pg-content / inline-size;
+    padding-bottom: calc(var(--pg-bottom-inset) + var(--pg-space-7) + env(safe-area-inset-bottom));
+  }
+
+  .pg-page-body[data-width="bleed"] {
+    gap: 0;
+    padding-top: 0;
+  }
+
+  .pg-page-body[data-width="bleed"] > .pg-page-lead {
+    padding-block: var(--pg-gap);
+  }
+
+  .pg-page-body[data-width="bleed"] > .pg-page-content {
+    padding: 0 0 var(--pg-bottom-inset);
+  }
+
+  /* The last row takes all the slack, so a tall rail never pushes the lead and content apart. */
+  @media (min-width: 1192px) {
+    .pg-page-body[data-rail] {
+      display: grid;
+      column-gap: 0;
+      grid-template-areas: "lead rail" "content rail";
+      grid-template-rows: auto 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
+      max-width: none;
+      padding-top: 0;
+    }
+
+    .pg-page-body[data-rail][data-tabs] {
+      grid-template-areas: "lead rail" "tabs rail" "content rail";
+      grid-template-rows: auto auto 1fr;
+    }
+
+    .pg-page-body[data-rail] > .pg-page-tabs > * {
+      grid-area: tabs;
+    }
+
+    .pg-page-body[data-rail] > .pg-page-lead {
+      grid-area: lead;
+      padding-top: var(--pg-gap);
+    }
+
+    .pg-page-body[data-rail] > .pg-page-content {
+      grid-area: content;
+    }
+
+    .pg-page-body[data-rail] > .pg-page-rail {
+      display: flex;
+      grid-area: rail;
+      padding: 0;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-shell[data-phone-below="768"] .pg-strip {
+      color: var(--pg-text);
+      font-size: var(--pg-fs-title);
+      font-weight: 600;
+    }
+
+    .pg-shell[data-phone-below="768"] .pg-strip-crumbs,
+    .pg-shell[data-phone-below="768"] .pg-strip-time {
+      display: none;
+    }
+
+    .pg-shell[data-phone-below="768"] .pg-strip-title,
+    .pg-shell[data-phone-below="768"] .pg-strip-back,
+    .pg-shell[data-phone-below="768"] .pg-strip-menu,
+    .pg-shell[data-phone-below="768"] .pg-strip-time-short,
+    .pg-shell[data-phone-below="768"] .pg-strip-phone-status {
+      display: block;
+    }
+
+    .pg-shell[data-phone-below="768"] .pg-strip-end {
+      color: var(--pg-text-muted);
+      font-size: var(--pg-fs-meta);
+      font-weight: 400;
+    }
+  }
+
+  @media (max-width: 1023.98px) {
+    .pg-shell[data-phone-below="1024"] .pg-strip {
+      color: var(--pg-text);
+      font-size: var(--pg-fs-title);
+      font-weight: 600;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-strip-crumbs,
+    .pg-shell[data-phone-below="1024"] .pg-strip-time {
+      display: none;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-strip-title,
+    .pg-shell[data-phone-below="1024"] .pg-strip-back,
+    .pg-shell[data-phone-below="1024"] .pg-strip-menu,
+    .pg-shell[data-phone-below="1024"] .pg-strip-time-short,
+    .pg-shell[data-phone-below="1024"] .pg-strip-phone-status {
+      display: block;
+    }
+
+    .pg-shell[data-phone-below="1024"] .pg-strip-end {
+      color: var(--pg-text-muted);
+      font-size: var(--pg-fs-meta);
+      font-weight: 400;
+    }
+  }
+}

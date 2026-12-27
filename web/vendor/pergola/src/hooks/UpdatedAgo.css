@@ -1,0 +1,42 @@
+@layer pergola {
+  .pg-updated {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    gap: var(--pg-space-1);
+    max-width: 100%;
+    color: var(--pg-text-muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-updated[data-state="failed"] {
+    color: var(--pg-danger-text);
+  }
+
+  .pg-updated-text {
+    display: grid;
+  }
+
+  /* The widest text it can have, unseen, so nothing beside it moves as it counts. */
+  .pg-updated-text::after {
+    content: attr(data-widest) attr(data-interval);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .pg-updated-interval {
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 767.98px) {
+    .pg-updated-text::after {
+      content: attr(data-widest);
+    }
+
+    .pg-updated-interval {
+      display: none;
+    }
+  }
+}

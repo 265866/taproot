@@ -1,0 +1,42 @@
+@layer pergola {
+  @keyframes pg-dot-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  /* The dot is only color, so it keeps it when the system replaces the colors of a page. */
+  .pg-dot {
+    display: inline-block;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--pg-tone);
+    forced-color-adjust: none;
+  }
+
+  .pg-dot[data-size="md"] {
+    width: 8px;
+    height: 8px;
+  }
+
+  .pg-dot[data-shape="ring"] {
+    border: 1.5px solid var(--pg-tone);
+    background: transparent;
+  }
+
+  .pg-dot[data-shape="halo"] {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pg-tone) 28%, transparent);
+  }
+
+  .pg-dot[data-pulse] {
+    animation: pg-dot-pulse 1.6s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-dot[data-pulse] {
+      animation: none;
+    }
+  }
+}

@@ -167,25 +167,46 @@ const fakeData: UseAuthFilesDataResult = {
   batchDelete: noop,
 };
 
-mock.module(join(import.meta.dir, '../../src/features/taproot-quota/useQuotaData.ts'), () => ({
-  useQuotaData: () => ({
-    data: { groups: GROUPS, now: NOW },
-    loading: false,
-    error: '',
-    refresh: asyncNoop,
-  }),
-}));
-mock.module(
-  join(import.meta.dir, '../../src/features/authFiles/hooks/useAuthFilesData.ts'),
-  () => ({ useAuthFilesData: () => fakeData })
-);
-// Recharts measures the window; the pool chart is not under test here.
-mock.module(
-  join(import.meta.dir, '../../src/features/taproot-quota/components/PoolChart.tsx'),
-  () => ({ PoolChart: () => null })
-);
+/** Also before each render: `accountsDom.ts` puts the real hooks back for the whole run. */
+function applyFixedData() {
+  mock.module(join(import.meta.dir, '../../src/features/taproot-quota/useQuotaData.ts'), () => ({
+    useQuotaData: () => ({
+      data: { groups: GROUPS, now: NOW },
+      loading: false,
+      error: '',
+      refresh: asyncNoop,
+    }),
+  }));
+  mock.module(
+    join(import.meta.dir, '../../src/features/authFiles/hooks/useAuthFilesData.ts'),
+    () => ({ useAuthFilesData: () => fakeData })
+  );
+  // Recharts measures the window; the pool chart is not under test here.
+  mock.module(
+    join(import.meta.dir, '../../src/features/taproot-quota/components/PoolChart.tsx'),
+    () => ({ PoolChart: () => null })
+  );
+}
+applyFixedData();
 
 const { AccountsPage } = await import('../../src/features/accounts/AccountsPage');
+const { PageFrameContext } = await import('../../src/components/layout/pageFrame');
 
-export const renderAccountsPage = () =>
-  renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AccountsPage)));
+/** What the shell gives the page: its name and Refresh All. */
+const frame = {
+  title: 'Accounts',
+  documentTitle: undefined,
+  refreshing: false,
+  onRefresh: noop,
+};
+
+export const renderAccountsPage = () => {
+  applyFixedData();
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(PageFrameContext.Provider, { value: frame }, createElement(AccountsPage))
+    )
+  );
+};

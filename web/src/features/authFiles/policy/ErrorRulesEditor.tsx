@@ -1,7 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconChevronDown, IconChevronUp, IconPlus, IconTrash2 } from '@/components/ui/icons';
-import { Select } from '@/components/ui/Select';
+import {
+  Button,
+  Callout,
+  FormField,
+  IconButton,
+  IconChevronDown,
+  IconChevronUp,
+  IconPlus,
+  IconTrash,
+  Select,
+  TextField,
+} from 'pergola';
 import {
   ERROR_RULE_ACTIONS,
   createErrorMatch,
@@ -11,7 +21,7 @@ import {
   validateErrorRule,
   type ErrorRuleDraft,
 } from './errorRules';
-import form from './policyForm.module.scss';
+import { TextArea } from '@/components/TextArea';
 import styles from './ErrorRulesEditor.module.scss';
 
 export interface ErrorRulesEditorProps {
@@ -23,6 +33,12 @@ export interface ErrorRulesEditorProps {
 const actions: readonly string[] = ERROR_RULE_ACTIONS;
 const key = 'auth_files.error_rules';
 
+/** What a change moves the focus to, by its `data-focus`. */
+const statusOf = (ruleId: string) => `${ruleId}-status`;
+const valueOf = (matchId: string) => `${matchId}-value`;
+const addMatchOf = (ruleId: string) => `${ruleId}-add-match`;
+const ADD_RULE = 'add-rule';
+
 export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditorProps) {
   const { t } = useTranslation();
   const id = useId();
@@ -31,13 +47,12 @@ export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditor
   const root = useRef<HTMLDivElement>(null);
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const nextId = () => `${id}-draft-${++counter.current}`;
-  const statusId = (ruleId: string) => `${id}-${ruleId}-status`;
-  const matchId = (match: string) => `${id}-${match}-value`;
 
   useEffect(() => {
     if (!pendingFocus.current) return;
-    const target = document.getElementById(pendingFocus.current);
-    if (target && root.current?.contains(target)) target.focus();
+    root.current
+      ?.querySelector<HTMLElement>(`[data-focus="${CSS.escape(pendingFocus.current)}"]`)
+      ?.focus();
     pendingFocus.current = null;
   }, [rules]);
 
@@ -46,14 +61,13 @@ export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditor
   };
 
   return (
-    <div ref={root} className={`${form.section} ${styles.editor}`}>
-      <p className={form.sectionDesc}>{t(`${key}.hint`)}</p>
-      {rules.length === 0 && <p className={form.sectionDesc}>{t(`${key}.empty`)}</p>}
+    <div ref={root} className={styles.editor}>
+      <p className={styles.text}>{t(`${key}.hint`)}</p>
+      {rules.length === 0 && <p className={styles.text}>{t(`${key}.empty`)}</p>}
       {rules.map((rule, index) => {
         const error = touched.has(rule.id) ? validateErrorRule(rule) : null;
         const errorId = `${id}-${rule.id}-error`;
         const statusError = error === `${key}.invalidStatus`;
-        const actionError = error === `${key}.invalidAction`;
         const matchError = error === `${key}.invalidMatch`;
         return (
           <div
@@ -61,205 +75,158 @@ export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditor
             role="group"
             aria-labelledby={`${id}-${rule.id}-title`}
             aria-describedby={error ? errorId : undefined}
-            className={form.entryCard}
+            className={styles.rule}
             onBlur={() => setTouched((previous) => new Set(previous).add(rule.id))}
           >
-            <div className={form.entryCardHeader}>
+            <div className={styles.ruleHead}>
               <span id={`${id}-${rule.id}-title`}>{t(`${key}.rule`, { number: index + 1 })}</span>
-              <div className={form.entryCardHeaderRight}>
+              <div className={styles.ruleActions}>
                 {([-1, 1] as const).map((direction) => (
-                  <button
+                  <IconButton
                     key={direction}
-                    type="button"
-                    className={form.entryCardIconBtn}
+                    label={t(`${key}.${direction === -1 ? 'moveUp' : 'moveDown'}`)}
+                    icon={
+                      direction === -1 ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />
+                    }
                     disabled={
                       disabled || (direction === -1 ? index === 0 : index === rules.length - 1)
                     }
-                    aria-label={t(`${key}.${direction === -1 ? 'moveUp' : 'moveDown'}`)}
-                    title={t(`${key}.${direction === -1 ? 'moveUp' : 'moveDown'}`)}
                     onClick={() => {
-                      pendingFocus.current = statusId(rule.id);
+                      pendingFocus.current = statusOf(rule.id);
                       onChange(moveErrorRule(rules, rule.id, direction));
                     }}
-                  >
-                    {direction === -1 ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
-                  </button>
+                  />
                 ))}
-                <button
-                  type="button"
-                  className={form.removeBtn}
+                <IconButton
+                  variant="danger-quiet"
+                  label={t(`${key}.removeRule`)}
+                  icon={<IconTrash size={16} />}
                   disabled={disabled}
-                  aria-label={t(`${key}.removeRule`)}
-                  title={t(`${key}.removeRule`)}
                   onClick={() => {
                     const neighbor = rules[index + 1] ?? rules[index - 1];
-                    pendingFocus.current = neighbor ? statusId(neighbor.id) : `${id}-add-rule`;
+                    pendingFocus.current = neighbor ? statusOf(neighbor.id) : ADD_RULE;
                     onChange(rules.filter((item) => item.id !== rule.id));
                   }}
-                >
-                  <IconTrash2 size={16} />
-                </button>
+                />
               </div>
             </div>
             <div className={styles.ruleFields}>
-              <div className={form.field}>
-                <label htmlFor={statusId(rule.id)} className={form.label}>
-                  {t(`${key}.status`)}
-                </label>
-                <input
-                  id={statusId(rule.id)}
-                  className={form.input}
-                  type="text"
+              <FormField label={t(`${key}.status`)}>
+                <TextField
+                  data-focus={statusOf(rule.id)}
                   inputMode="numeric"
                   value={rule.status}
                   disabled={disabled}
-                  aria-invalid={statusError || undefined}
+                  invalid={statusError}
                   aria-describedby={statusError ? errorId : undefined}
-                  onChange={(event) => update({ ...rule, status: event.target.value })}
+                  onValueChange={(status) => update({ ...rule, status })}
                 />
-              </div>
-              <div className={form.field}>
-                <label htmlFor={`${id}-${rule.id}-action`} className={form.label}>
-                  {t(`${key}.action`)}
-                </label>
+              </FormField>
+              <FormField label={t(`${key}.action`)}>
                 <Select
-                  id={`${id}-${rule.id}-action`}
-                  ariaLabel={t(`${key}.action`)}
-                  value={rule.action}
+                  value={rule.action || null}
+                  placeholder={t(`${key}.selectAction`)}
+                  missingLabel={(action) => action}
                   disabled={disabled}
-                  ariaInvalid={actionError || undefined}
-                  ariaDescribedBy={actionError ? errorId : undefined}
-                  options={[
-                    { value: '', label: t(`${key}.selectAction`) },
-                    ...(rule.action && !actions.includes(rule.action)
-                      ? [{ value: rule.action, label: rule.action }]
-                      : []),
-                    ...actions.map((action) => ({
-                      value: action,
-                      label: t(`${key}.actions.${action}`),
-                    })),
-                  ]}
+                  invalid={error === `${key}.invalidAction`}
+                  options={actions.map((action) => ({
+                    value: action,
+                    label: t(`${key}.actions.${action}`),
+                  }))}
                   onChange={(action) => update({ ...rule, action })}
                 />
-              </div>
+              </FormField>
             </div>
-            {rule.matches.map((match, matchIndex) => (
-              <div key={match.id} className={styles.matchRow}>
-                <div className={form.field}>
-                  <label htmlFor={`${id}-${match.id}-kind`} className={form.label}>
-                    {t(`${key}.matchType`)}
-                  </label>
-                  <Select
-                    id={`${id}-${match.id}-kind`}
-                    ariaLabel={t(`${key}.matchType`)}
-                    value={match.kind}
+            {rule.matches.map((match, matchIndex) => {
+              const invalid = matchError && isInvalidErrorMatch(rule, match);
+              const change = (patch: Partial<typeof match>) =>
+                update({
+                  ...rule,
+                  matches: rule.matches.map((item) =>
+                    item.id === match.id ? { ...item, ...patch } : item
+                  ),
+                });
+              return (
+                <div key={match.id} className={styles.matchRow}>
+                  <FormField label={t(`${key}.matchType`)}>
+                    <Select<'text' | 'regex'>
+                      value={match.kind}
+                      disabled={disabled}
+                      options={[
+                        { value: 'text', label: t(`${key}.text`) },
+                        { value: 'regex', label: t(`${key}.regex`) },
+                      ]}
+                      onChange={(kind) => change({ kind })}
+                    />
+                  </FormField>
+                  <FormField
+                    label={t(`${key}.matchValue`)}
+                    hint={match.kind === 'regex' ? t(`${key}.regexHint`) : undefined}
+                  >
+                    <TextArea
+                      data-focus={valueOf(match.id)}
+                      rows={1}
+                      value={match.value}
+                      disabled={disabled}
+                      aria-invalid={invalid || undefined}
+                      aria-describedby={invalid ? errorId : undefined}
+                      onValueChange={(value) => change({ value })}
+                    />
+                  </FormField>
+                  <IconButton
+                    variant="danger-quiet"
+                    className={styles.removeMatch}
+                    label={t(`${key}.removeMatch`)}
+                    icon={<IconTrash size={16} />}
                     disabled={disabled}
-                    options={[
-                      { value: 'text', label: t(`${key}.text`) },
-                      { value: 'regex', label: t(`${key}.regex`) },
-                    ]}
-                    onChange={(kind) =>
+                    onClick={() => {
+                      const neighbor = rule.matches[matchIndex + 1] ?? rule.matches[matchIndex - 1];
+                      pendingFocus.current = neighbor ? valueOf(neighbor.id) : addMatchOf(rule.id);
                       update({
                         ...rule,
-                        matches: rule.matches.map((item) =>
-                          item.id === match.id ? { ...item, kind: kind as 'text' | 'regex' } : item
-                        ),
-                      })
-                    }
+                        matches: rule.matches.filter((item) => item.id !== match.id),
+                      });
+                    }}
                   />
                 </div>
-                <div className={form.field}>
-                  <label htmlFor={matchId(match.id)} className={form.label}>
-                    {t(`${key}.matchValue`)}
-                  </label>
-                  <textarea
-                    id={matchId(match.id)}
-                    className={`${form.input} ${styles.matchInput}`}
-                    rows={1}
-                    value={match.value}
-                    disabled={disabled}
-                    spellCheck={false}
-                    aria-invalid={(matchError && isInvalidErrorMatch(rule, match)) || undefined}
-                    aria-describedby={
-                      [
-                        match.kind === 'regex' ? `${id}-${match.id}-hint` : '',
-                        matchError && isInvalidErrorMatch(rule, match) ? errorId : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ') || undefined
-                    }
-                    onChange={(event) =>
-                      update({
-                        ...rule,
-                        matches: rule.matches.map((item) =>
-                          item.id === match.id ? { ...item, value: event.target.value } : item
-                        ),
-                      })
-                    }
-                  />
-                  {match.kind === 'regex' && (
-                    <span id={`${id}-${match.id}-hint`} className={form.labelHint}>
-                      {t(`${key}.regexHint`)}
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className={`${form.removeBtn} ${styles.removeMatch}`}
-                  disabled={disabled}
-                  aria-label={t(`${key}.removeMatch`)}
-                  title={t(`${key}.removeMatch`)}
-                  onClick={() => {
-                    const neighbor = rule.matches[matchIndex + 1] ?? rule.matches[matchIndex - 1];
-                    pendingFocus.current = neighbor
-                      ? matchId(neighbor.id)
-                      : `${id}-${rule.id}-add-match`;
-                    update({
-                      ...rule,
-                      matches: rule.matches.filter((item) => item.id !== match.id),
-                    });
-                  }}
-                >
-                  <IconTrash2 size={16} />
-                </button>
-              </div>
-            ))}
-            <button
-              id={`${id}-${rule.id}-add-match`}
-              type="button"
-              className={form.addBtn}
+              );
+            })}
+            <Button
+              data-focus={addMatchOf(rule.id)}
+              size="sm"
+              icon={<IconPlus size={14} />}
               disabled={disabled}
               onClick={() => {
                 const match = createErrorMatch(nextId());
-                pendingFocus.current = matchId(match.id);
+                pendingFocus.current = valueOf(match.id);
                 update({ ...rule, matches: [...rule.matches, match] });
               }}
             >
-              <IconPlus size={14} />
               {t(`${key}.addMatch`)}
-            </button>
+            </Button>
             {error && (
-              <div id={errorId} className={form.errorBox} role="status">
-                {t(error)}
+              <div id={errorId}>
+                <Callout tone="danger" look="line" announce="soon">
+                  {t(error)}
+                </Callout>
               </div>
             )}
           </div>
         );
       })}
-      <button
-        id={`${id}-add-rule`}
-        type="button"
-        className={form.addBtn}
+      <Button
+        data-focus={ADD_RULE}
+        size="sm"
+        icon={<IconPlus size={14} />}
         disabled={disabled}
         onClick={() => {
           const rule = createErrorRule(nextId());
-          pendingFocus.current = statusId(rule.id);
+          pendingFocus.current = statusOf(rule.id);
           onChange([...rules, rule]);
         }}
       >
-        <IconPlus size={14} />
         {t(`${key}.addRule`)}
-      </button>
+      </Button>
     </div>
   );
 }

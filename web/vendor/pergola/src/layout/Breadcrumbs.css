@@ -1,0 +1,89 @@
+@layer pergola {
+  .pg-crumbs {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-1);
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+  }
+
+  .pg-crumbs-list {
+    display: flex;
+  }
+
+  .pg-crumbs-item {
+    display: flex;
+    align-items: center;
+  }
+
+  /* The page's own name shrinks to a few letters before any name above it loses one. */
+  .pg-crumbs-item[data-last] {
+    flex-shrink: 9999;
+    min-width: 5ch;
+  }
+
+  .pg-crumb {
+    overflow: hidden;
+    padding-block: 3px;
+    border-radius: var(--pg-radius-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-crumb:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .pg-crumb[aria-current] {
+    color: var(--pg-text);
+  }
+
+  @media (hover: hover) {
+    .pg-crumb[href]:hover {
+      color: var(--pg-text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .pg-crumb-separator {
+    flex: none;
+    margin-inline: 5px;
+    color: var(--pg-text-faint);
+  }
+
+  .pg-crumbs[data-look="path"] {
+    font-family: var(--pg-font-mono);
+    font-variant-ligatures: none;
+
+    .pg-crumbs-list {
+      flex-wrap: wrap;
+      align-items: baseline;
+    }
+
+    .pg-crumbs-item {
+      align-items: baseline;
+    }
+
+    .pg-crumb {
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .pg-crumb-separator {
+      margin-inline: 4px;
+    }
+
+    .pg-crumb[href] {
+      min-width: var(--pg-touch);
+      text-align: center;
+      padding-block: calc((var(--pg-touch) - 1lh) / 2);
+    }
+
+    .pg-crumbs-item:first-child > .pg-crumb {
+      text-align: start;
+    }
+  }
+}

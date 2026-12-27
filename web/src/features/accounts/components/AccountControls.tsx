@@ -1,11 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconChevronLeft } from '@/components/ui/icons';
+import { Button, IconChevronRight, StatusLabel, Switch, type Tone } from 'pergola';
 import type { StatusBarData } from '@/utils/recentRequests';
 import type { AccountHealth } from '../model';
-import bar from './statusBar.module.scss';
+import { RequestStatusBar } from './RequestStatusBar';
 import styles from './AccountControls.module.scss';
+
+const HEALTH_TONES: Record<AccountHealth, Tone> = {
+  healthy: 'ok',
+  cooling: 'warning',
+  blocked: 'danger',
+  problem: 'danger',
+  disabled: 'neutral',
+};
 
 interface AccountControlsProps {
   health: AccountHealth;
@@ -36,38 +42,41 @@ export function AccountControls({
   return (
     <div className={styles.controls}>
       <div className={styles.status}>
-        <span className={styles.health} data-health={health} title={statusMessage || undefined}>
-          <span className={styles.dot} aria-hidden="true" />
-          {t(`accounts.health.${health}`)}
+        <span data-health={health} title={statusMessage || undefined}>
+          <StatusLabel tone={HEALTH_TONES[health]} look="dot">
+            {t(`accounts.health.${health}`)}
+          </StatusLabel>
         </span>
         {statusData && (
-          <div
-            className={`${bar.compact} ${styles.requests}`}
-            title={t('accounts.recent_requests')}
-          >
-            <ProviderStatusBar statusData={statusData} styles={bar} />
+          <div className={styles.requests} title={t('accounts.recent_requests')}>
+            <RequestStatusBar compact statusData={statusData} />
           </div>
         )}
       </div>
       <div className={styles.actions}>
         {enabled !== null && (
-          <ToggleSwitch
-            ariaLabel={t('accounts.enable', { name })}
-            checked={enabled}
-            disabled={toggleDisabled}
-            onChange={onToggle}
-          />
+          // The switch alone is 40px wide; a press anywhere on its label works it too.
+          <label className={styles.enable}>
+            <Switch
+              label={t('accounts.enable', { name })}
+              hideLabel
+              checked={enabled}
+              busy={toggleDisabled}
+              onChange={onToggle}
+            />
+          </label>
         )}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           className={styles.manage}
+          iconEnd={<IconChevronRight size={14} />}
           aria-label={t('accounts.manage_aria', { name })}
           aria-haspopup="dialog"
           onClick={onManage}
         >
           {t('accounts.manage')}
-          <IconChevronLeft size={14} className={styles.chevron} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </div>
   );

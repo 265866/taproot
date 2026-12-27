@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import { en } from '@/i18n/resources';
-import { OAuthFlowDialog } from '@/features/oauth/components/OAuthFlowDialog';
+import { FlowContent } from '@/features/oauth/components/OAuthFlowDialog';
 import {
   CALLBACK_SUPPORTED,
   OAUTH_PROVIDERS,
@@ -86,7 +86,7 @@ describe('Muse (Meta) provider and device OAuth', () => {
       createElement(
         I18nextProvider,
         { i18n },
-        createElement(OAuthFlowDialog, {
+        createElement(FlowContent, {
           open: true,
           providerId: 'meta',
           heading: { title: en.auth_login.meta_oauth_title, caption: 'Device code', icon: '' },

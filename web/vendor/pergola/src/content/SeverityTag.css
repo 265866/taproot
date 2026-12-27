@@ -1,0 +1,17 @@
+@layer pergola {
+  .pg-severity {
+    display: inline-block;
+    flex: none;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 5px;
+    border: 1px solid var(--pg-tone-border);
+    border-radius: var(--pg-radius-sm);
+    background: var(--pg-tone-soft);
+    color: var(--pg-tone-text);
+    font-size: var(--pg-fs-tag);
+    font-weight: 600;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+  }
+}

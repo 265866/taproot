@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconChevronDown, IconPlus, IconX } from '@/components/ui/icons';
+import {
+  Button,
+  FormField,
+  IconButton,
+  IconChevronDown,
+  IconChevronUp,
+  IconPlus,
+  IconX,
+  TextField,
+} from 'pergola';
 import type { CredentialAliasDraft } from '@/services/api/authFilePolicyAdapter';
-import styles from './policyForm.module.scss';
+import styles from './AliasEntriesEditor.module.scss';
 
 const COLLAPSED_LIMIT = 10;
 const key = 'auth_files.alias_editor';
@@ -46,89 +55,66 @@ export function AliasEntriesEditor({
   const visible = showAll ? rows : rows.slice(0, COLLAPSED_LIMIT);
 
   return (
-    <>
+    <div className={styles.editor}>
       {visible.map((entry, idx) => {
         const expanded = expandedIdx === idx;
         return (
-          <div key={idx} className={styles.modelEntry}>
-            <div className={styles.modelAliasRow}>
-              <input
-                className={styles.input}
+          <div key={idx} className={styles.entry}>
+            <div className={styles.row}>
+              <TextField
                 placeholder={t(`${key}.model_name`)}
                 aria-label={t(`${key}.model_name`)}
                 value={entry.name}
-                onChange={(e) => onUpdate(idx, { name: e.target.value })}
+                onValueChange={(name) => onUpdate(idx, { name })}
                 disabled={disabled}
               />
-              <input
-                className={styles.input}
+              <TextField
                 placeholder={t('auth_files.policy_alias_name')}
                 aria-label={t('auth_files.policy_alias_name')}
                 required
                 value={entry.alias ?? ''}
-                onChange={(e) => onUpdate(idx, { alias: e.target.value })}
+                onValueChange={(alias) => onUpdate(idx, { alias })}
                 disabled={disabled}
               />
-              <div className={styles.modelEntryActions}>
-                <button
-                  type="button"
-                  className={styles.entryCardIconBtn}
+              <div className={styles.actions}>
+                <IconButton
+                  label={expanded ? t('common.collapse') : t('common.expand')}
+                  icon={expanded ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
                   onClick={() => setExpandedIdx(expanded ? null : idx)}
-                  title={expanded ? t('common.collapse') : t('common.expand')}
-                  aria-label={expanded ? t('common.collapse') : t('common.expand')}
                   aria-expanded={expanded}
                   disabled={disabled}
-                >
-                  <IconChevronDown
-                    className={[
-                      styles.entryCardChevron,
-                      expanded ? styles.entryCardChevronOpen : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    size={14}
-                  />
-                </button>
-                <button
-                  type="button"
-                  className={styles.removeBtn}
-                  aria-label={t(`${key}.remove_model`)}
+                />
+                <IconButton
+                  variant="danger-quiet"
+                  label={t(`${key}.remove_model`)}
+                  icon={<IconX size={16} />}
                   disabled={disabled}
                   onClick={() => handleRemove(idx)}
-                >
-                  <IconX size={12} />
-                </button>
+                />
               </div>
             </div>
             {expanded ? (
-              <div className={styles.modelEntryDetails}>
-                <div className={styles.field}>
-                  <label className={styles.label}>
-                    {t('auth_files.policy_alias_display_name')}
-                    <input
-                      className={styles.input}
-                      value={entry.displayName ?? ''}
-                      disabled={disabled}
-                      onChange={(event) => onUpdate(idx, { displayName: event.target.value })}
-                    />
-                  </label>
-                </div>
+              <div className={styles.details}>
+                <FormField label={t('auth_files.policy_alias_display_name')}>
+                  <TextField
+                    value={entry.displayName ?? ''}
+                    disabled={disabled}
+                    onValueChange={(displayName) => onUpdate(idx, { displayName })}
+                  />
+                </FormField>
                 {(['fork', 'forceMapping'] as const).map((field) => (
-                  <label key={field} className={styles.checkboxRow}>
+                  <label key={field} className={styles.checkbox}>
                     <input
                       type="checkbox"
-                      className={styles.checkboxBox}
                       checked={entry[field] === true}
                       disabled={disabled}
                       onChange={(event) => onUpdate(idx, { [field]: event.target.checked })}
                     />
-                    <span className={styles.checkboxText}>
-                      {t(
-                        field === 'fork'
-                          ? 'auth_files.policy_alias_fork'
-                          : 'auth_files.policy_alias_force_mapping'
-                      )}
-                    </span>
+                    {t(
+                      field === 'fork'
+                        ? 'auth_files.policy_alias_fork'
+                        : 'auth_files.policy_alias_force_mapping'
+                    )}
                   </label>
                 ))}
               </div>
@@ -137,14 +123,13 @@ export function AliasEntriesEditor({
         );
       })}
       {rows.length > COLLAPSED_LIMIT ? (
-        <button type="button" className={styles.showMoreBtn} onClick={() => setShowAll((v) => !v)}>
+        <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
           {showAll ? t(`${key}.show_fewer`) : t(`${key}.show_all`, { count: rows.length })}
-        </button>
+        </Button>
       ) : null}
-      <button type="button" className={styles.addBtn} disabled={disabled} onClick={handleAdd}>
-        <IconPlus size={12} />
-        <span>{t(`${key}.add_model`)}</span>
-      </button>
-    </>
+      <Button size="sm" icon={<IconPlus size={14} />} disabled={disabled} onClick={handleAdd}>
+        {t(`${key}.add_model`)}
+      </Button>
+    </div>
   );
 }

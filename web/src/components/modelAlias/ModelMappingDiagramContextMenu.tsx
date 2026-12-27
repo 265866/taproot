@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import type { TFunction } from 'i18next';
+import { Menu, type MenuEntry } from 'pergola';
 import type { ContextMenuState } from './ModelMappingDiagramTypes';
 import styles from './ModelMappingDiagram.module.scss';
 
@@ -17,6 +16,7 @@ interface DiagramContextMenuProps {
   onOpenSourceSettings: (sourceId: string) => void;
 }
 
+/** The menu of a right click. It opens from a point, so its trigger is an empty spot there. */
 export function DiagramContextMenu({
   contextMenu,
   t,
@@ -29,86 +29,72 @@ export function DiagramContextMenu({
   onDeleteProvider,
   onOpenSourceSettings,
 }: DiagramContextMenuProps) {
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!contextMenu) return;
-    const handleClick = (event: globalThis.MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        onRequestClose();
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [contextMenu, onRequestClose]);
-
   if (!contextMenu) return null;
+  const { type, data, x, y } = contextMenu;
 
-  const { type, data } = contextMenu;
+  let items: MenuEntry[];
+  if (type === 'background') {
+    items = [{ id: 'add', label: t('oauth_model_alias.diagram_add_alias'), onSelect: onAddAlias }];
+  } else if (!data) {
+    return null;
+  } else if (type === 'alias') {
+    items = [
+      {
+        id: 'rename',
+        label: t('oauth_model_alias.diagram_rename'),
+        onSelect: () => onRenameAlias(data),
+      },
+      {
+        id: 'settings',
+        label: t('oauth_model_alias.diagram_settings'),
+        onSelect: () => onOpenAliasSettings(data),
+      },
+      {
+        id: 'delete',
+        label: t('oauth_model_alias.diagram_delete_alias'),
+        danger: true,
+        onSelect: () => onDeleteAlias(data),
+      },
+    ];
+  } else if (type === 'provider') {
+    items = [
+      { id: 'edit', label: t('common.edit'), onSelect: () => onEditProvider(data) },
+      {
+        id: 'delete',
+        label: t('oauth_model_alias.delete'),
+        danger: true,
+        onSelect: () => onDeleteProvider(data),
+      },
+    ];
+  } else {
+    items = [
+      {
+        id: 'settings',
+        label: t('oauth_model_alias.diagram_settings'),
+        onSelect: () => onOpenSourceSettings(data),
+      },
+    ];
+  }
 
-  const renderBackground = () => (
-    <div className={styles.menuItem} onClick={onAddAlias}>
-      <span>{t('oauth_model_alias.diagram_add_alias')}</span>
-    </div>
-  );
-
-  const renderAlias = () => {
-    if (!data) return null;
-    return (
-      <>
-        <div className={styles.menuItem} onClick={() => onRenameAlias(data)}>
-          <span>{t('oauth_model_alias.diagram_rename')}</span>
-        </div>
-        <div className={styles.menuItem} onClick={() => onOpenAliasSettings(data)}>
-          <span>{t('oauth_model_alias.diagram_settings')}</span>
-        </div>
-        <div className={styles.menuDivider} />
-        <div className={`${styles.menuItem} ${styles.danger}`} onClick={() => onDeleteAlias(data)}>
-          <span>{t('oauth_model_alias.diagram_delete_alias')}</span>
-        </div>
-      </>
-    );
-  };
-
-  const renderProvider = () => {
-    if (!data) return null;
-    return (
-      <>
-        <div className={styles.menuItem} onClick={() => onEditProvider(data)}>
-          <span>{t('common.edit')}</span>
-        </div>
-        <div className={styles.menuDivider} />
-        <div
-          className={`${styles.menuItem} ${styles.danger}`}
-          onClick={() => onDeleteProvider(data)}
-        >
-          <span>{t('oauth_model_alias.delete')}</span>
-        </div>
-      </>
-    );
-  };
-
-  const renderSource = () => {
-    if (!data) return null;
-    return (
-      <div className={styles.menuItem} onClick={() => onOpenSourceSettings(data)}>
-        <span>{t('oauth_model_alias.diagram_settings')}</span>
-      </div>
-    );
-  };
-
-  return createPortal(
-    <div
-      ref={menuRef}
-      className={styles.contextMenu}
-      style={{ top: contextMenu.y, left: contextMenu.x }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {type === 'background' && renderBackground()}
-      {type === 'alias' && renderAlias()}
-      {type === 'provider' && renderProvider()}
-      {type === 'source' && renderSource()}
-    </div>,
-    document.body
+  return (
+    <Menu
+      key={`${type}-${data ?? ''}-${x}-${y}`}
+      open
+      onOpenChange={(open) => {
+        if (!open) onRequestClose();
+      }}
+      align="start"
+      label={t('oauth_model_alias.chart_title')}
+      items={items}
+      trigger={
+        <button
+          type="button"
+          className={styles.menuPoint}
+          style={{ top: y, left: x }}
+          tabIndex={-1}
+          aria-label={t('oauth_model_alias.chart_title')}
+        />
+      }
+    />
   );
 }

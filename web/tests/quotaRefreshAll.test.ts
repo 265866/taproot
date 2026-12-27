@@ -3,7 +3,16 @@
  * hands back its closures, which is the situation of two clicks within one render.
  */
 
-import { afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import i18n from '@/i18n';
@@ -20,9 +29,17 @@ beforeAll(async () => {
   await i18n.changeLanguage('en');
 });
 
-beforeEach(() => useNotificationStore.setState({ notifications: [] }));
-
-const messages = () => useNotificationStore.getState().notifications.map((n) => n.message);
+const shown: string[] = [];
+const messages = () => shown;
+const { showNotification } = useNotificationStore.getState();
+beforeEach(() => {
+  shown.length = 0;
+  // A static render reads the store's first state, whose function this replaces.
+  useNotificationStore.getInitialState().showNotification = (message) => void shown.push(message);
+});
+afterAll(() => {
+  useNotificationStore.getInitialState().showNotification = showNotification;
+});
 
 function captureHook(reload: () => Promise<unknown>): QuotaRefresh {
   let captured: QuotaRefresh | undefined;

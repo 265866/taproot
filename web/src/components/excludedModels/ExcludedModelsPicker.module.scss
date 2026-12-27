@@ -1,56 +1,48 @@
+/* 排除模型选择器：摘要按钮、内联展开的列表，以及通配符规则。 */
+
 .root {
   display: flex;
   flex-direction: column;
-  gap: $spacing-sm;
+  gap: var(--pg-space-2);
   min-width: 0;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Trigger —— 摘要 + 计量条，取代「把计数塞进 placeholder」                      */
-/* -------------------------------------------------------------------------- */
+/* ---------- 摘要与计量条 ---------- */
 
 .trigger {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: $spacing-sm;
+  gap: var(--pg-space-2);
   width: 100%;
   min-height: 40px;
   padding: 0 12px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-md;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 13px;
-  text-align: left;
+  border: 1px solid var(--pg-input-border);
+  border-radius: var(--pg-radius-md);
+  background: var(--pg-page);
+  color: var(--pg-text);
+  text-align: start;
   cursor: pointer;
-  transition:
-    border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
 
-  /* 整条 40px 宽元素上 0.97 太橡皮；0.99 足够被感知又不显廉价。 */
-  &:active:not(:disabled) {
-    transform: scale(0.99);
+  &:hover {
+    border-color: var(--pg-input-border-hover);
   }
 
   &:focus-visible {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px var(--focus-ring);
+    outline: 2px solid var(--pg-focus);
+    outline-offset: 2px;
   }
 
   &:disabled {
+    border-color: var(--pg-line-strong);
+    color: var(--pg-text-muted);
     cursor: not-allowed;
-    opacity: 0.6;
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      border-color: color-mix(in srgb, var(--primary-color) 40%, var(--border-color));
-    }
+  @media (pointer: coarse) {
+    min-height: var(--pg-touch);
   }
 }
 
@@ -59,59 +51,44 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.triggerSpinner {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-  animation: excluded-spin 900ms linear infinite;
+  overflow-wrap: anywhere;
 }
 
 .chevron {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-  transition: transform var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+  color: var(--pg-text-faint);
+  transition: transform var(--pg-move) var(--pg-ease);
 }
 
 .triggerOpen .chevron {
   transform: rotate(180deg);
 }
 
-/* 底边发丝计量条：零成本地长期回答「我到底排除了多少」。 */
+/* 底边发丝计量条：长期回答「我到底排除了多少」。 */
 .meter {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
   height: 2px;
-  background: var(--bg-tertiary);
+  background: var(--pg-fill);
 }
 
 .meterFill {
   display: block;
   height: 100%;
-  background: color-mix(in srgb, var(--primary-color) 70%, var(--text-primary));
-  transition: width 360ms var(--ease-out-strong, ease);
+  background: var(--pg-accent);
+  transition: width var(--pg-move) var(--pg-ease);
 }
 
-/* -------------------------------------------------------------------------- */
-/* 内联展开：grid 0fr→1fr。搜索框会在展开状态下过滤列表，每次击键都改高度，       */
-/* grid 轨道自动重解，无需测量，也没有 ResizeObserver 要去跟击键搏斗。            */
-/* -------------------------------------------------------------------------- */
-
+/* 内联展开：grid 0fr→1fr。搜索框每次击键都改高度，grid 轨道自动重解，无需测量。 */
 .disclosure {
   display: grid;
   grid-template-rows: 0fr;
-  /* 退场更快 + 加速。themes.scss 无 --ease-in* token，这里用关键字而非发明全局 token。 */
-  transition: grid-template-rows 120ms ease-in;
+  transition: grid-template-rows var(--pg-move) var(--pg-ease);
 }
 
 .disclosureOpen {
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
 }
 
 .disclosureInner {
@@ -125,70 +102,14 @@
   flex-direction: column;
   margin-top: 6px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-md;
-  background: var(--bg-secondary);
-  transform-origin: top;
-  animation: excluded-panel-in var(--dur-hover, 200ms) var(--ease-out-strong, ease-out) both;
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
 }
-
-/* 只写 from，让元素的静止样式定义终点（与 toolbar-popover-in 同一写法）。 */
-@keyframes excluded-panel-in {
-  from {
-    opacity: 0;
-    /* 0.98 而非 0.95——面板是宽内联块，600px 下 0.95 是 30px 的横向蠕动。 */
-    transform: scale(0.98);
-  }
-}
-
-@keyframes excluded-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* 搜索                                                                        */
-/* -------------------------------------------------------------------------- */
 
 .searchRow {
-  position: relative;
-  display: flex;
-  align-items: center;
   padding: 8px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--pg-line);
 }
-
-.searchIcon {
-  position: absolute;
-  left: 18px;
-  color: var(--text-tertiary);
-  pointer-events: none;
-}
-
-.search {
-  width: 100%;
-  padding: 6px 10px 6px 32px;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-sm;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 12px;
-
-  &::placeholder {
-    color: var(--text-tertiary);
-  }
-
-  &:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px var(--focus-ring);
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* 列表                                                                        */
-/* -------------------------------------------------------------------------- */
 
 .list {
   display: flex;
@@ -203,197 +124,124 @@
 .row {
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
+  gap: var(--pg-space-2);
   padding: 7px 8px;
-  border-radius: $radius-sm;
+  border-radius: var(--pg-radius-md);
   cursor: pointer;
-  transition: background-color var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
 
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: -2px;
+  @media (pointer: coarse) {
+    min-height: var(--pg-touch);
   }
 }
 
 .rowHighlighted {
-  background: var(--bg-tertiary);
+  background: var(--pg-hover);
 }
 
-.rowExcluded .checkbox {
-  border-color: var(--primary-color);
-  background: var(--primary-color);
-  color: var(--primary-contrast);
-}
-
-/* 纯规则命中：压暗且不可切换，但仍可聚焦、仍会朗读原因。 */
+/* 纯规则命中：不可切换，但仍会朗读原因。 */
 .rowLocked {
   cursor: default;
-  opacity: 0.62;
+
+  .checkbox {
+    opacity: 0.55;
+  }
 }
 
 .checkbox {
   display: inline-flex;
-  flex-shrink: 0;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-sm;
-  background: var(--bg-primary);
-  transition:
-    background-color var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
-    border-color var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
+  border: 1px solid var(--pg-input-border);
+  border-radius: 4px;
+
+  .rowExcluded & {
+    border-color: var(--pg-accent);
+    background: var(--pg-accent);
+    color: var(--pg-on-accent);
+  }
 }
 
 .rowText {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-  flex: 1;
+  overflow-wrap: anywhere;
 }
 
 .rowId {
-  overflow: hidden;
-  color: var(--text-primary);
-  font-family: $font-mono;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-fs-meta);
 }
 
 .rowDisplayName,
 .rowReason {
-  overflow: hidden;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-small);
 }
 
 .badge {
-  flex-shrink: 0;
+  flex: none;
   padding: 2px 6px;
-  border: 1px dashed color-mix(in srgb, var(--primary-color) 38%, var(--border-color));
-  border-radius: $radius-full;
-  color: var(--text-secondary);
-  font-size: 10px;
+  border: 1px dashed var(--pg-line-hover);
+  border-radius: 999px;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-tag);
 }
 
 .badgeMuted {
   border-style: dotted;
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
 }
 
 .noResults {
-  margin: 0;
-  padding: $spacing-lg $spacing-sm;
-  color: var(--text-tertiary);
-  font-size: 12px;
+  padding: var(--pg-space-6) var(--pg-space-2);
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-meta);
   text-align: center;
 }
 
-/* -------------------------------------------------------------------------- */
-/* 吸底摘要                                                                    */
-/* -------------------------------------------------------------------------- */
-
-.footer {
+.footer,
+.catalogNotice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: $spacing-sm;
+  gap: var(--pg-space-2);
   padding: 8px 10px;
-  border-top: 1px solid var(--border-color);
-  background: var(--bg-primary);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
+}
+
+.footer {
+  border-top: 1px solid var(--pg-line);
+}
+
+.catalogNotice {
+  margin-top: 6px;
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
 }
 
 .footerCount {
-  color: var(--text-secondary);
-  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .footerActions {
   display: inline-flex;
-  align-items: center;
   gap: 4px;
-}
-
-.footerButton {
-  padding: 4px 8px;
-  border: 0;
-  border-radius: $radius-sm;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
-
-  &:active:not(:disabled) {
-    transform: scale(0.96);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:disabled) {
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-    }
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* 无目录降级 / 规则编辑器                                                      */
-/* -------------------------------------------------------------------------- */
-
-.catalogNotice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
-  margin-top: 6px;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-md;
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.retryButton {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-sm;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: 11px;
-  cursor: pointer;
-  transition: transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
-
-  &:active {
-    transform: scale(0.96);
-  }
 }
 
 .chipsMore {
   align-self: center;
-  color: var(--text-tertiary);
-  font-size: 11px;
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-small);
 }
+
+/* ---------- 通配符规则 ---------- */
 
 .ruleEditor {
   display: flex;
@@ -401,77 +249,35 @@
   gap: 6px;
 }
 
-.ruleLabel {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
 .ruleMatches {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-meta);
 
   li {
     display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-tertiary);
-    font-size: 11px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
   }
 
   code {
-    color: var(--text-secondary);
-    font-family: $font-mono;
+    color: var(--pg-text-muted);
+    font-family: var(--pg-font-mono);
   }
 }
 
 /* 零命中是 warning 不是 error：规则可以合法地指向目录不认识的模型。 */
-.ruleMatchNone {
-  color: var(--warning-color, #{$warning-color});
+.ruleMatches .ruleMatchNone,
+.ruleWarning {
+  color: var(--pg-warning-text);
 }
 
 .ruleWarning {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
-  color: var(--warning-color, #{$warning-color});
-  font-size: 11px;
-}
-
-/* -------------------------------------------------------------------------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .disclosure,
-  .disclosureOpen {
-    transition: none;
-  }
-
-  .panel {
-    animation: none;
-  }
-
-  .trigger,
-  .chevron,
-  .meterFill,
-  .row,
-  .checkbox,
-  .footerButton,
-  .retryButton {
-    transition: none;
-  }
-
-  .triggerSpinner {
-    animation: none;
-  }
-
-  .trigger:active:not(:disabled),
-  .footerButton:active:not(:disabled),
-  .retryButton:active {
-    transform: none;
-  }
+  font-size: var(--pg-fs-meta);
 }

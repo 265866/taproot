@@ -1,105 +1,86 @@
 import { useTranslation } from 'react-i18next';
+import { Section, StatTile, StatTiles } from 'pergola';
 import type { UsageTotals } from '@/services/api/taproot';
 import { cacheHitRatio, cacheWriteUnsplit, failureRate, unpricedHint } from '../logic/totals';
 import { formatMs, formatRatio, formatTokens, formatUSD } from '../logic/format';
-import styles from '../TaprootUsage.module.scss';
-
-const TOKEN_SWATCHES = {
-  input: 'var(--usage-series-1)',
-  output: 'var(--usage-series-2)',
-  cacheRead: 'var(--usage-series-3)',
-  cacheWrite: 'var(--usage-series-4)',
-};
+import styles from '../Usage.module.scss';
 
 export function KpiTiles({ totals }: { totals: UsageTotals }) {
   const { t } = useTranslation();
-  const rate = failureRate(totals);
-  const tokenItems = [
-    { key: 'input', label: t('taproot_usage.kpi.input'), value: totals.inputTokens },
-    { key: 'output', label: t('taproot_usage.kpi.output'), value: totals.outputTokens },
-    { key: 'cacheRead', label: t('taproot_usage.kpi.cache_read'), value: totals.cacheReadTokens },
-    {
-      key: 'cacheWrite',
-      label: t('taproot_usage.kpi.cache_write'),
-      value: totals.cacheWriteTokens,
-    },
+  const tokens = [
+    { key: 'input', value: totals.inputTokens, color: 'var(--pg-series-1)' },
+    { key: 'output', value: totals.outputTokens, color: 'var(--pg-series-2)' },
+    { key: 'cache_read', value: totals.cacheReadTokens, color: 'var(--pg-series-3)' },
+    { key: 'cache_write', value: totals.cacheWriteTokens, color: 'var(--pg-series-4)' },
   ] as const;
 
   return (
-    <section className={styles.kpiGrid} aria-label={t('taproot_usage.kpi.label')}>
-      <article className={`${styles.kpi} ${styles.kpiPhoneWide}`}>
-        <span className={styles.kpiLabel}>{t('taproot_usage.kpi.cost')}</span>
-        <strong className={styles.kpiValue}>{formatUSD(totals.costUSD)}</strong>
-        <span className={styles.kpiHint}>
-          {t('taproot_usage.kpi.cost_hint')} {unpricedHint(t, totals)}
-        </span>
-      </article>
+    <>
+      <div className={styles.kpis}>
+        <StatTiles label={t('taproot_usage.kpi.label')}>
+          <StatTile
+            label={t('taproot_usage.kpi.cost')}
+            value={formatUSD(totals.costUSD)}
+            note={`${t('taproot_usage.kpi.cost_hint')} ${unpricedHint(t, totals)}`}
+          />
+          <StatTile
+            label={t('taproot_usage.kpi.requests')}
+            value={totals.requests.toLocaleString()}
+            note={t('taproot_usage.kpi.failures', { count: totals.failures })}
+          />
+          <StatTile
+            label={t('taproot_usage.kpi.failure_rate')}
+            value={formatRatio(failureRate(totals), 2)}
+            note={t('taproot_usage.kpi.failure_rate_hint', {
+              failures: totals.failures.toLocaleString(),
+              requests: totals.requests.toLocaleString(),
+            })}
+          />
+          <StatTile
+            label={t('taproot_usage.kpi.cache_hit')}
+            value={formatRatio(cacheHitRatio(totals))}
+            note={t('taproot_usage.kpi.cache_hit_hint')}
+          />
+        </StatTiles>
+      </div>
 
-      <article className={styles.kpi}>
-        <span className={styles.kpiLabel}>{t('taproot_usage.kpi.requests')}</span>
-        <strong className={styles.kpiValue}>{totals.requests.toLocaleString()}</strong>
-        <span className={styles.kpiHint}>
-          {t('taproot_usage.kpi.failures', { count: totals.failures })}
-        </span>
-      </article>
-
-      <article className={styles.kpi}>
-        <span className={styles.kpiLabel}>{t('taproot_usage.kpi.failure_rate')}</span>
-        <strong className={styles.kpiValue}>{formatRatio(rate, 2)}</strong>
-        <span className={styles.kpiHint}>
-          {t('taproot_usage.kpi.failure_rate_hint', {
-            failures: totals.failures.toLocaleString(),
-            requests: totals.requests.toLocaleString(),
-          })}
-        </span>
-      </article>
-
-      <article className={`${styles.kpi} ${styles.kpiPhoneWide}`}>
-        <span className={styles.kpiLabel}>{t('taproot_usage.kpi.cache_hit')}</span>
-        <strong className={styles.kpiValue}>{formatRatio(cacheHitRatio(totals))}</strong>
-        <span className={styles.kpiHint}>{t('taproot_usage.kpi.cache_hit_hint')}</span>
-      </article>
-
-      <article className={`${styles.kpi} ${styles.kpiWide}`}>
-        <span className={styles.kpiLabel}>{t('taproot_usage.kpi.tokens')}</span>
-        <div className={styles.kpiTokens}>
-          {tokenItems.map((item) => (
-            <div key={item.key} className={styles.kpiTokenItem}>
-              <span className={styles.swatchLabel}>
-                <i
-                  className={styles.swatch}
-                  style={{ background: TOKEN_SWATCHES[item.key] }}
-                  aria-hidden="true"
-                />
-                {item.label}
-              </span>
-              <strong className={styles.kpiValueSm} title={item.value.toLocaleString()}>
-                {formatTokens(item.value)}
-              </strong>
-            </div>
-          ))}
-        </div>
-        <span className={styles.kpiHint}>
-          {t('taproot_usage.kpi.cache_write')}:{' '}
-          {t('taproot_usage.kpi.cache_write_split', {
+      <Section
+        title={t('taproot_usage.kpi.tokens')}
+        caption={`${t('taproot_usage.kpi.cache_write')}: ${t(
+          'taproot_usage.kpi.cache_write_split',
+          {
             fiveMin: formatTokens(totals.cacheWrite5mTokens),
             oneHour: formatTokens(totals.cacheWrite1hTokens),
             unsplit: formatTokens(cacheWriteUnsplit(totals)),
-          })}
-        </span>
-      </article>
+          }
+        )}`}
+        frame="none"
+      >
+        <StatTiles label={t('taproot_usage.kpi.tokens')}>
+          {tokens.map(({ key, value, color }) => (
+            <StatTile
+              key={key}
+              icon={<i className={styles.swatch} style={{ background: color }} />}
+              label={t(`taproot_usage.kpi.${key}`)}
+              value={<span title={value.toLocaleString()}>{formatTokens(value)}</span>}
+            />
+          ))}
+        </StatTiles>
+      </Section>
 
-      <PercentileTile
-        label={t('taproot_usage.kpi.latency')}
-        p50={totals.latencyP50Ms}
-        p95={totals.latencyP95Ms}
-      />
-      <PercentileTile
-        label={t('taproot_usage.kpi.ttft')}
-        p50={totals.ttftP50Ms}
-        p95={totals.ttftP95Ms}
-      />
-    </section>
+      <StatTiles columns={2} label={t('taproot_usage.kpi.latency')}>
+        <PercentileTile
+          label={t('taproot_usage.kpi.latency')}
+          p50={totals.latencyP50Ms}
+          p95={totals.latencyP95Ms}
+        />
+        <PercentileTile
+          label={t('taproot_usage.kpi.ttft')}
+          p50={totals.ttftP50Ms}
+          p95={totals.ttftP95Ms}
+        />
+      </StatTiles>
+    </>
   );
 }
 
@@ -114,19 +95,21 @@ function PercentileTile({
 }) {
   const { t } = useTranslation();
   return (
-    <article className={styles.kpi}>
-      <span className={styles.kpiLabel}>{label}</span>
-      <div className={styles.kpiPair}>
-        <span>
-          <strong className={styles.kpiValueSm}>{formatMs(p50)}</strong>
-          <span className={styles.kpiUnit}>{t('taproot_usage.kpi.p50')}</span>
+    <StatTile
+      label={label}
+      value={
+        <span className={styles.pair}>
+          <span>
+            {formatMs(p50)}
+            <span className={styles.unit}>{t('taproot_usage.kpi.p50')}</span>
+          </span>
+          <span>
+            {formatMs(p95)}
+            <span className={styles.unit}>{t('taproot_usage.kpi.p95')}</span>
+          </span>
         </span>
-        <span>
-          <strong className={styles.kpiValueSm}>{formatMs(p95)}</strong>
-          <span className={styles.kpiUnit}>{t('taproot_usage.kpi.p95')}</span>
-        </span>
-      </div>
-      <span className={styles.kpiHint}>{t('taproot_usage.kpi.percentile_hint')}</span>
-    </article>
+      }
+      note={t('taproot_usage.kpi.percentile_hint')}
+    />
   );
 }

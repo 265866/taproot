@@ -87,12 +87,13 @@ describe('global GitHub token configuration', () => {
         const input = field.match(/<input\b[^>]*>/)?.[0] ?? '';
         expect(input).toContain('type="password"');
         expect(input).toContain('autoComplete="new-password"');
-        expect(input.includes('disabled=""')).toBe(disabled);
+        expect(input.includes('aria-disabled="true"')).toBe(disabled);
         const id = input.match(/\bid="([^"]+)"/)?.[1];
         expect(id).toBeTruthy();
         expect(field).toContain(`for="${id}"`);
-        expect(field).toContain(`id="${id}-hint"`);
-        expect(input).toContain(`aria-describedby="${id}-hint"`);
+        const hint = input.match(/aria-describedby="([^"]+)"/)?.[1];
+        expect(hint).toBeTruthy();
+        expect(field).toContain(`id="${hint}"`);
       }
     }
   });

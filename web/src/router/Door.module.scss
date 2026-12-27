@@ -1,0 +1,42 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+
+  strong {
+    color: var(--pg-text);
+    font-weight: 600;
+  }
+}
+
+// Pergola sets a paragraph close under the title. A field or a button needs the usual space.
+.door > :first-child:not(p) {
+  margin-top: var(--pg-space-2);
+}
+
+.connecting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--pg-space-6);
+  color: var(--pg-text-muted);
+}
+
+// The setup code is read off a log and typed, so it is large and spaced.
+.code input {
+  font-size: 18px;
+  letter-spacing: 0.15em;
+  text-align: center;
+}
+
+.hint {
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-meta);
+  line-height: 1.6;
+
+  code {
+    color: var(--pg-text-muted);
+    font-family: var(--pg-font-mono);
+  }
+}

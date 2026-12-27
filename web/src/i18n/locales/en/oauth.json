@@ -106,7 +106,6 @@
     "generating_link": "Generating sign-in link…",
     "waiting_background_hint": "Closing this window won't stop sign-in",
     "restart_login": "Start over",
-    "success_saved_hint": "The account is saved and now listed under Accounts.",
-    "copied": "Copied"
+    "success_saved_hint": "The account is saved and now listed under Accounts."
   }
 }

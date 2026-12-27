@@ -1,0 +1,140 @@
+@layer pergola {
+  .pg-error,
+  .pg-error-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pg-space-2);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-error-icon {
+    color: var(--pg-danger);
+  }
+
+  .pg-error-main {
+    max-width: 64ch;
+  }
+
+  .pg-error-title {
+    color: var(--pg-text);
+    font-size: var(--pg-fs-body);
+    font-weight: 600;
+  }
+
+  .pg-error-title:focus-visible {
+    outline: none;
+  }
+
+  .pg-error-message {
+    margin-top: 2px;
+    color: var(--pg-danger-text);
+    font-size: var(--pg-fs-table);
+    white-space: pre-line;
+  }
+
+  .pg-error-message[data-mono] {
+    font-family: var(--pg-font-mono);
+    font-feature-settings: "calt" 0;
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+  }
+
+  .pg-error-note {
+    margin-top: 2px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-error-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pg-space-2) var(--pg-space-3);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-error[data-look="panel"] {
+    padding: var(--pg-space-6) var(--pg-space-4);
+    border: 1px solid var(--pg-danger-border);
+    border-radius: var(--pg-radius);
+    background: var(--pg-danger-soft);
+  }
+
+  .pg-error[data-look="line"] {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+    padding: var(--pg-space-2) 12px;
+    border: 1px solid var(--pg-danger-border);
+    border-radius: var(--pg-radius);
+    background: var(--pg-danger-soft);
+    text-align: start;
+  }
+
+  /* The empty letter gives the icon a baseline, so it stays on the first line of the text. */
+  .pg-error[data-look="line"] > .pg-error-icon {
+    display: flex;
+    align-items: center;
+    height: 1lh;
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-error[data-look="line"] > .pg-error-icon::before {
+    content: "\200b";
+  }
+
+  .pg-error[data-look="line"] > .pg-error-content {
+    flex: 1;
+    flex-flow: row wrap;
+    gap: var(--pg-space-2) 10px;
+    text-align: start;
+  }
+
+  .pg-error[data-look="line"] .pg-error-main {
+    display: flex;
+    flex: 1 1 200px;
+    flex-wrap: wrap;
+    gap: 0 var(--pg-space-2);
+    max-width: none;
+  }
+
+  .pg-error[data-look="line"] .pg-error-text {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--pg-space-2);
+  }
+
+  .pg-error[data-look="line"] .pg-error-title {
+    color: var(--pg-danger-text);
+    font-size: var(--pg-fs-table);
+  }
+
+  .pg-error[data-look="line"] .pg-error-message,
+  .pg-error[data-look="line"] .pg-error-note {
+    margin-top: 0;
+  }
+
+  .pg-error[data-look="page"],
+  .pg-error[data-look="page"] > .pg-error-content {
+    gap: var(--pg-space-3);
+  }
+
+  .pg-error[data-look="page"] {
+    justify-content: center;
+    min-height: min(60vh, 420px);
+    padding: var(--pg-space-6) var(--pg-space-4);
+  }
+
+  .pg-error[data-look="page"] .pg-error-title {
+    font-size: var(--pg-fs-headline);
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+
+  .pg-error[data-look="page"] .pg-error-message {
+    margin-top: 6px;
+  }
+}

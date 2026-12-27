@@ -1,0 +1,190 @@
+@layer pergola {
+  .pg-stats[data-look="tiles"] {
+    container: pg-stats / inline-size;
+    width: 100%;
+  }
+
+  /*
+   * `--pg-stats-columns` is the most in one row. Fewer tiles than that share the whole width, so the
+   * frame never ends in an empty box.
+   */
+  .pg-stats-list {
+    --pg-stats-columns: 4;
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(calc(100% / var(--pg-stats-columns) - 1px), 1fr)
+      );
+    overflow: clip;
+    border: 1px solid var(--pg-line-strong);
+    border-radius: var(--pg-radius);
+    background: var(--pg-page);
+  }
+
+  .pg-stats-list[data-columns="2"] {
+    --pg-stats-columns: 2;
+  }
+
+  .pg-stats-list[data-columns="3"] {
+    --pg-stats-columns: 3;
+  }
+
+  .pg-stats-list[data-columns="6"] {
+    --pg-stats-columns: 6;
+  }
+
+  .pg-stats-list[data-columns="8"] {
+    --pg-stats-columns: 8;
+  }
+
+  /* Each tile draws the line before it and above it. The first ones fall under the frame. */
+  .pg-stat {
+    margin: -1px 0 0 -1px;
+    padding: 10px 14px;
+    border-width: 1px 0 0 1px;
+  }
+
+  .pg-stat-label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--pg-text-faint);
+    font-size: var(--pg-fs-caption);
+    line-height: 1.35;
+  }
+
+  .pg-stat-name {
+    overflow-wrap: anywhere;
+  }
+
+  .pg-stat-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    height: 1lh;
+  }
+
+  .pg-stat-value {
+    min-height: 1lh;
+    margin-top: 2px;
+    color: var(--pg-text);
+    font-size: var(--pg-fs-stat);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: var(--pg-lh-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .pg-stat[data-tone] > .pg-stat-value {
+    color: var(--pg-tone-text);
+  }
+
+  .pg-stat-figure[data-unknown] {
+    color: var(--pg-text-faint);
+  }
+
+  .pg-stat-unit,
+  .pg-stat-delta {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-table);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .pg-stat-delta {
+    color: var(--pg-tone-text);
+    font-weight: 500;
+  }
+
+  .pg-stat-note {
+    min-height: 1lh;
+    margin-top: 1px;
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-caption);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-stat-value > .pg-skeleton,
+  .pg-stat-note > .pg-skeleton {
+    position: relative;
+    top: 0.2em;
+  }
+
+  .pg-stat-chart {
+    margin-top: var(--pg-space-2);
+  }
+
+  @media (hover: hover) {
+    .pg-stat[data-link]:hover {
+      background: var(--pg-hover);
+    }
+  }
+
+  @container pg-stats (max-width: 879.98px) {
+    .pg-stats-list[data-columns="8"] {
+      --pg-stats-columns: 4;
+    }
+  }
+
+  @container pg-stats (max-width: 719.98px) {
+    .pg-stats-list[data-columns="6"] {
+      --pg-stats-columns: 3;
+    }
+  }
+
+  @container pg-stats (max-width: 519.98px) {
+    .pg-stats-list[data-columns="4"] {
+      --pg-stats-columns: 2;
+    }
+  }
+
+  @container pg-stats (max-width: 479.98px) {
+    .pg-stats-list {
+      --pg-stats-columns: 2;
+    }
+
+    .pg-stats-list[data-columns] {
+      --pg-stats-columns: 2;
+    }
+
+    .pg-stat:last-child:nth-child(2n + 1) {
+      grid-column: 1 / -1;
+    }
+
+    .pg-stat-chart {
+      display: none;
+    }
+  }
+
+  /*
+   * In a header: no frame, and a line only between two figures on the same row. The line before the
+   * first one falls outside the list, which is cut there.
+   */
+  .pg-stats[data-look="inline"] {
+    clip-path: inset(-6px -6px -6px -4px);
+  }
+
+  .pg-stats[data-look="inline"] > .pg-stats-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pg-space-3) 0;
+    margin-inline-start: -17px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .pg-stats[data-look="inline"] > .pg-stats-list > .pg-stat {
+    margin: 0;
+    padding: 0 16px;
+    border-width: 0 0 0 1px;
+  }
+
+  .pg-stats[data-look="inline"] > .pg-stats-list > .pg-stat > .pg-stat-value {
+    font-size: var(--pg-fs-title);
+  }
+}

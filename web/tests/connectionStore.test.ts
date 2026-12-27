@@ -369,7 +369,8 @@ describe('connection gate', () => {
     );
     expect(html).toMatch(/<input[^>]*placeholder="XXXX-XXXX"/);
     expect(html).toContain('aria-label="Setup code"');
-    expect(html).toContain('<button class="btn btn-primary" disabled="" type="submit">');
+    // Locked until the code is complete, and still found by the keyboard.
+    expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*aria-disabled="true")[^>]*>/);
     expect(html).toContain('Claim this server');
     // Every install method's log command, not one runtime's.
     for (const command of [

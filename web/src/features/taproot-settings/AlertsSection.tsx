@@ -1,16 +1,24 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Button, Callout, FormField, StatusLabel, Switch, TextField, type Tone } from 'pergola';
 import { useFocusOnArrival } from '@/hooks/useFocusOnArrival';
 import { taprootApi, type TaprootSettingsUpdate } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
-import { alertsForm, alertsUpdate, type AlertsForm, type AlertsSettings } from './model/alertsForm';
-import pageStyles from './TaprootSettingsPage.module.scss';
-import styles from './AlertsSection.module.scss';
+import { alertsForm, alertsUpdate, type AlertsSettings } from './model/alertsForm';
+import { SectionCard } from './SectionCard';
+import { useDraft, useUnsavedSection } from './useDraft';
+import { useLeftPage } from './useLeftPage';
+import styles from './TaprootSettingsPage.module.scss';
 
 type Busy = 'save' | 'clear' | 'test' | null;
+
+const alertsState = (settings: AlertsSettings): { tone: Tone; key: string } => {
+  if (settings.webhookInvalid) return { tone: 'danger', key: 'state_invalid' };
+  if (settings.active) return { tone: 'ok', key: 'state_active' };
+  if (settings.webhookSet) return { tone: 'warning', key: 'state_off' };
+  return { tone: 'neutral', key: 'state_none' };
+};
 
 /**
  * Discord alerts: set, replace, or clear the webhook, switch alerts off, and send a test. The
@@ -27,33 +35,31 @@ export function AlertsSection({
   focused?: boolean;
 }) {
   const { t } = useTranslation();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = useRef<HTMLSpanElement>(null);
   useFocusOnArrival(headingRef, focused);
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const inputId = useId();
-  const hintId = useId();
-  const sourceKey = JSON.stringify(settings);
-  const [state, setState] = useState<{ key: string; form: AlertsForm }>({
-    key: sourceKey,
-    form: alertsForm(settings),
-  });
-  const form = state.key === sourceKey ? state.form : alertsForm(settings);
-  const setForm = (next: AlertsForm) => setState({ key: sourceKey, form: next });
+  const { form, set, reset, settle } = useDraft(alertsForm(settings));
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState('');
+  const left = useLeftPage();
 
   const dirty = form.webhook.trim() !== '' || form.enabled !== settings.enabled;
+  useUnsavedSection('alerts', dirty);
   // With no webhook nothing can be sent, so the switch reads off whatever taproot.yaml says.
   const hasWebhook = settings.webhookSet || form.webhook.trim() !== '';
   const title = t('taproot_settings.alerts.title');
+  const state = alertsState(settings);
 
   const run = async (kind: Exclude<Busy, null>, action: () => Promise<void>) => {
+    if (busy) return;
     setBusy(kind);
     setError('');
     try {
       await action();
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      setError(message);
+      if (left.current) showNotification(`${title}: ${message}`, 'error');
     } finally {
       setBusy(null);
     }
@@ -61,6 +67,7 @@ export function AlertsSection({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!dirty || busy) return;
     const result = alertsUpdate(form, settings);
     if (!result.ok) {
       setError(t(`taproot_settings.errors.${result.error}`));
@@ -68,6 +75,7 @@ export function AlertsSection({
     }
     void run('save', async () => {
       await save({ alerts: result.update });
+      settle(form);
       showNotification(t('taproot_settings.saved', { section: title }), 'success');
     });
   };
@@ -85,132 +93,77 @@ export function AlertsSection({
     });
 
   return (
-    <form
-      className={pageStyles.card}
-      aria-labelledby="settings-alerts-title"
+    <SectionCard
+      title={title}
+      titleRef={focused ? headingRef : undefined}
+      description={t('taproot_settings.alerts.description')}
+      error={error}
+      saving={busy === 'save'}
+      blocked={{ reset: !dirty || busy !== null, save: !dirty || busy !== null }}
+      onReset={() => {
+        setError('');
+        reset();
+      }}
       onSubmit={submit}
-      autoComplete="off"
-    >
-      <div className={pageStyles.cardHead}>
-        <h2
-          id="settings-alerts-title"
-          ref={headingRef}
-          tabIndex={focused ? -1 : undefined}
-          className={pageStyles.cardTitle}
-        >
-          {title}
-        </h2>
-        <p className={pageStyles.cardDescription}>{t('taproot_settings.alerts.description')}</p>
-      </div>
-      <div className={pageStyles.fields}>
-        <div className={styles.status} role="status">
-          <span
-            className={`status-badge ${
-              settings.webhookInvalid
-                ? 'error'
-                : settings.active
-                  ? 'success'
-                  : settings.webhookSet
-                    ? 'warning'
-                    : 'muted'
-            }`}
-          >
-            {settings.webhookInvalid
-              ? t('taproot_settings.alerts.state_invalid')
-              : settings.active
-                ? t('taproot_settings.alerts.state_active')
-                : settings.webhookSet
-                  ? t('taproot_settings.alerts.state_off')
-                  : t('taproot_settings.alerts.state_none')}
-          </span>
-          {settings.webhookSet && (
-            <span className={pageStyles.muted}>
-              {t('taproot_settings.alerts.webhook_set', { hint: settings.webhookHint })}
-            </span>
-          )}
-        </div>
-        {settings.webhookInvalid && (
-          <div className="error-box" role="alert">
-            {t('taproot_settings.alerts.webhook_invalid')}
-          </div>
-        )}
-        <label htmlFor={inputId} className={pageStyles.label}>
-          {settings.webhookSet
-            ? t('taproot_settings.alerts.replace_label')
-            : t('taproot_settings.alerts.webhook_label')}
-        </label>
-        <input
-          id={inputId}
-          type="password"
-          className="input"
-          value={form.webhook}
-          onChange={(event) => setForm({ ...form, webhook: event.target.value })}
-          placeholder="https://discord.com/api/webhooks/…"
-          autoComplete="off"
-          spellCheck={false}
-          aria-describedby={hintId}
-        />
-        <p id={hintId} className={pageStyles.hint}>
-          {t('taproot_settings.alerts.webhook_hint')}
-        </p>
-        <ToggleSwitch
-          checked={form.enabled && hasWebhook}
-          onChange={(enabled) => setForm({ ...form, enabled })}
-          label={t('taproot_settings.alerts.enabled')}
-          disabled={!hasWebhook}
-        />
-      </div>
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
-      <div className={`${pageStyles.cardActions} ${styles.actions}`}>
-        {settings.webhookSet && (
-          <div className={styles.leading}>
+      actions={
+        settings.webhookSet ? (
+          <>
             <Button
-              type="button"
-              variant="secondary"
               size="sm"
-              loading={busy === 'test'}
+              busy={busy === 'test'}
               disabled={busy !== null || settings.webhookInvalid}
               onClick={sendTest}
             >
               {t('taproot_settings.alerts.send_test')}
             </Button>
             <Button
-              type="button"
               variant="ghost"
               size="sm"
-              loading={busy === 'clear'}
+              busy={busy === 'clear'}
               disabled={busy !== null}
               onClick={clear}
             >
               {t('taproot_settings.alerts.clear')}
             </Button>
-          </div>
+          </>
+        ) : null
+      }
+    >
+      <div className={styles.status} role="status">
+        <StatusLabel tone={state.tone}>{t(`taproot_settings.alerts.${state.key}`)}</StatusLabel>
+        {settings.webhookSet && (
+          <span className={styles.hint}>
+            {t('taproot_settings.alerts.webhook_set', { hint: settings.webhookHint })}
+          </span>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setError('');
-            setForm(alertsForm(settings));
-          }}
-          disabled={!dirty || busy !== null}
-        >
-          {t('taproot_settings.reset')}
-        </Button>
-        <Button
-          type="submit"
-          size="sm"
-          loading={busy === 'save'}
-          disabled={!dirty || busy !== null}
-        >
-          {t('taproot_settings.save')}
-        </Button>
       </div>
-    </form>
+      {settings.webhookInvalid && (
+        <Callout tone="danger">{t('taproot_settings.alerts.webhook_invalid')}</Callout>
+      )}
+      <FormField
+        label={t(
+          settings.webhookSet
+            ? 'taproot_settings.alerts.replace_label'
+            : 'taproot_settings.alerts.webhook_label'
+        )}
+        hint={t('taproot_settings.alerts.webhook_hint')}
+      >
+        <TextField
+          type="password"
+          value={form.webhook}
+          onValueChange={(webhook) => set({ webhook })}
+          placeholder="https://discord.com/api/webhooks/…"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </FormField>
+      <Switch
+        size="sm"
+        checked={form.enabled && hasWebhook}
+        onChange={(enabled) => set({ enabled })}
+        label={t('taproot_settings.alerts.enabled')}
+        lockedReason={hasWebhook ? undefined : t('taproot_settings.alerts.state_none')}
+      />
+    </SectionCard>
   );
 }

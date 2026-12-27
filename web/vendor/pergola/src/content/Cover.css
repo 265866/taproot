@@ -1,0 +1,33 @@
+/*
+ * One link or toggle that answers for a whole card, row or tile. The part puts `pg-cover` on the
+ * control and `pg-cover-host` on what it covers. The control keeps its short name, and other
+ * controls inside sit above it, so they still work.
+ */
+@layer pergola {
+  :where(.pg-cover-host) {
+    position: relative;
+  }
+
+  .pg-cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .pg-cover:focus-visible {
+    outline: none;
+  }
+
+  .pg-cover:focus-visible::after {
+    outline: 2px solid var(--pg-focus);
+    outline-offset: -2px;
+  }
+
+  /* No specificity, so a control that places itself keeps its place. */
+  :where(.pg-cover-host)
+    :where(:any-link, :enabled, :disabled, [tabindex], [for]):where(:not(.pg-cover)) {
+    position: relative;
+    z-index: 1;
+  }
+}

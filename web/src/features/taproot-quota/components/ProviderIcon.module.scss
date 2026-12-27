@@ -1,0 +1,17 @@
+.icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--pg-radius-md);
+  overflow: hidden;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-small);
+
+  img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+  }
+}

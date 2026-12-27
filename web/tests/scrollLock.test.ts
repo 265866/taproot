@@ -1,78 +1,82 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { lockScroll, unlockScroll } from '@/components/ui/scrollLock';
+import { lockScroll, unlockScroll } from '@/features/taproot-logs/appLogs/scrollLock';
 
-const element = () => ({
-  classList: { add() {}, remove() {} },
-  style: {} as Record<string, string>,
-  scrollTop: 0,
-});
-
-describe('scroll lock restore', () => {
+describe('the scroll lock of the full-screen log', () => {
   let scrolls: number[] = [];
-  const saved = {
-    document: globalThis.document,
-    window: globalThis.window,
-    HTMLElement: globalThis.HTMLElement,
-  };
-
-  beforeEach(() => {
-    scrolls = [];
+  let classes: Set<string>;
+  const saved = { document: globalThis.document, window: globalThis.window };
+  const page = (scrollY: number, scrollbar = 0) => {
+    classes = new Set();
     Object.assign(globalThis, {
-      HTMLElement: class {},
       document: {
-        body: element(),
-        documentElement: { ...element(), scrollTop: 0 },
-        querySelector: () => null,
+        documentElement: {
+          clientWidth: 1000 - scrollbar,
+          classList: {
+            add: (...names: string[]) => names.forEach((name) => classes.add(name)),
+            remove: (...names: string[]) => names.forEach((name) => classes.delete(name)),
+            toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)),
+          },
+        },
       },
       window: {
-        scrollY: 150,
-        pageYOffset: 150,
+        innerWidth: 1000,
+        scrollY,
         scrollTo: ({ top }: { top: number }) => scrolls.push(top),
       },
     });
-  });
+  };
+  /** The page shrinks behind what covers it, and the browser moves it up. */
+  const shrink = () => Object.assign(window, { scrollY: 0 });
 
+  beforeEach(() => {
+    scrolls = [];
+    page(150);
+  });
   afterEach(() => {
     Object.assign(globalThis, saved);
   });
 
-  test('locked, the body fills the viewport and keeps the offset as its own scroll', () => {
-    // Moving the body up by the offset (top: -150px) would carry a sticky header off the screen.
-    lockScroll();
-    const body = document.body as unknown as ReturnType<typeof element>;
-    const locked = { ...body.style, scrollTop: body.scrollTop };
-    unlockScroll();
-    expect(locked.position).toBe('fixed');
-    expect(locked.top).toBe('0');
-    expect(locked.bottom).toBe('0');
-    expect(locked.scrollTop).toBe(150);
-    // The mock body starts with no inline styles, so unlocking gives them back as unset.
-    expect(body.style.top).toBeUndefined();
-    expect(body.style.bottom).toBeUndefined();
-    expect(scrolls).toEqual([150]);
-  });
-
-  test('the last unlock restores the saved scroll', () => {
+  test('holds the window with a class on <html> until the last unlock', () => {
     lockScroll();
     lockScroll();
     unlockScroll();
+    expect([...classes]).toEqual(['log-fullscreen']);
     unlockScroll();
-    expect(scrolls).toEqual([150]);
-  });
-
-  test('an unlock that asks not to restore wins over a later nested unlock', () => {
-    // App Logs leaves while fullscreen with a modal open: the panel releases first, the modal last.
-    lockScroll();
-    lockScroll();
-    unlockScroll({ restore: false });
-    unlockScroll();
+    expect([...classes]).toEqual([]);
+    // The page never moved, so nothing moves it back.
     expect(scrolls).toEqual([]);
   });
 
-  test('the next lock and unlock restore again', () => {
+  test('keeps the room of a scrollbar only when there is one', () => {
+    page(150, 8);
     lockScroll();
+    expect([...classes].sort()).toEqual(['log-fullscreen', 'log-fullscreen-gutter']);
+    unlockScroll();
+    expect([...classes]).toEqual([]);
+  });
+
+  test('the last unlock puts back a page that moved while it was locked', () => {
+    lockScroll();
+    lockScroll();
+    shrink();
+    unlockScroll();
+    expect(scrolls).toEqual([]);
+    unlockScroll();
+    expect(scrolls).toEqual([150]);
+  });
+
+  test('an unlock that asks not to restore wins over a later nested unlock, once', () => {
+    // The effect and the button may each hold it: the page that leaves releases the first of them.
+    lockScroll();
+    lockScroll();
+    shrink();
     unlockScroll({ restore: false });
+    unlockScroll();
+    expect(scrolls).toEqual([]);
+
+    page(150);
     lockScroll();
+    shrink();
     unlockScroll();
     expect(scrolls).toEqual([150]);
   });

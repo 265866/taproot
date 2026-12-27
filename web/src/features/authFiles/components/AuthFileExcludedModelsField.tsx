@@ -8,6 +8,7 @@ import {
 } from '@/components/excludedModels';
 import { authFilesApi } from '@/services/api';
 import type { AuthFileModelItem } from '@/features/authFiles/constants';
+import styles from './AuthFileDetailsForm.module.scss';
 
 interface AuthFileExcludedModelsFieldProps {
   fileName: string;
@@ -96,8 +97,10 @@ export function AuthFileExcludedModelsField({
       : 'ready';
 
   return (
-    <div className="form-group">
-      <label id={labelId}>{t('auth_files.excluded_models_label')}</label>
+    <div className={styles.field}>
+      <span id={labelId} className={styles.label}>
+        {t('auth_files.excluded_models_label')}
+      </span>
       <ExcludedModelsPicker
         value={rules}
         onChange={(next) => onChange(formatExcludedRulesText(next))}

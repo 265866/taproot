@@ -1,0 +1,13 @@
+// A link in a table or a list of facts. Pergola draws it as text, 20px high, which a mouse can hit and
+// a finger cannot. The room is around the text, so rows stay as high as they were with a mouse.
+.link {
+  @media (pointer: coarse) {
+    display: inline-block;
+    min-width: 44px;
+    max-width: 100%;
+    overflow: hidden;
+    padding-block: calc((44px - 1lh) / 2);
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+}
