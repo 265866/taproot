@@ -25,8 +25,7 @@ import {
   useModelsStore,
   useThemeStore,
 } from '@/stores';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
-import { writeRecording } from '@/features/taproot-settings/recording';
+import { UnclearAnswer, writeRecording } from '@/features/taproot-settings/answers';
 import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
 import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { getErrorMessage } from '@/utils/helpers';

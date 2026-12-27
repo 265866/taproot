@@ -63,11 +63,17 @@ import {
   type RetentionForm,
   type Validation,
 } from './model/settingsForm';
-import { ChangedMeanwhile, UnclearAnswer, isAsShown, isSettings, unreadable } from './answers';
+import {
+  ChangedMeanwhile,
+  UnclearAnswer,
+  isAsShown,
+  isSettings,
+  saveRecording,
+  unreadable,
+} from './answers';
 import { SectionCard } from './SectionCard';
 import { UnsavedSections, useDraft, useUnsavedSection, type Draft } from './useDraft';
 import { useLeftPage } from './useLeftPage';
-import { saveRecording } from './recording';
 import { AlertsSection } from './AlertsSection';
 import styles from './TaprootSettingsPage.module.scss';
 

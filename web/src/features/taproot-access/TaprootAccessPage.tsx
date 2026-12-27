@@ -41,8 +41,7 @@ import { readAccessFocus } from '@/router/deepLinks';
 import { UnclearAnswer } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { MaskedValueChip } from '@/components/common/MaskedValueChip';
-import { useMaskableField } from '@/features/taproot-logs/hooks/useMaskableField';
-import { useEmailMask, useHidesValue } from '@/hooks/useEmailMask';
+import { useEmailMask, useHidesValue, useMaskableField } from '@/hooks/useEmailMask';
 import {
   REFRESH_CANCELLED,
   REFRESH_OK,

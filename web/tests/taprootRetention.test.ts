@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { RetentionSection } from '@/features/taproot-settings/TaprootSettingsPage';
-import { saveRecording } from '@/features/taproot-settings/recording';
+import { saveRecording } from '@/features/taproot-settings/answers';
 import {
   retentionForm,
   retentionUpdate,

@@ -96,6 +96,7 @@ export default defineConfig({
       output: {
         codeSplitting: {
           // Small shared modules would each be a file, and over plain HTTP a browser fetches six at a time.
+          // One that only two pages share still is, so a small helper goes where more pages load it.
           groups: [
             { name: 'react', test: /node_modules\/(?:react|react-dom|scheduler)\//, priority: 3 },
             {
