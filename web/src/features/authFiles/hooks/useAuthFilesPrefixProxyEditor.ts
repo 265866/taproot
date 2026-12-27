@@ -7,10 +7,12 @@ import {
   type CredentialPolicyField,
   type CredentialPolicyValue,
 } from '@/features/authFiles/credentialPolicy';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
+import { isOkAnswer } from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
+import { useAccountCheck } from '@/features/authFiles/hooks/useAccountCheck';
 import type { AuthFileItem } from '@/types';
 import { useNotificationStore } from '@/stores';
 import {
@@ -92,6 +94,8 @@ export type UseAuthFilesPrefixProxyEditorOptions = {
   disableControls: boolean;
   loadFiles: () => Promise<unknown>;
   onFilesMutated?: (names: string[]) => void;
+  /** The settings are saved, and nothing is unsaved any more. */
+  onSaved?: () => void;
 };
 
 export type UseAuthFilesPrefixProxyEditorResult = {
@@ -466,12 +470,19 @@ const buildPrefixProxyUpdatedText = (
   return JSON.stringify(next);
 };
 
+/** Text that is no priority. A save leaves it out, as its hint says. */
+const isUnreadablePriority = (text = ''): boolean =>
+  text.trim() !== '' && parsePriorityValue(text.trim()) === undefined;
+
 export function useAuthFilesPrefixProxyEditor(
   options: UseAuthFilesPrefixProxyEditorOptions
 ): UseAuthFilesPrefixProxyEditorResult {
-  const { disableControls, loadFiles, onFilesMutated } = options;
+  const { disableControls, loadFiles, onFilesMutated, onSaved } = options;
+  const checkAccount = useAccountCheck();
   const editorConnectionRef = useRef(apiClient.getConnectionRevision());
   const editorRequestRef = useRef(0);
+  /** The account whose settings are open. */
+  const editorFileRef = useRef<AuthFileItem | null>(null);
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
 
@@ -492,13 +503,16 @@ export function useAuthFilesPrefixProxyEditor(
       ? buildAuthFileFieldsPatch(prefixProxyEditor, (key) => t(key))
       : null;
 
+  // What cannot be saved yet is still something that was typed.
   const prefixProxyDirty =
-    hasKeys(prefixProxyPatch) || Boolean(credentialPolicyError(prefixProxyEditor?.policy));
+    hasKeys(prefixProxyPatch) ||
+    hasBlockingValidationError ||
+    isUnreadablePriority(prefixProxyEditor?.priority);
 
-  const closePrefixProxyEditor = () => {
+  const closePrefixProxyEditor = useCallback(() => {
     editorRequestRef.current += 1;
     setPrefixProxyEditor(null);
-  };
+  }, []);
 
   const openPrefixProxyEditor = async (file: AuthFileItem) => {
     const name = file.name;
@@ -512,6 +526,7 @@ export function useAuthFilesPrefixProxyEditor(
     const revision = apiClient.getConnectionRevision();
     editorConnectionRef.current = revision;
     const requestId = ++editorRequestRef.current;
+    editorFileRef.current = file;
     const isCurrentEditor = () =>
       revision === apiClient.getConnectionRevision() && requestId === editorRequestRef.current;
 
@@ -734,13 +749,31 @@ export function useAuthFilesPrefixProxyEditor(
     });
 
     try {
-      await authFilesApi.patchFields(name, payload);
+      const file = editorFileRef.current;
+      const same = file !== null && (await checkAccount(file));
       if (!isCurrentEditor()) return;
+      if (!same) {
+        setPrefixProxyEditor((prev) =>
+          prev?.fileName === name ? { ...prev, saving: false } : prev
+        );
+        return;
+      }
+      const answer: unknown = await authFilesApi.patchFields(name, payload);
+      if (!isCurrentEditor()) return;
+      if (!isOkAnswer(answer)) {
+        throw new Error(
+          t('auth_files.save_unconfirmed', {
+            defaultValue: 'The server did not confirm it. Your changes are still here.',
+          })
+        );
+      }
       onFilesMutated?.([name]);
       notifyAuthFilesChanged();
       showNotification(t('auth_files.prefix_proxy_saved_success', { name }), 'success');
       await loadFiles();
-      if (isCurrentEditor()) closePrefixProxyEditor();
+      if (!isCurrentEditor()) return;
+      onSaved?.();
+      closePrefixProxyEditor();
     } catch (err: unknown) {
       if (!isCurrentEditor()) return;
       const errorMessage = err instanceof Error ? err.message : '';
@@ -775,6 +808,7 @@ export function canSaveAuthFileDetails(
     editor.json &&
     !(editor.headersTouched && editor.headersError) &&
     !editor.weightError &&
-    !credentialPolicyError(editor.policy)
+    !credentialPolicyError(editor.policy) &&
+    hasKeys(buildAuthFileFieldsPatch(editor, (key) => key))
   );
 }

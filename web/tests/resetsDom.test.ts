@@ -59,7 +59,7 @@ function mount(
     load: async () => null,
     refreshGrants: async () => undefined,
     saveSettings,
-    saveChoice: async () => undefined,
+    saveChoices: async () => undefined,
   } as unknown as ResetsData;
   const container = document.createElement('div');
   document.body.append(container);
@@ -100,6 +100,18 @@ describe('the mode control', () => {
     });
     expect(saved).toEqual([{ mode: 'live' }]);
     page.unmount();
+  });
+
+  test('the question goes with the page, and nothing is saved', async () => {
+    const saved: ResetSettingsUpdate[] = [];
+    const page = mount(async (update) => {
+      saved.push(update);
+      return overview.settings;
+    });
+    await page.click(page.radio('Live'));
+    page.unmount();
+    expect(useNotificationStore.getState().confirmation.isOpen).toBe(false);
+    expect(saved).toEqual([]);
   });
 
   test('declining Live sends nothing', async () => {
@@ -212,8 +224,8 @@ describe('a reset row', () => {
       load: async () => null,
       refreshGrants: async () => undefined,
       saveSettings: async () => shown.settings,
-      saveChoice: async (update: ResetChoiceUpdate) => {
-        sent.push(update);
+      saveChoices: async (updates: ResetChoiceUpdate[]) => {
+        sent.push(...updates);
       },
     } as unknown as ResetsData;
     const container = document.createElement('div');

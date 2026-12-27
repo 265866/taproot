@@ -43,12 +43,16 @@ export async function enableAccount(
   const file = files.find((f) => normalizeAuthIndex(f.authIndex) === authIndex);
   if (!file) throw new AccountGoneError();
   const answer = await api.setStatus(file.name, false, authIndex);
-  if ((answer as { disabled?: unknown } | null)?.disabled !== false) throw new UnclearAnswerError();
+  const { status, disabled } = (answer ?? {}) as { status?: unknown; disabled?: unknown };
+  if (status !== 'ok' || disabled !== false) throw new UnclearAnswerError();
 }
 
 /** Writes a backup now, as the Backups page's button does. */
 export async function backupNow(api: InlineActionApi = defaultApi): Promise<Backup> {
   const backup: Partial<Backup> | null = await api.createBackup();
-  if (!backup?.id || typeof backup.bytes !== 'number') throw new UnclearAnswerError();
+  const { id, bytes } = backup ?? {};
+  if (typeof id !== 'string' || !id.trim() || !Number.isSafeInteger(bytes) || Number(bytes) <= 0) {
+    throw new UnclearAnswerError();
+  }
   return backup as Backup;
 }

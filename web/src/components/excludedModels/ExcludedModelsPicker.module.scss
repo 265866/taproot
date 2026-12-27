@@ -170,6 +170,7 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+  /* The whole reason shows, on a phone too: nothing else on the row says why it is locked. */
   overflow-wrap: anywhere;
 }
 

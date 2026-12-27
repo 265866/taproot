@@ -266,10 +266,28 @@ describe('an answer that does not say it worked', () => {
   });
 
   test('is no success for Enable or for a backup', async () => {
-    for (const answer of [undefined, null, {}, { status: 'ok' }, { disabled: true }]) {
+    for (const answer of [
+      undefined,
+      null,
+      {},
+      { status: 'ok' },
+      { disabled: true },
+      { disabled: false },
+      { status: 'error', disabled: false },
+    ]) {
       await expect(enableAccount('7', api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
     }
-    for (const answer of [undefined, null, {}, { id: 'b1' }, { bytes: 12 }]) {
+    for (const answer of [
+      undefined,
+      null,
+      {},
+      { id: 'b1' },
+      { bytes: 12 },
+      { id: '  ', bytes: 12 },
+      { id: 'b1', bytes: -1 },
+      { id: 'b1', bytes: 0 },
+      { id: 'b1', bytes: Number.NaN },
+    ]) {
       await expect(backupNow(api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
     }
     await enableAccount('7', api({ status: 'ok', disabled: false }));

@@ -14,6 +14,7 @@ import {
   Spinner,
 } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
+import { notifyOAuthRulesChanged } from '@/features/authFiles/authFilesEvents';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
 import {
   ExcludedModelsPicker,
@@ -130,7 +131,7 @@ export function AuthFilesOAuthExcludedEditPage() {
     }),
     [t]
   );
-  const { allowNextNavigation, allowNavigationTo } = useUnsavedChangesGuard({
+  const { leaveAfterSave, allowNavigationTo } = useUnsavedChangesGuard({
     shouldBlock: isDirty,
     dialog: unsavedChangesDialog,
   });
@@ -330,15 +331,15 @@ export function AuthFilesOAuthExcludedEditPage() {
         await authFilesApi.deleteOauthExcludedEntry(normalizedProvider);
       }
       showNotification(t('oauth_excluded.save_success'), 'success');
-      allowNextNavigation();
-      handleBack();
+      leaveAfterSave(handleBack);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : '';
       showNotification(`${t('oauth_excluded.save_failed')}: ${errorMessage}`, 'error');
     } finally {
       setSaving(false);
+      notifyOAuthRulesChanged();
     }
-  }, [allowNextNavigation, effectiveRules, handleBack, isEditing, provider, showNotification, t]);
+  }, [effectiveRules, handleBack, isEditing, leaveAfterSave, provider, showNotification, t]);
 
   const canSave =
     !disableControls &&

@@ -15,6 +15,7 @@ import {
   Spinner,
 } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
+import { notifyOAuthRulesChanged } from '@/features/authFiles/authFilesEvents';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
 import { OAuthAliasMappingRow } from '@/features/authFiles/components/OAuthAliasMappingRow';
 import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
@@ -140,7 +141,7 @@ export function AuthFilesOAuthModelAliasEditPage() {
     }),
     [t]
   );
-  const { allowNextNavigation, allowNavigationTo } = useUnsavedChangesGuard({
+  const { leaveAfterSave, allowNavigationTo } = useUnsavedChangesGuard({
     shouldBlock: isDirty,
     dialog: unsavedChangesDialog,
   });
@@ -395,15 +396,15 @@ export function AuthFilesOAuthModelAliasEditPage() {
         await authFilesApi.deleteOauthModelAlias(channel);
       }
       showNotification(t('oauth_model_alias.save_success'), 'success');
-      allowNextNavigation();
-      handleBack();
+      leaveAfterSave(handleBack);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : '';
       showNotification(`${t('oauth_model_alias.save_failed')}: ${errorMessage}`, 'error');
     } finally {
       setSaving(false);
+      notifyOAuthRulesChanged();
     }
-  }, [allowNextNavigation, handleBack, isEditing, mappings, provider, showNotification, t]);
+  }, [handleBack, isEditing, leaveAfterSave, mappings, provider, showNotification, t]);
 
   const canSave =
     !disableControls &&

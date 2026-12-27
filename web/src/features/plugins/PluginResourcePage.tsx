@@ -123,7 +123,7 @@ export function PluginResourcePage() {
           <iframe
             className={styles.frame}
             src={iframeSrc}
-            title={resource.label}
+            title={mask(resource.label)}
             referrerPolicy="no-referrer"
             allow="clipboard-read; clipboard-write"
           />

@@ -29,6 +29,7 @@ import { usePageFrame } from '@/components/layout/pageFrame';
 import { TextArea } from '@/components/TextArea';
 import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import { useEmailMask } from '@/hooks/useEmailMask';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginsApi, pluginStoreApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
@@ -53,6 +54,8 @@ import {
 } from './pluginResources';
 import { isPollAbort, waitForPluginState } from './pluginPolling';
 import { getPluginLogo } from './pluginLogo';
+import { deletePlugin, usePluginOperations } from './pluginOperations';
+import { MissedResults } from './components/MissedResults';
 import { PluginLogo } from './components/PluginLogo';
 import { SecretFieldInput } from './components/SecretFieldInput';
 import styles from './PluginsPage.module.scss';
@@ -60,11 +63,6 @@ import styles from './PluginsPage.module.scss';
 type PluginRuntimeWaitStatus = 'ready' | 'globalDisabled' | 'timeout';
 
 const hasStatus = (error: unknown, status: number) => isRecord(error) && error.status === status;
-
-const hasRestartRequired = (value: unknown) => isRecord(value) && value.restart_required === true;
-
-const hasRestartRequiredError = (error: unknown) =>
-  isRecord(error) && (hasRestartRequired(error.details) || hasRestartRequired(error.data));
 
 export function PluginsPage() {
   const { t } = useTranslation();
@@ -74,7 +72,7 @@ export function PluginsPage() {
   const apiBase = useAuthStore((state) => state.apiBase);
   const clearConfigCache = useConfigStore((state) => state.clearCache);
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
 
   const [data, setData] = useState<PluginListResponse | null>(null);
   const [storeLogos, setStoreLogos] = useState<{
@@ -87,7 +85,6 @@ export function PluginsPage() {
   const [editingPlugin, setEditingPlugin] = useState<PluginListEntry | null>(null);
   const [draft, setDraft] = useState<PluginConfigDraft | null>(null);
   const [mutatingID, setMutatingID] = useState('');
-  const [deletingID, setDeletingID] = useState('');
   const [openingConfigID, setOpeningConfigID] = useState('');
   // The switch position a toggle asked for, shown until the backend reports the new state.
   const [pendingToggle, setPendingToggle] = useState<{ id: string; enabled: boolean } | null>(null);
@@ -175,6 +172,11 @@ export function PluginsPage() {
 
   const logoEntries = connected && storeLogos?.apiBase === apiBase ? storeLogos.entries : [];
 
+  const { page, running, missed } = usePluginOperations(
+    useCallback(({ plugins }) => (plugins ? setData(plugins) : void loadPlugins()), [loadPlugins])
+  );
+  const isOperating = running.length > 0;
+
   const pluginStats = useMemo(() => {
     const plugins = data?.plugins ?? [];
     return {
@@ -213,7 +215,7 @@ export function PluginsPage() {
   );
 
   const openConfigSheet = async (plugin: PluginListEntry) => {
-    if (openingConfigID || mutatingID || deletingID) return;
+    if (openingConfigID || mutatingID || isOperating) return;
 
     const requestSeq = configRequestSeq.current + 1;
     configRequestSeq.current = requestSeq;
@@ -248,7 +250,7 @@ export function PluginsPage() {
   };
 
   const closeConfigSheet = () => {
-    if (mutatingID || openingConfigID || deletingID) return;
+    if (mutatingID || openingConfigID || isOperating) return;
     setEditingPlugin(null);
     setDraft(null);
   };
@@ -258,7 +260,7 @@ export function PluginsPage() {
   };
 
   const handleTogglePlugin = async (plugin: PluginListEntry, enabled: boolean) => {
-    if (deletingID) return;
+    if (isOperating) return;
     setMutatingID(plugin.id);
     setPendingToggle({ id: plugin.id, enabled });
     try {
@@ -294,49 +296,52 @@ export function PluginsPage() {
   };
 
   const handleDeletePlugin = (plugin: PluginListEntry) => {
-    if (!connected || mutatingID || openingConfigID || deletingID) return;
+    if (!connected || mutatingID || openingConfigID || isOperating) return;
+    askDelete(plugin);
+  };
 
+  const askDelete = (plugin: PluginListEntry, changed = false) => {
     const name = getPluginTitle(plugin);
+    const question = t('plugin_management.delete_confirm_message', { name, id: plugin.id });
     showConfirmation({
       title: t('plugin_management.delete_confirm_title'),
-      message: t('plugin_management.delete_confirm_message', { name, id: plugin.id }),
+      // One text, because an address inside an element would not be masked.
+      message: changed
+        ? `${t(
+            'plugin_management.changed_ask_again',
+            'This plugin changed after you were asked, so nothing was deleted.'
+          )} ${question}`
+        : question,
       variant: 'danger',
       confirmText: t('plugin_management.delete_plugin'),
       onConfirm: async () => {
-        setDeletingID(plugin.id);
-        setMutatingID(plugin.id);
-        try {
-          const result = await pluginsApi.deletePlugin(plugin.id);
-          clearConfigCache();
-          if (editingPlugin?.id === plugin.id) {
-            setEditingPlugin(null);
-            setDraft(null);
+        const outcome = await deletePlugin(page, plugin);
+        if (outcome.status === 'refused') return;
+        if (outcome.status === 'changed') {
+          if (outcome.now) {
+            askDelete(outcome.now, true);
+            return;
           }
-          await loadPlugins();
-          notifyPluginResourcesChanged();
-          showNotification(t('plugin_management.delete_success'), 'success');
-          if (result.restartRequired) {
-            showNotification(t('plugin_management.delete_restart_required'), 'warning');
-          }
-        } catch (err: unknown) {
-          const restartRequired = hasRestartRequiredError(err);
-          const fallback = restartRequired
-            ? t('plugin_management.delete_restart_required')
-            : t('plugin_management.delete_failed');
           showNotification(
-            `${t('plugin_management.delete_failed')}: ${getErrorMessage(err, fallback)}`,
-            restartRequired ? 'warning' : 'error'
+            t(
+              'plugin_management.not_deleted_changed',
+              '{{name}} changed or was removed after you were asked, so nothing was deleted.',
+              { name }
+            ),
+            'warning'
           );
-        } finally {
-          setDeletingID('');
-          setMutatingID('');
+          return;
+        }
+        if (editingPlugin?.id === plugin.id) {
+          setEditingPlugin(null);
+          setDraft(null);
         }
       },
     });
   };
 
   const handleSaveConfig = async () => {
-    if (!editingPlugin || !draft || openingConfigID || mutatingID || deletingID) return;
+    if (!editingPlugin || !draft || openingConfigID || mutatingID || isOperating) return;
     const { patch, errors } = buildPluginConfigPatch(draft, editingPlugin.configFields, t);
 
     if (Object.keys(errors).length > 0) {
@@ -477,8 +482,8 @@ export function PluginsPage() {
     );
   };
 
-  const actionBusy = Boolean(mutatingID || openingConfigID || deletingID);
-  const canRefresh = connected && !loading && !mutatingID && !deletingID;
+  const actionBusy = Boolean(mutatingID || openingConfigID || isOperating);
+  const canRefresh = connected && !loading && !mutatingID && !isOperating;
 
   const renderPlugin = (plugin: PluginListEntry) => {
     const logo = resolvePluginAsset(getPluginLogo(plugin, logoEntries));
@@ -551,7 +556,9 @@ export function PluginsPage() {
               icon={<IconTrash size={14} />}
               onClick={() => handleDeletePlugin(plugin)}
               disabled={!connected || actionBusy}
-              busy={deletingID === plugin.id}
+              busy={running.some(
+                ({ kind, pluginId }) => kind === 'delete' && pluginId === plugin.id
+              )}
             >
               {t('plugin_management.delete_plugin')}
             </Button>
@@ -577,8 +584,9 @@ export function PluginsPage() {
       heading={t('plugin_management.title')}
       meta={t('plugin_management.description')}
       notice={
-        error || (data && !data.pluginsEnabled) ? (
+        error || missed.length > 0 || (data && !data.pluginsEnabled) ? (
           <div className={styles.notices}>
+            <MissedResults results={missed} />
             {error ? <Callout tone="danger">{mask(error)}</Callout> : null}
             {data && !data.pluginsEnabled ? (
               <Callout tone="warning">{t('plugin_management.global_disabled_hint')}</Callout>

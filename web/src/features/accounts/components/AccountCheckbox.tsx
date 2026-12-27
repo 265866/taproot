@@ -6,11 +6,13 @@ export function AccountCheckbox({
   checked,
   onChange,
   label,
+  disabled = false,
   className,
 }: {
   checked: boolean;
   onChange: () => void;
   label: string;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -21,6 +23,7 @@ export function AccountCheckbox({
         checked={checked}
         onChange={onChange}
         aria-label={label}
+        disabled={disabled}
       />
       <span className={styles.box}>{checked ? <IconCheck size={14} /> : null}</span>
     </label>

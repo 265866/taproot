@@ -7,7 +7,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
-const { act, createElement } = await import('react');
+const { act, createElement, useEffect } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { clearToasts } = await import('pergola');
 const { default: i18n } = await import('@/i18n');
@@ -19,7 +19,9 @@ const { RecentFailures } = await import('@/features/dashboard/components/Lists')
 const { NeedsYou } = await import('@/features/dashboard/components/NeedsYou');
 const { NeedsYouRunsContext, useFixRuns } = await import('@/features/dashboard/hooks/needsYouRuns');
 const { useAttentionFeedStore } = await import('@/stores/useAttentionFeed');
-const { usePrivacyStore } = await import('@/stores');
+const { useAuthStore, usePrivacyStore } = await import('@/stores');
+const { reloadAfterFix, useDashboardData } =
+  await import('@/features/dashboard/hooks/useDashboardData');
 const { DashboardView } = await import('@/features/dashboard/DashboardPage');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { railLayout, reservedHeight, storeReservedHeight } =
@@ -160,9 +162,12 @@ describe('a fix in Needs you', () => {
         : null
     );
   }
+  const AT = new Date(NOW).toISOString();
   /** The feed answers with `items`, and the shell shows the Dashboard or another page. */
   const shell = (page: boolean, items: unknown[] = [backup]) => {
-    act(() => useAttentionFeedStore.setState({ data: normalizeAttention({ items }), error: null }));
+    act(() =>
+      useAttentionFeedStore.setState({ data: normalizeAttention({ items, at: AT }), error: null })
+    );
     return createElement(Shell, { page });
   };
   afterEach(() => {
@@ -463,4 +468,71 @@ describe("the rail's reserved heights", () => {
     localStorage.removeItem(KEY);
     page.unmount();
   });
+});
+
+test('an attention answer without its time keeps the last list, and counts as failed', async () => {
+  const alert = { id: 'backup', title: 'Backup overdue', since: '2026-11-10T12:00:00Z' };
+  const feed = (raw: unknown) =>
+    act(() => useAttentionFeedStore.setState({ data: normalizeAttention(raw), error: null }));
+  let read: { data: { items: unknown[] } | null; error: string | null };
+  function Reader() {
+    const { attention } = useDashboardData();
+    useEffect(() => {
+      read = attention;
+    });
+    return null;
+  }
+  const page = mount();
+  feed({ items: [alert], at: new Date(NOW).toISOString() });
+  page.render(createElement(Reader));
+  expect(read!.data!.items).toHaveLength(1);
+  feed({});
+  expect(read!.data!.items).toHaveLength(1);
+  expect(read!.error).toBe('The server sent an incomplete answer.');
+  feed({ items: [], at: new Date(NOW).toISOString() });
+  expect(read!.data!.items).toHaveLength(0);
+  expect(read!.error).toBeNull();
+  act(() => useAttentionFeedStore.setState({ data: null, error: null }));
+  expect(read!.data).toBeNull();
+  page.unmount();
+});
+
+test('after a fix, only a Dashboard that is on screen reads its data again', async () => {
+  const realAttention = taprootApi.attention;
+  let alerts = 0;
+  taprootApi.attention = async () => {
+    alerts += 1;
+    return normalizeAttention({ items: [], at: new Date(NOW).toISOString() });
+  };
+  let reads = 0;
+  const failing = async () => {
+    reads += 1;
+    throw new Error('not needed');
+  };
+  const api = Object.fromEntries(
+    ['status', 'pools', 'requestsSummary', 'requestsRecent', 'usageEvents', 'accessDevices'].map(
+      (name) => [name, failing]
+    )
+  ) as never;
+  useAuthStore.setState({ connectionStatus: 'connected' });
+  function Reader() {
+    useDashboardData(api);
+    return null;
+  }
+  try {
+    const page = mount();
+    page.render(createElement(Reader));
+    await act(async () => {});
+    const perLoad = reads;
+    expect(perLoad).toBeGreaterThan(3);
+    await act(async () => reloadAfterFix());
+    expect([reads, alerts]).toEqual([perLoad * 2, 1]);
+    page.unmount();
+    await act(async () => reloadAfterFix());
+    expect([reads, alerts]).toEqual([perLoad * 2, 2]);
+  } finally {
+    taprootApi.attention = realAttention;
+    useAuthStore.setState({ connectionStatus: 'disconnected' });
+    act(() => useAttentionFeedStore.setState({ data: null, error: null }));
+  }
 });

@@ -14,6 +14,7 @@ import {
   type Tone,
 } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useNow } from '@/hooks/useNow';
 import { ledgerResetGrantSource } from '@/features/taproot-quota/live/providers/claude/resetGrantCache';
 import {
@@ -59,7 +60,7 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
   const { mask } = useEmailMask();
   const now = useNow();
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
   const [savingSettings, setSavingSettings] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyChoices, setBusyChoices] = useState<ReadonlySet<string>>(new Set());
@@ -140,7 +141,7 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
   const changeChoice = async (key: string, updates: ResetChoiceUpdate[]) => {
     setBusyChoices((current) => new Set(current).add(key));
     try {
-      for (const update of updates) await data.saveChoice(update);
+      await data.saveChoices(updates);
     } catch (error: unknown) {
       notifyFailure(error);
     } finally {

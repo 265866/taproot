@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { isSameAccount } from '../src/features/authFiles/accountIdentity';
+import { isStatusAnswer } from '../src/features/authFiles/answers';
 import { getAuthFileRefreshKey } from '../src/features/authFiles/manualRefresh';
 
 const source = readFileSync('src/features/authFiles/hooks/useAuthFilesData.ts', 'utf8');
@@ -17,16 +19,26 @@ function harness() {
   let deselections = 0;
   const requests: {
     args: unknown[];
-    resolve: (v: { disabled: boolean }) => void;
+    resolve: (v: { status: string; disabled: boolean }) => void;
     reject: (e: Error) => void;
   }[] = [];
   const env = {
     files: original,
     getAuthFileRefreshKey,
+    // Which account a name holds is checked in accountIdentityDom.test.ts.
+    recheck: async () => ({ same: true }),
+    notifyChanged: () => {},
+    readBack: async () => null,
+    unconfirmed: 'unconfirmed',
+    isStatusAnswer,
+    notifySomeChanged: () => {},
+    isStillListed: () => true,
+    isSameAccount,
+    heldRef: { current: new Set<string>() },
     apiClient: { getConnectionRevision: () => revision },
     authFilesApi: {
       setStatus: (...args: unknown[]) =>
-        new Promise<{ disabled: boolean }>((resolve, reject) =>
+        new Promise<{ status: string; disabled: boolean }>((resolve, reject) =>
           requests.push({ args, resolve, reject })
         ),
     },
@@ -78,6 +90,9 @@ function harness() {
   };
 }
 
+/** Lets the check before a request finish. */
+const checked = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('auth file status identity', () => {
   test('status API sends optional auth_index without changing name-only requests', () => {
     const apiSource = readFileSync('src/services/api/authFiles.ts', 'utf8');
@@ -101,6 +116,7 @@ describe('auth file status identity', () => {
     const h = harness();
     const pending = h.toggle(h.original[0], false);
     await h.toggle(h.original[0], false);
+    await checked();
     expect(h.requests.map((r) => r.args)).toEqual([['shared.json', true, 'a']]);
     h.requests[0].reject(new Error('failed'));
     await pending;
@@ -112,11 +128,12 @@ describe('auth file status identity', () => {
     const pending = h.batch(['shared.json', 'shared.json'], true);
     await h.toggle(h.original[1], false);
     await h.batch(['shared.json'], true);
+    await checked();
     expect(h.requests.map((r) => r.args)).toEqual([
       ['shared.json', false, 'a'],
       ['shared.json', false, 'b'],
     ]);
-    h.requests[0].resolve({ disabled: false });
+    h.requests[0].resolve({ status: 'ok', disabled: false });
     h.requests[1].reject(new Error('failed'));
     await pending;
     expect(h.files.map((f) => f.disabled)).toEqual([false, true]);
@@ -127,8 +144,9 @@ describe('auth file status identity', () => {
     const h = harness();
     const pending = h.toggle(h.original[0], false);
     await h.batch(['shared.json'], true);
+    await checked();
     expect(h.requests).toHaveLength(1);
-    h.requests[0].resolve({ disabled: true });
+    h.requests[0].resolve({ status: 'ok', disabled: true });
     await pending;
   });
 
@@ -136,16 +154,18 @@ describe('auth file status identity', () => {
     test(`stale ${batch ? 'batch' : 'single'} completion cannot mutate a new connection`, async () => {
       const h = harness();
       const pending = batch ? h.batch(['shared.json'], false) : h.toggle(h.original[0], false);
+      await checked();
       h.switchConnection();
       const fresh = h.toggle(h.original[0], false);
+      await checked();
       h.requests[0].reject(new Error('old connection'));
-      if (batch) h.requests[1].resolve({ disabled: true });
+      if (batch) h.requests[1].resolve({ status: 'ok', disabled: true });
       await pending;
       expect(h.notifications).toBe(0);
       expect(h.deselections).toBe(0);
       await h.toggle(h.original[0], false);
       expect(h.requests).toHaveLength(batch ? 3 : 2);
-      h.requests.at(-1)!.resolve({ disabled: false });
+      h.requests.at(-1)!.resolve({ status: 'ok', disabled: false });
       await fresh;
       expect(h.files.map((f) => f.disabled)).toEqual([false, true]);
     });

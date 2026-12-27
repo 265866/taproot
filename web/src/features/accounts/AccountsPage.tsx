@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, type BlockerFunction } from 'react-router-dom';
 import {
   Button,
   Callout,
@@ -16,6 +16,7 @@ import { readAccountsLink, withoutAccountsLink } from '@/router/deepLinks';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { invalidateAuthFileDerivedCaches } from '@/features/authFiles/cacheInvalidation';
+import { isSameAccount } from '@/features/authFiles/accountIdentity';
 import { AuthFileRefreshResults } from '@/features/authFiles/components/AuthFileRefreshResults';
 import { BatchActionBar } from '@/features/authFiles/components/BatchActionBar';
 import {
@@ -29,6 +30,7 @@ import { useAuthFilesModels } from '@/features/authFiles/hooks/useAuthFilesModel
 import { useAuthFilesPrefixProxyEditor } from '@/features/authFiles/hooks/useAuthFilesPrefixProxyEditor';
 import { useAuthFilesStatusBarCache } from '@/features/authFiles/hooks/useAuthFilesStatusBarCache';
 import { getAuthFileRefreshKey } from '@/features/authFiles/manualRefresh';
+import { readWhileShown } from '@/features/authFiles/readWhileShown';
 import { Ledger } from '@/features/taproot-quota/components/Ledger';
 import { ProviderCard } from '@/features/taproot-quota/components/ProviderCard';
 import type { ChartView } from '@/features/taproot-quota/model/chart';
@@ -42,14 +44,16 @@ import {
 } from '@/features/taproot-quota/model/poolView';
 import { defaultRange, type DateRange } from '@/features/taproot-quota/model/range';
 import { useQuotaData } from '@/features/taproot-quota/useQuotaData';
+import { ledgerResetGrantSource } from '@/features/taproot-quota/live/providers/claude/resetGrantCache';
 import { REFRESHABLE_PROVIDERS, useQuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
-import { useInterval } from '@/hooks/useInterval';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNow } from '@/hooks/useNow';
 import { ROUTES } from '@/router/routes';
 import { useAuthStore, useNotificationStore, useThemeStore } from '@/stores';
+import type { QuotaAccount } from '@/features/taproot-quota/model/fromApi';
 import type { AuthFileItem } from '@/types';
 import { copyToClipboard } from '@/utils/clipboard';
 import { statusBarDataFromRecentRequests } from '@/utils/recentRequests';
@@ -127,9 +131,21 @@ export function AccountsPage() {
     (names?: string[]) => invalidateAuthFileDerivedCaches(models.invalidateModels, names),
     [models.invalidateModels]
   );
-  const fileActions = useAuthFilesData({ onFilesMutated: invalidateDerivedCaches });
+  // Models, live quota and resets are kept by file name or index, which the new account shares.
+  const forgetReplaced = useCallback(
+    (before: AuthFileItem[]) => {
+      invalidateDerivedCaches(before.map((file) => file.name));
+      for (const file of before) ledgerResetGrantSource.invalidate(fileAccountKey(file));
+    },
+    [invalidateDerivedCaches]
+  );
+  const fileActions = useAuthFilesData({
+    onFilesMutated: invalidateDerivedCaches,
+    onAccountsReplaced: forgetReplaced,
+  });
   const {
     files,
+    heldNames,
     loadFiles,
     loading: filesLoading,
     error: filesError,
@@ -166,10 +182,13 @@ export function AccountsPage() {
   } = fileActions;
   const loadFilesInBackground = useCallback(() => loadFiles({ background: true }), [loadFiles]);
   const disableControls = connectionStatus !== 'connected' || refreshingAllCredentials;
+  // What to do once the settings are saved; it needs the guard below, which needs the editor.
+  const savedRef = useRef(() => {});
   const editor = useAuthFilesPrefixProxyEditor({
     disableControls,
     loadFiles: loadFilesInBackground,
     onFilesMutated: invalidateDerivedCaches,
+    onSaved: () => savedRef.current(),
   });
   const statusBarCache = useAuthFilesStatusBarCache(files);
 
@@ -178,13 +197,12 @@ export function AccountsPage() {
   const firstLoadRef = useRef(true);
   useEffect(() => {
     if (!isCurrentLayer) return;
-    void loadFiles(firstLoadRef.current ? undefined : { background: true });
-    firstLoadRef.current = false;
+    return readWhileShown(() => {
+      const first = firstLoadRef.current;
+      firstLoadRef.current = false;
+      return loadFiles(first ? undefined : { background: true });
+    }, FILES_REFRESH_MS);
   }, [isCurrentLayer, loadFiles]);
-  useInterval(
-    () => void loadFilesInBackground().catch(() => {}),
-    isCurrentLayer ? FILES_REFRESH_MS : null
-  );
 
   // Upload and delete update the list themselves; a finished sign-in does not.
   const reloadAfterSignIn = useCallback(() => {
@@ -286,21 +304,6 @@ export function AccountsPage() {
     [showNotification, t]
   );
 
-  const openManage = (key: string) => {
-    setManageKey(key);
-    setManageOpen(true);
-  };
-
-  // `?manage=<auth index>`, as the Resets page links: open that account's sheet once. An account
-  // that isn't there closes it again through `managedGone`.
-  const manageLink = readAccountsLink(searchParams).manage;
-  useEffect(() => {
-    if (!manageLink) return;
-    setManageKey(manageLink);
-    setManageOpen(true);
-    clearDeepLink();
-  }, [clearDeepLink, manageLink]);
-
   const tabFilter = activeTab === 'all' ? 'all' : normalizeProviderKey(activeTab);
   const scope = activeTab === 'all' ? null : getTypeLabel(t, activeTab);
   const deleteMatching = (problemOnly: boolean, disabledOnly: boolean) =>
@@ -382,14 +385,83 @@ export function AccountsPage() {
 
   /* ---------- the managed account ---------- */
 
-  const managed = manageKey ? (allAccounts.find((a) => a.authIndex === manageKey) ?? null) : null;
-  const managedFile = manageKey ? fileByKey.get(manageKey) : undefined;
+  const listed = manageKey ? (allAccounts.find((a) => a.authIndex === manageKey) ?? null) : null;
+  const listedFile = manageKey ? fileByKey.get(manageKey) : undefined;
+
+  // Unsaved settings stay with the account they were typed for. While it is gone, or another one has
+  // its place, Manage shows it as it was last seen; if it comes back, they can be saved again.
+  const [seen, setSeen] = useState<{
+    key: string;
+    account: QuotaAccount;
+    file: AuthFileItem | undefined;
+  } | null>(null);
+  const { prefixProxyEditor: draft, prefixProxyDirty, closePrefixProxyEditor } = editor;
+  const opened = seen?.key === manageKey ? seen : null;
+  const hasDraft = manageOpen && prefixProxyDirty && draft?.fileName === opened?.file?.name;
+  const replaced = Boolean(opened?.file && listedFile && !isSameAccount(opened.file, listedFile));
+  const orphaned = hasDraft && (!listed || !listedFile || replaced);
+  if (
+    manageKey &&
+    listed &&
+    !replaced &&
+    (opened?.account !== listed || opened.file !== listedFile)
+  ) {
+    setSeen({ key: manageKey, account: listed, file: listedFile });
+  }
+  // Without a draft, Manage closes when another account takes the file: nothing in it is about that.
+  const managed = orphaned ? (opened?.account ?? null) : replaced ? null : listed;
+  const managedFile = orphaned ? opened?.file : listedFile;
   const sheetOpen = manageOpen && managed !== null;
+
+  const openManage = (key: string) => {
+    setSeen(null);
+    setManageKey(key);
+    setManageOpen(true);
+  };
+
+  // `?manage=<auth index>`, as the Resets page links: open that account's sheet once. An account
+  // that isn't there closes it again through `managedGone`. The guard below has asked about a draft,
+  // so the one of another account goes.
+  const manageLink = readAccountsLink(searchParams).manage;
+  const opensAnother = orphaned || manageLink !== manageKey;
+  const handledLink = useRef<string | null>(null);
+  useEffect(() => {
+    const isHandled = handledLink.current === (manageLink ?? null);
+    handledLink.current = manageLink ?? null;
+    if (!manageLink || isHandled) return;
+    if (opensAnother) {
+      closePrefixProxyEditor();
+      setSeen(null);
+    }
+    setManageKey(manageLink);
+    setManageOpen(true);
+    clearDeepLink();
+  }, [clearDeepLink, closePrefixProxyEditor, manageLink, opensAnother]);
+
+  const shouldBlock = useCallback<BlockerFunction>(
+    ({ currentLocation, nextLocation }) => {
+      if (!hasDraft) return false;
+      if (currentLocation.pathname !== nextLocation.pathname) return true;
+      // A link to another account's Manage takes the place of the one that is open.
+      const { manage } = readAccountsLink(new URLSearchParams(nextLocation.search));
+      return Boolean(manage) && (orphaned || manage !== manageKey);
+    },
+    [hasDraft, manageKey, orphaned]
+  );
+  const unsavedDialog = useMemo(
+    () => ({
+      title: t('auth_files.unsaved_changes.title'),
+      message: t('auth_files.unsaved_changes.message'),
+      confirmText: t('auth_files.unsaved_changes.discard'),
+      cancelText: t('auth_files.unsaved_changes.keepEditing'),
+    }),
+    [t]
+  );
+  const { leaveAfterSave } = useUnsavedChangesGuard({ shouldBlock, dialog: unsavedDialog });
 
   // An account that disappears while managed (deleted from the sheet, or elsewhere) closes the
   // sheet for good: the same credential uploaded again must not reopen it. Its Manage button is
   // gone too, so focus moves to the page title.
-  const { closePrefixProxyEditor } = editor;
   const { closeModels } = models;
   const managedGone = manageKey !== null && managed === null && filesLoaded;
   useEffect(() => {
@@ -398,10 +470,17 @@ export function AccountsPage() {
     closeModels();
     setManageOpen(false);
     setManageKey(null);
-    titleTakesFocus.current = true;
-  }, [closeModels, closePrefixProxyEditor, managedGone]);
+    setSeen(null);
+    titleTakesFocus.current = manageOpen;
+  }, [closeModels, closePrefixProxyEditor, managedGone, manageOpen]);
   // The question that deleted it holds the focus until it has closed.
   const asking = useNotificationStore((state) => state.confirmation.isOpen);
+  // Someone who is being asked about leaving goes there: nothing is left to discard.
+  useEffect(() => {
+    savedRef.current = () => {
+      if (asking) leaveAfterSave(() => {});
+    };
+  }, [asking, leaveAfterSave]);
   useEffect(() => {
     if (asking || !titleTakesFocus.current) return;
     titleTakesFocus.current = false;
@@ -565,6 +644,7 @@ export function AccountsPage() {
                         className={styles.select}
                         checked={selectedFiles.has(file.name)}
                         onChange={() => toggleSelect(file.name)}
+                        disabled={heldNames.has(file.name)}
                         label={t('accounts.select', { name: accountName(row, showEmails) })}
                       />
                     ) : null
@@ -572,6 +652,7 @@ export function AccountsPage() {
             }
             renderTrailing={(row, file) => {
               const name = accountName(row, showEmails);
+              const held = Boolean(file && heldNames.has(file.name));
               const busy = file
                 ? statusUpdating[getAuthFileRefreshKey(file)] === true ||
                   manualRefreshing[getAuthFileRefreshKey(file)] === true
@@ -583,7 +664,8 @@ export function AccountsPage() {
                   statusMessage={file ? mask(getAuthFileStatusMessage(file)) : ''}
                   statusData={statusDataFor(file)}
                   enabled={file && !isRuntimeOnlyAuthFile(file) ? !file.disabled : null}
-                  toggleDisabled={disableControls || busy}
+                  held={held}
+                  toggleDisabled={disableControls || busy || held}
                   onToggle={(enabled) => file && void handleStatusToggle(file, enabled)}
                   onManage={() => openManage(row.authIndex)}
                 />
@@ -598,6 +680,7 @@ export function AccountsPage() {
         account={managed}
         file={managedFile}
         liveEntry={manageKey ? liveByAuthIndex.get(manageKey) : undefined}
+        orphaned={orphaned}
         now={now}
         disableControls={disableControls}
         statusData={statusDataFor(managedFile)}

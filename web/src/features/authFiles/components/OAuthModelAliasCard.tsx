@@ -23,7 +23,7 @@ export type OAuthModelAliasCardProps = {
   disableControls: boolean;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
-  onRetry: () => void | Promise<void>;
+  onRetry: () => unknown;
   onAdd: () => void;
   onEditProvider: (provider?: string) => void;
   onDeleteProvider: (provider: string) => void;

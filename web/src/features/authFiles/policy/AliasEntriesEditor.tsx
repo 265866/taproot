@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   TextField,
 } from 'pergola';
 import type { CredentialAliasDraft } from '@/services/api/authFilePolicyAdapter';
+import { useMaskedField } from '../hooks/useMaskedField';
 import styles from './AliasEntriesEditor.module.scss';
 
 const COLLAPSED_LIMIT = 10;
@@ -33,6 +34,8 @@ export function AliasEntriesEditor({
   onRemove,
 }: AliasEntriesEditorProps) {
   const { t } = useTranslation();
+  const { shown, hides, hint } = useMaskedField();
+  const hintId = useId();
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -58,13 +61,17 @@ export function AliasEntriesEditor({
     <div className={styles.editor}>
       {visible.map((entry, idx) => {
         const expanded = expandedIdx === idx;
+        const alias = entry.alias ?? '';
+        const locked = hides(entry.name) || hides(alias);
+        const describedBy = (value: string) => (hides(value) ? `${hintId}-${idx}` : undefined);
         return (
           <div key={idx} className={styles.entry}>
             <div className={styles.row}>
               <TextField
                 placeholder={t(`${key}.model_name`)}
                 aria-label={t(`${key}.model_name`)}
-                value={entry.name}
+                {...shown(entry.name)}
+                aria-describedby={describedBy(entry.name)}
                 onValueChange={(name) => onUpdate(idx, { name })}
                 disabled={disabled}
               />
@@ -72,7 +79,8 @@ export function AliasEntriesEditor({
                 placeholder={t('auth_files.policy_alias_name')}
                 aria-label={t('auth_files.policy_alias_name')}
                 required
-                value={entry.alias ?? ''}
+                {...shown(alias)}
+                aria-describedby={describedBy(alias)}
                 onValueChange={(alias) => onUpdate(idx, { alias })}
                 disabled={disabled}
               />
@@ -93,11 +101,19 @@ export function AliasEntriesEditor({
                 />
               </div>
             </div>
+            {locked ? (
+              <p id={`${hintId}-${idx}`} className={styles.hint}>
+                {t('common.email_hidden_field')}
+              </p>
+            ) : null}
             {expanded ? (
               <div className={styles.details}>
-                <FormField label={t('auth_files.policy_alias_display_name')}>
+                <FormField
+                  label={t('auth_files.policy_alias_display_name')}
+                  hint={hint(entry.displayName ?? '')}
+                >
                   <TextField
-                    value={entry.displayName ?? ''}
+                    {...shown(entry.displayName ?? '')}
                     disabled={disabled}
                     onValueChange={(displayName) => onUpdate(idx, { displayName })}
                   />

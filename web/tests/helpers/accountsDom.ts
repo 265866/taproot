@@ -13,6 +13,13 @@ const src = (path: string) => join(import.meta.dir, '../../src', path);
 mock.module(src('features/taproot-quota/live/components/QuotaBody.module.scss'), () => ({
   default: new Proxy({}, { get: (_, key) => String(key) }),
 }));
+// It animates only what a real browser lays out; here each animation has ended at once.
+mock.module('motion/mini', () => ({
+  animate: (_: unknown, __: unknown, options?: { onComplete?: () => void }) => {
+    options?.onComplete?.();
+    return { stop: () => {} };
+  },
+}));
 // The static Accounts tests replace these for the whole run; here they are the real ones.
 const realFiles = await import('../../src/features/authFiles/hooks/useAuthFilesData.ts?real');
 const realQuota = await import('../../src/features/taproot-quota/useQuotaData.ts?real');
@@ -62,6 +69,10 @@ type Answer = unknown | Promise<unknown>;
 /** The server: the credentials it lists, the content it hands out, and what each write answers. */
 export const server = {
   files: [] as ServerFile[],
+  /** The accounts that taproot knows; it learns of a changed file later than the list does. */
+  quota: [] as object[],
+  /** Their quota windows. */
+  windows: [] as object[],
   /** What a download of a name gives. */
   content: {} as Record<string, unknown>,
   sent: [] as Sent[],
@@ -122,8 +133,12 @@ const stubClient = (client: typeof apiClient) => [
 const stubAll = () => [
   ...stubClient(apiClient),
   ...stubClient(Object.getPrototypeOf(apiClient) as typeof apiClient),
-  spyOn(taprootApi, 'accounts').mockImplementation(async () => ({ accounts: [] }) as never),
-  spyOn(taprootApi, 'quotaCurrent').mockImplementation(async () => ({ accounts: [] }) as never),
+  spyOn(taprootApi, 'accounts').mockImplementation(
+    async () => ({ accounts: server.quota }) as never
+  ),
+  spyOn(taprootApi, 'quotaCurrent').mockImplementation(
+    async () => ({ accounts: server.windows }) as never
+  ),
   spyOn(taprootApi, 'quotaSeries').mockImplementation(async () => ({ series: [] }) as never),
 ];
 
@@ -138,9 +153,10 @@ export const settle = (ms = 0) =>
   });
 
 /** Opens Accounts, with System before it in the history. */
-export async function openAccounts(files: ServerFile[], path = '/accounts') {
+export async function openAccounts(files: ServerFile[], path = '/accounts', quota = false) {
   await i18n.changeLanguage('en');
   Object.assign(server, { files, content: {}, sent: [], on: null });
+  if (!quota) Object.assign(server, { quota: [], windows: [] });
   useAuthStore.setState({ connectionStatus: 'connected' });
   usePrivacyStore.setState({ showEmails: false });
   const page = createElement(AccountsPage);
@@ -174,7 +190,9 @@ export async function close() {
   root = host = null;
   act(() => {
     clearToasts();
-    useNotificationStore.setState({ confirmation: { id: 0, isOpen: false, options: null } });
+    useNotificationStore.setState({
+      confirmation: { id: 0, isOpen: false, answered: false, options: null },
+    });
   });
 }
 let spies: ReturnType<typeof stubAll> = [];
@@ -187,6 +205,12 @@ export function setup() {
 }
 export function dispose() {
   for (const spy of spies) spy.mockRestore();
+  // A restored spy leaves the class's method on the client, where a later file's stub of the class is missed.
+  const own = apiClient as unknown as Record<string, unknown>;
+  for (const name of Object.getOwnPropertyNames(own)) {
+    if (typeof own[name] === 'function' && own[name] === Object.getPrototypeOf(apiClient)[name])
+      delete own[name];
+  }
   delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
   GlobalRegistrator.unregister();
 }
@@ -234,3 +258,9 @@ export const key = (name: string, target: EventTarget = document.activeElement ?
   });
 export const toasts = () =>
   [...document.querySelectorAll('.pg-toast')].map((el) => el.textContent ?? '').join(' | ');
+/** Refresh All, as the shell's button does it. */
+export async function refresh() {
+  const { triggerHeaderRefresh } = await import('../../src/hooks/useHeaderRefresh');
+  await act(async () => void (await triggerHeaderRefresh()));
+  await settle();
+}

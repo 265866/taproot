@@ -131,6 +131,7 @@ const renderSheet = async (
           account,
           file,
           liveEntry: overrides.liveEntry,
+          orphaned: false,
           now: NOW,
           disableControls: false,
           statusData: null,
