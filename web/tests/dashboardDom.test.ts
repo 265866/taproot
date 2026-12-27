@@ -223,6 +223,26 @@ describe('a fix in Needs you', () => {
     page.unmount();
   });
 
+  test('masks what it announced too, as the switch says now', async () => {
+    const calls = held();
+    const page = mount();
+    const show = () => act(() => usePrivacyStore.getState().toggleShowEmails());
+    show();
+    page.render(shell(true));
+    await click(button(page.container));
+    await act(async () => calls[0].fail(new Error('disk of alice@example.com is full')));
+    const said = () => page.container.querySelector('[role="status"].pg-sr-only')!.textContent;
+    expect(said()).toContain('alice@example.com');
+    show();
+    expect(page.container.innerHTML).not.toContain('alice@example.com');
+    expect(page.container.textContent).toContain('is full');
+    // Turned on again, the row shows the address, and nothing is announced a second time.
+    show();
+    expect(page.container.textContent).toContain('disk of alice@example.com is full');
+    expect(said()).toBe('');
+    page.unmount();
+  });
+
   test('goes on while the user is on another page, and a toast says how it ended', async () => {
     const calls = held();
     const page = mount();
