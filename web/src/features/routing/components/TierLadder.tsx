@@ -11,6 +11,8 @@ import type {
 } from '@/types/routing';
 import { activeCooldownSeconds, canStepMember, tierIndexOf } from '../logic';
 import { useDragAutoScroll } from '../useDragAutoScroll';
+import type { DraftConflict } from '../draft';
+import { DraftConflictNote } from './DraftConflictNote';
 import { MemberCard } from './MemberCard';
 import styles from '../RoutingPage.module.scss';
 
@@ -39,6 +41,10 @@ export interface TierLadderProps {
   onMove: (key: string, target: RoutingDropTarget) => void;
   onStep: (key: string, direction: 'up' | 'down') => void;
   onEditWeights: (key: string) => void;
+  conflicts?: readonly DraftConflict[];
+  /** Tells one credential from another that takes over its file. */
+  identityOf?: (key: string) => string;
+  onKeep?: (key: string) => void;
 }
 
 const sameTarget = (left: RoutingDropTarget | null, right: RoutingDropTarget) =>
@@ -60,9 +66,14 @@ export function TierLadder({
   onMove,
   onStep,
   onEditWeights,
+  conflicts = [],
+  identityOf = (key) => key,
+  onKeep = () => {},
 }: TierLadderProps) {
   const { t } = useTranslation();
-  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ key: string; identity: string } | null>(null);
+  // The board may be read again during a drag, and the file may hold another account then.
+  const dragKey = drag && identityOf(drag.key) === drag.identity ? drag.key : null;
   const [hover, setHover] = useState<RoutingDropTarget | null>(null);
   const ladderRef = useRef<HTMLOListElement>(null);
   useDragAutoScroll(dragKey !== null, ladderRef);
@@ -92,13 +103,13 @@ export function TierLadder({
     onDrop: (event: DragEvent<HTMLElement>) => {
       event.preventDefault();
       if (dragKey && isValidTarget(target)) onMove(dragKey, target);
-      setDragKey(null);
+      setDrag(null);
       setHover(null);
     },
   });
 
   const endDrag = () => {
-    setDragKey(null);
+    setDrag(null);
     setHover(null);
   };
 
@@ -203,13 +214,23 @@ export function TierLadder({
                     canMoveUp={!member.locked && canStepMember(tiers, member.key, 'up')}
                     canMoveDown={!member.locked && canStepMember(tiers, member.key, 'down')}
                     dragging={dragKey === member.key}
-                    onDragStart={setDragKey}
+                    onDragStart={(key) => setDrag({ key, identity: identityOf(key) })}
                     onDragEnd={endDrag}
                     onStep={onStep}
                     onEditWeights={onEditWeights}
                   />
                 ))}
               </div>
+              {conflicts
+                .filter(
+                  ({ memberKey, reason }) =>
+                    reason !== 'gone' && tier.memberKeys.includes(memberKey)
+                )
+                .map((conflict) => (
+                  <div key={conflict.memberKey} className={styles.conflict}>
+                    <DraftConflictNote conflict={conflict} onKeep={onKeep} />
+                  </div>
+                ))}
             </li>
           </Fragment>
         );

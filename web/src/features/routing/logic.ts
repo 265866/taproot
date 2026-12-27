@@ -324,58 +324,6 @@ export function buildRoutingPlan(board: RoutingBoard, draft: RoutingDraft): Rout
   return { changes, priorities, weights, settings };
 }
 
-/** The board after some of a plan's writes: those of the member keys, and 'settings', in `applied`. */
-export function boardAfterWrites(
-  board: RoutingBoard,
-  plan: RoutingPlan,
-  applied: readonly string[]
-): RoutingBoard {
-  const written = new Set(applied);
-  return {
-    ...board,
-    members: board.members.map((member) => {
-      if (!written.has(member.key)) return member;
-      const weights = plan.weights[member.key];
-      return {
-        ...member,
-        priority: plan.priorities[member.key] ?? member.priority,
-        weights: weights
-          ? member.weights.map((slot, index) => ({ ...slot, weight: weights[index] ?? null }))
-          : member.weights,
-      };
-    }),
-    settings: written.has('settings') ? { ...board.settings, ...plan.settings } : board.settings,
-  };
-}
-
-/**
- * Carries a draft over to a board that was read again: what the draft changed stays changed, and
- * everything else is as the new board says. The moves always fit between locked priorities, because
- * each keeps the whole number it was given.
- */
-export function rebaseDraft(
-  board: RoutingBoard,
-  draft: RoutingDraft,
-  next: RoutingBoard
-): RoutingDraft {
-  const plan = buildRoutingPlan(board, draft);
-  const slotOf = (memberKey: string, index: number) => `${memberKey}\n${index}`;
-  const weights = new Map(
-    plan.changes.flatMap((change) =>
-      change.kind === 'weight' ? [[slotOf(change.memberKey, change.index), change.to] as const] : []
-    )
-  );
-  const members = next.members.map((member) => ({
-    ...member,
-    priority: member.locked ? member.priority : (plan.priorities[member.key] ?? member.priority),
-    weights: member.weights.map((slot, index) => {
-      const weight = weights.get(slotOf(member.key, index));
-      return weight === undefined ? slot : { ...slot, weight };
-    }),
-  }));
-  return draftFromBoard({ members, settings: { ...next.settings, ...plan.settings } });
-}
-
 /* ---------------------------------------------------------------------------------------------
  * Models and preview
  * ------------------------------------------------------------------------------------------- */
