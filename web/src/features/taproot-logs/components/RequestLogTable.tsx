@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -33,6 +33,17 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
   second: '2-digit',
 });
+
+/** Opens a row, except one that is only waiting to be replaced: it is not of these filters. */
+function RowLink({ to, children }: { to: string | null; children: ReactNode }) {
+  return to === null ? (
+    <span>{children}</span>
+  ) : (
+    <Link className="pg-cover" to={to} state={DETAIL_STATE}>
+      {children}
+    </Link>
+  );
+}
 
 export function RequestLogTable({
   rows,
@@ -110,9 +121,9 @@ export function RequestLogTable({
         card: { line: 1, side: 'full' },
         cell: (row) => (
           <span className={styles.request}>
-            <Link className="pg-cover" to={detailHref(row.requestId)} state={DETAIL_STATE}>
+            <RowLink to={stale ? null : detailHref(row.requestId)}>
               <span className={styles.method}>{row.method}</span> {mask(row.path)}
-            </Link>
+            </RowLink>
             {row.streaming && <Badge outline>{t('taproot_logs.flags.stream')}</Badge>}
             {row.errorOnly && <Badge outline>{t('taproot_logs.flags.error_only')}</Badge>}
             {row.dropped && <Badge outline>{t('taproot_logs.flags.dropped')}</Badge>}
@@ -168,7 +179,7 @@ export function RequestLogTable({
         cell: (row) => formatBytes(row.requestBytes + row.responseBytes),
       },
     ],
-    [t, mask, accountLabel, detailHref]
+    [t, mask, accountLabel, detailHref, stale]
   );
 
   return (
@@ -182,8 +193,9 @@ export function RequestLogTable({
         stale={stale}
         cardsBelow={720}
       />
+      {/* How many there are, and where they go on, is about the filters before. */}
       <div ref={sentinel} className={styles.footer}>
-        {hasMore ? (
+        {stale ? null : hasMore ? (
           <>
             {error && (
               <span className={styles.error} role="alert">

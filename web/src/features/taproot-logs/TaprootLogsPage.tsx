@@ -223,7 +223,7 @@ function RequestLogsView({
           {mask(t('taproot_logs.list.load_failed', { message: logs.error }))}
         </Callout>
       )}
-      {!logs.loaded ? (
+      {!logs.loaded || (logs.stale && logs.rows.length === 0) ? (
         <>
           <span className="visually-hidden" role="status">
             {t('taproot_logs.list.loading')}
@@ -242,7 +242,7 @@ function RequestLogsView({
             rows={logs.rows}
             detailHref={detailHref}
             accountLabel={accountLabel}
-            hasMore={!!logs.nextCursor}
+            hasMore={!!logs.nextCursor && !logs.stale}
             loading={logs.loading}
             stale={logs.stale}
             error={logs.moreError}
