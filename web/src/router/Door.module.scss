@@ -9,6 +9,11 @@
   }
 }
 
+// Pergola sets a paragraph close under the title. A field or a button needs the usual space.
+.door > :first-child:not(p) {
+  margin-top: var(--pg-space-2);
+}
+
 .connecting {
   display: flex;
   align-items: center;

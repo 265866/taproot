@@ -23,7 +23,7 @@ export function Door({
   return (
     <div role={role}>
       <SignInScreen brand={{ name, mark: <TaprootMark /> }} title={title} documentTitle={name}>
-        <div className={styles.body}>{children}</div>
+        <div className={`${styles.body} ${styles.door}`}>{children}</div>
       </SignInScreen>
     </div>
   );
