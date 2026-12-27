@@ -50,6 +50,64 @@ describe('a field with an error', () => {
   });
 });
 
+describe('settings that somebody else has changed since Manage read them', () => {
+  const OLD = { prefix: 'old', note: 'mine', priority: 3, headers: { 'X-One': '1', 'X-Two': '2' } };
+  const store = (content: Record<string, unknown>) => {
+    server.content[CLAUDE.name] = { type: 'claude', email: CLAUDE.email, ...content };
+  };
+  const shown = () =>
+    [...document.querySelectorAll('.pg-callout')].map((el) => el.textContent).join(' ');
+
+  test('are shown before a save replaces them, and nothing else goes along', async () => {
+    await advanced(OLD);
+    await type(field(/^Prefix/), 'typed');
+    await type(field(/headers/i), '{"X-One":"typed","X-Two":"2"}');
+    // The note is only somebody else's change, so it is neither shown nor sent.
+    store({ ...OLD, prefix: 'of dana', note: 'theirs', headers: { 'X-Two': 'two' } });
+    await press(button('Save'));
+    expect(server.writes()).toEqual([]);
+    expect(page.toasts()).toContain('nothing was saved');
+    expect(shown()).toContain('Saving replaces what they saved: prefix: of dana');
+    expect(shown()).toContain('headers.X-One: —');
+    expect(shown()).not.toContain('X-Two');
+    expect(shown()).not.toContain('note');
+    expect(field(/^Prefix/).value).toBe('typed');
+    await press(button('Save'));
+    expect(server.writes().map(({ body }) => body)).toEqual([
+      { name: CLAUDE.name, prefix: 'typed', headers: { 'X-One': 'typed' } },
+    ]);
+  });
+
+  test('to the same value are no reason to ask, and neither are other fields', async () => {
+    await advanced(OLD);
+    await type(field(/^Priority/), '7');
+    store({ ...OLD, prefix: 'theirs', priority: 7 });
+    await press(button('Save'));
+    expect(server.writes().map(({ body }) => body)).toEqual([{ name: CLAUDE.name, priority: 7 }]);
+  });
+
+  test('that cannot be read stop the save, and what was typed stays', async () => {
+    await advanced(OLD);
+    await type(field(/^Prefix/), 'typed');
+    server.on = ({ path }) =>
+      path === '/credentials/download' ? Promise.reject(new TypeError('Network Error')) : undefined;
+    await press(button('Save'));
+    expect(server.writes()).toEqual([]);
+    expect(page.toasts()).toContain('Network Error');
+    expect(field(/^Prefix/).value).toBe('typed');
+  });
+
+  test('a save whose answer is lost is not called a failure or a success', async () => {
+    await advanced(OLD);
+    await type(field(/^Prefix/), 'typed');
+    server.on = ({ method }) =>
+      method === 'PATCH' ? Promise.reject(new TypeError('Network Error')) : undefined;
+    await press(button('Save'));
+    expect(page.toasts()).toContain('did not confirm it. Your changes are still here');
+    expect(field(/^Prefix/).value).toBe('typed');
+  });
+});
+
 describe('closing Manage with a draft', () => {
   const ways: [string, () => Promise<void>][] = [
     ['Escape', () => key('Escape')],

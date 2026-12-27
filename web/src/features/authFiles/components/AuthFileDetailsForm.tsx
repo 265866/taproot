@@ -43,6 +43,13 @@ export type AuthFileDetailsFormProps = {
   onChange: (field: PrefixProxyEditorField, value: PrefixProxyEditorFieldValue) => void;
 };
 
+const textOf = (value: unknown): string =>
+  value === undefined || value === ''
+    ? '—'
+    : typeof value === 'string'
+      ? value
+      : JSON.stringify(value);
+
 /** A credential's raw details and its editable fields: prefix, proxy, routing, and policy. */
 export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   const { t } = useTranslation();
@@ -143,6 +150,15 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
       ) : (
         <>
           {editor.error && <Callout tone="danger">{mask(editor.error)}</Callout>}
+          {editor.theirs && (
+            <Callout tone="warning" announce="soon">
+              {t('taproot_settings.changed_by_others', {
+                values: Object.entries(editor.theirs)
+                  .map(([field, value]) => `${field}: ${textOf(value)}`)
+                  .join('; '),
+              })}
+            </Callout>
+          )}
           <FormField label={t('auth_files.prefix_proxy_info_label')}>
             <TextArea mono rows={8} readOnly value={shownRaw(displayInfoText)} />
           </FormField>

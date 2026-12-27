@@ -10,7 +10,7 @@ import {
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
-import { isOkAnswer } from '@/features/authFiles/answers';
+import { isOkAnswer, orLost } from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { useAccountCheck } from '@/features/authFiles/hooks/useAccountCheck';
 import type { AuthFileItem } from '@/types';
@@ -26,6 +26,7 @@ import {
   supportsAuthFileWebsockets,
   supportsAuthFileUsingApi,
 } from '@/features/authFiles/constants';
+import { readCredentialPolicyValue } from '@/services/api/authFilePolicyAdapter';
 import {
   parseCredentialWeightText,
   readCredentialWeight,
@@ -88,6 +89,8 @@ export type PrefixProxyEditorState = {
   headersText: string;
   headersTouched: boolean;
   headersError: string | null;
+  /** What somebody else has saved, since it was read here, in fields that a save would replace. */
+  theirs?: Record<string, unknown>;
 };
 
 export type UseAuthFilesPrefixProxyEditorOptions = {
@@ -113,6 +116,14 @@ export type UseAuthFilesPrefixProxyEditorResult = {
 
 const isRecordObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
 
 const validateHeadersValue = (value: unknown): AuthFileHeadersErrorKey | null => {
   if (!isRecordObject(value)) {
@@ -470,6 +481,45 @@ const buildPrefixProxyUpdatedText = (
   return JSON.stringify(next);
 };
 
+/** Where the fields that a patch writes are in a credential's JSON; each header is one of its own. */
+const pathsOf = (patch: AuthFileFieldsPatch): string[][] =>
+  Object.entries(patch).flatMap(([field, value]) =>
+    field === 'headers' ? Object.keys(value as object).map((name) => [field, name]) : [[field]]
+  );
+const valueAt = (json: Record<string, unknown>, [field, header]: string[]): unknown =>
+  header === undefined
+    ? readCredentialPolicyValue(json, field)
+    : normalizeHeaders(json.headers)[header];
+
+/**
+ * The fields of `patch` that hold something else now than when they were read here, and `json` with
+ * those as they are now. The others stay as they were read, because nobody here has changed them.
+ */
+function readTheirs(
+  json: Record<string, unknown>,
+  now: Record<string, unknown>,
+  patch: AuthFileFieldsPatch
+): { json: Record<string, unknown>; theirs: Record<string, unknown> } | null {
+  const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = pathsOf(patch).filter((path) => {
+    const value = valueAt(now, path);
+    return !isSame(value, valueAt(json, path)) && !isSame(value, valueAt({ ...patch }, path));
+  });
+  if (changed.length === 0) return null;
+  const next = { ...json };
+  for (const path of changed) {
+    const [field, header] = path;
+    const value = valueAt(now, path);
+    // Without a value the JSON text leaves it out, as the reads here do.
+    next[field] =
+      header === undefined ? value : { ...normalizeHeaders(next.headers), [header]: value };
+  }
+  return {
+    json: next,
+    theirs: Object.fromEntries(changed.map((path) => [path.join('.'), valueAt(now, path)])),
+  };
+}
+
 /** Text that is no priority. A save leaves it out, as its hint says. */
 const isUnreadablePriority = (text = ''): boolean =>
   text.trim() !== '' && parsePriorityValue(text.trim()) === undefined;
@@ -732,7 +782,7 @@ export function useAuthFilesPrefixProxyEditor(
     if (!isCurrentEditor()) return;
     if (!prefixProxyDirty || hasBlockingValidationError) return;
 
-    const name = prefixProxyEditor.fileName;
+    const { fileName: name, json: read } = prefixProxyEditor;
     let payload: AuthFileFieldsPatch;
     try {
       payload = buildAuthFileFieldsPatch(prefixProxyEditor, (key) => t(key));
@@ -758,7 +808,25 @@ export function useAuthFilesPrefixProxyEditor(
         );
         return;
       }
-      const answer: unknown = await authFilesApi.patchFields(name, payload);
+      const stored = parseJson(await authFilesApi.downloadText(name));
+      if (!isCurrentEditor()) return;
+      if (!isRecordObject(stored)) throw new Error(t('common.answer_unreadable'));
+      const changed = readTheirs(read, stored, payload);
+      if (changed) {
+        showNotification(t('taproot_settings.changed_meanwhile'), 'warning');
+        setPrefixProxyEditor((prev) =>
+          prev?.fileName === name
+            ? {
+                ...prev,
+                json: changed.json,
+                theirs: { ...prev.theirs, ...changed.theirs },
+                saving: false,
+              }
+            : prev
+        );
+        return;
+      }
+      const answer: unknown = await orLost(authFilesApi.patchFields(name, payload));
       if (!isCurrentEditor()) return;
       if (!isOkAnswer(answer)) {
         throw new Error(t('auth_files.save_unconfirmed'));
