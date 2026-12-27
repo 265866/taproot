@@ -54,4 +54,19 @@ describe('opening a page', () => {
     await loadPage('settings');
     expect((await open('/settings')).first).toBe('Settings');
   });
+
+  /**
+   * After an upgrade a page's code may be gone, and the tab reloads itself once for it. The marker
+   * that stops a second reload goes as soon as any page has loaded, or the next upgrade would end
+   * in an error page.
+   */
+  test('allows the next reload after an upgrade, however the page was drawn', async () => {
+    const MARKER = 'taproot.reloadedForChunk';
+    for (const isThere of [false, true]) {
+      expect(loadedPage('backups') !== undefined).toBe(isThere);
+      sessionStorage.setItem(MARKER, '1');
+      await open('/backups');
+      expect(sessionStorage.getItem(MARKER)).toBeNull();
+    }
+  });
 });
