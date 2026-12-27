@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { IconEyeOff, IconNetwork } from '@/components/ui/icons';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconArrowLeft,
+  IconButton,
+  MetaRow,
+  Page,
+  Section,
+  Spinner,
+} from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
 import {
   ExcludedModelsPicker,
   normalizeExcludedRules,
   type ExcludedModelsCatalogState,
 } from '@/components/excludedModels';
-import { SecondaryScreenShell } from '@/components/common/SecondaryScreenShell';
 import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/router/routes';
@@ -30,10 +37,16 @@ import styles from '@/features/authFiles/components/OAuthEditor.module.scss';
 
 type AuthFileModelItem = { id: string; display_name?: string; type?: string; owned_by?: string };
 
+const MODELS_LABEL_ID = 'oauth-excluded-models-label';
+
 type LocationState = { fromRouting?: boolean } | null;
+
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
 
 export function AuthFilesOAuthExcludedEditPage() {
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const navigate = useNavigate();
   const location = useLocation();
   const { showConfirmation, showNotification } = useNotificationStore();
@@ -338,81 +351,77 @@ export function AuthFilesOAuthExcludedEditPage() {
     initialLoadError === null;
 
   return (
-    <SecondaryScreenShell
-      ref={swipeRef}
-      title={title}
-      onBack={handleBack}
-      backLabel={t('common.back')}
-      backAriaLabel={t('common.back')}
-      contentClassName={styles.pageContent}
-      topBarClassName={styles.topBar}
-      rightAction={
-        <Button size="sm" onClick={handleSave} loading={saving} disabled={!canSave}>
-          {t('oauth_excluded.save')}
-        </Button>
-      }
-      isLoading={initialLoading}
-      loadingLabel={t('common.loading')}
-    >
-      {excludedUnsupported ? (
-        <Card>
-          <EmptyState
-            title={t('oauth_excluded.upgrade_required_title')}
-            description={t('oauth_excluded.upgrade_required_desc')}
-          />
-        </Card>
-      ) : initialLoadError !== null ? (
-        <Card>
-          <EmptyState
+    <div className={styles.swipe} ref={swipeRef}>
+      <Page
+        {...frame}
+        heading={title}
+        meta={
+          <MetaRow>
+            {t('oauth_excluded.title')}
+            {t('oauth_excluded.editor_description')}
+          </MetaRow>
+        }
+        stripEnd={
+          <>
+            <IconButton
+              size="sm"
+              variant="secondary"
+              icon={<IconArrowLeft size={14} />}
+              label={t('common.back')}
+              onClick={handleBack}
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void handleSave()}
+              busy={saving}
+              disabled={!canSave}
+            >
+              {t('oauth_excluded.save')}
+            </Button>
+          </>
+        }
+      >
+        {initialLoading ? (
+          <div className={styles.loading} role="status">
+            <Spinner label={t('common.loading')} />
+          </div>
+        ) : excludedUnsupported ? (
+          <EmptyState title={t('oauth_excluded.upgrade_required_title')}>
+            {t('oauth_excluded.upgrade_required_desc')}
+          </EmptyState>
+        ) : initialLoadError !== null ? (
+          <ErrorState
             title={t('notification.refresh_failed')}
-            description={initialLoadError || t('notification.refresh_failed')}
+            error={initialLoadError || undefined}
             action={
-              <Button variant="secondary" size="sm" onClick={() => void loadInitialData()}>
+              <Button size="sm" onClick={() => void loadInitialData()}>
                 {t('common.refresh')}
               </Button>
             }
           />
-        </Card>
-      ) : (
-        <>
-          <div className={styles.intro}>
-            <span className={styles.introIcon}>
-              <IconEyeOff size={22} aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className={styles.introTitle}>{t('oauth_excluded.title')}</h1>
-              <p className={styles.description}>{t('oauth_excluded.editor_description')}</p>
-            </div>
-          </div>
+        ) : (
+          <>
+            <OAuthEditorProviderCard
+              provider={provider}
+              options={providerOptions}
+              onChange={updateProvider}
+              disabled={disableControls || saving}
+              translationPrefix="oauth_excluded"
+            />
 
-          <OAuthEditorProviderCard
-            provider={provider}
-            options={providerOptions}
-            onChange={updateProvider}
-            disabled={disableControls || saving}
-            translationPrefix="oauth_excluded"
-          />
-
-          <Card className={styles.settingsCard}>
-            <div className={styles.editorHeader}>
-              <div className={styles.sectionHeading}>
-                <span className={styles.stepNumber} aria-hidden="true">
-                  02
-                </span>
-                <div className={styles.headingCopy}>
-                  <h2 className={styles.sectionTitle} id="oauth-excluded-models-label">
-                    {t('oauth_excluded.models_label')}
-                  </h2>
-                  <p className={styles.description}>{t('oauth_excluded.models_hint')}</p>
-                </div>
-              </div>
-              {resolvedProviderKey && (
-                <span className={styles.countBadge}>
-                  {t('excluded_models.trigger_summary_rules', { n: effectiveRules.length })}
-                </span>
-              )}
-            </div>
-            <div className={styles.editorBody}>
+            <Section
+              title={<span id={MODELS_LABEL_ID}>{t('oauth_excluded.models_label')}</span>}
+              caption={t('oauth_excluded.models_hint')}
+              action={
+                resolvedProviderKey ? (
+                  <span className={styles.count}>
+                    {t('excluded_models.trigger_summary_rules', { n: effectiveRules.length })}
+                  </span>
+                ) : undefined
+              }
+              frame="padded"
+            >
               {resolvedProviderKey ? (
                 <ExcludedModelsPicker
                   value={effectiveRules}
@@ -420,18 +429,15 @@ export function AuthFilesOAuthExcludedEditPage() {
                   candidates={candidates}
                   catalogState={catalogState}
                   disabled={disableControls || saving}
-                  labelledBy="oauth-excluded-models-label"
+                  labelledBy={MODELS_LABEL_ID}
                 />
               ) : (
-                <div className={styles.emptyModels}>
-                  <IconNetwork size={24} aria-hidden="true" />
-                  {t('oauth_excluded.provider_required')}
-                </div>
+                <EmptyState look="line" title={t('oauth_excluded.provider_required')} />
               )}
-            </div>
-          </Card>
-        </>
-      )}
-    </SecondaryScreenShell>
+            </Section>
+          </>
+        )}
+      </Page>
+    </div>
   );
 }
