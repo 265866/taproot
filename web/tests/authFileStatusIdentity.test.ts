@@ -23,6 +23,11 @@ function harness() {
   const env = {
     files: original,
     getAuthFileRefreshKey,
+    // Which account a name holds is checked in accountIdentityDom.test.ts.
+    recheck: async () => ({ same: true }),
+    notifyChanged: () => {},
+    notifySomeChanged: () => {},
+    isStillListed: () => true,
     apiClient: { getConnectionRevision: () => revision },
     authFilesApi: {
       setStatus: (...args: unknown[]) =>
@@ -78,6 +83,9 @@ function harness() {
   };
 }
 
+/** Lets the check before a request finish. */
+const checked = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('auth file status identity', () => {
   test('status API sends optional auth_index without changing name-only requests', () => {
     const apiSource = readFileSync('src/services/api/authFiles.ts', 'utf8');
@@ -101,6 +109,7 @@ describe('auth file status identity', () => {
     const h = harness();
     const pending = h.toggle(h.original[0], false);
     await h.toggle(h.original[0], false);
+    await checked();
     expect(h.requests.map((r) => r.args)).toEqual([['shared.json', true, 'a']]);
     h.requests[0].reject(new Error('failed'));
     await pending;
@@ -112,6 +121,7 @@ describe('auth file status identity', () => {
     const pending = h.batch(['shared.json', 'shared.json'], true);
     await h.toggle(h.original[1], false);
     await h.batch(['shared.json'], true);
+    await checked();
     expect(h.requests.map((r) => r.args)).toEqual([
       ['shared.json', false, 'a'],
       ['shared.json', false, 'b'],
@@ -127,6 +137,7 @@ describe('auth file status identity', () => {
     const h = harness();
     const pending = h.toggle(h.original[0], false);
     await h.batch(['shared.json'], true);
+    await checked();
     expect(h.requests).toHaveLength(1);
     h.requests[0].resolve({ disabled: true });
     await pending;
@@ -136,8 +147,10 @@ describe('auth file status identity', () => {
     test(`stale ${batch ? 'batch' : 'single'} completion cannot mutate a new connection`, async () => {
       const h = harness();
       const pending = batch ? h.batch(['shared.json'], false) : h.toggle(h.original[0], false);
+      await checked();
       h.switchConnection();
       const fresh = h.toggle(h.original[0], false);
+      await checked();
       h.requests[0].reject(new Error('old connection'));
       if (batch) h.requests[1].resolve({ disabled: true });
       await pending;

@@ -10,6 +10,7 @@ import {
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
+import { readIsSameAccount } from '@/features/authFiles/accountIdentity';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import type { AuthFileItem } from '@/types';
 import { useNotificationStore } from '@/stores';
@@ -472,6 +473,8 @@ export function useAuthFilesPrefixProxyEditor(
   const { disableControls, loadFiles, onFilesMutated } = options;
   const editorConnectionRef = useRef(apiClient.getConnectionRevision());
   const editorRequestRef = useRef(0);
+  /** The account whose settings are open. */
+  const editorFileRef = useRef<AuthFileItem | null>(null);
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
 
@@ -512,6 +515,7 @@ export function useAuthFilesPrefixProxyEditor(
     const revision = apiClient.getConnectionRevision();
     editorConnectionRef.current = revision;
     const requestId = ++editorRequestRef.current;
+    editorFileRef.current = file;
     const isCurrentEditor = () =>
       revision === apiClient.getConnectionRevision() && requestId === editorRequestRef.current;
 
@@ -734,6 +738,23 @@ export function useAuthFilesPrefixProxyEditor(
     });
 
     try {
+      const file = editorFileRef.current;
+      const same = file !== null && (await readIsSameAccount(file));
+      if (!isCurrentEditor()) return;
+      if (!same) {
+        showNotification(
+          t('auth_files.changed_not_sent', {
+            defaultValue: '{{name}} changed or was removed in the meantime, so nothing was sent.',
+            name,
+          }),
+          'warning'
+        );
+        setPrefixProxyEditor((prev) =>
+          prev?.fileName === name ? { ...prev, saving: false } : prev
+        );
+        await loadFiles();
+        return;
+      }
       await authFilesApi.patchFields(name, payload);
       if (!isCurrentEditor()) return;
       onFilesMutated?.([name]);

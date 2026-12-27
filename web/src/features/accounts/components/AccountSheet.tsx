@@ -408,7 +408,7 @@ export function AccountSheet(props: AccountSheetProps) {
               <Button
                 variant="danger"
                 icon={<IconTrash size={14} />}
-                onClick={() => actions.handleDelete(file.name)}
+                onClick={() => actions.handleDelete(file)}
                 busy={actions.deleting === file.name}
                 disabled={disableControls || manualRefreshing}
               >

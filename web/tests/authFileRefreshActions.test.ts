@@ -25,6 +25,11 @@ function harness() {
     apiClient: { getConnectionRevision: () => revision },
     authFilesApi: { requestManualRefresh: request, requestAllManualRefresh: request },
     getAuthFileRefreshKey,
+    // Which account a name holds is checked in accountIdentityDom.test.ts.
+    recheck: async () => ({ same: true }),
+    notifyChanged: () => {},
+    notifySomeChanged: () => {},
+    isStillListed: () => true,
     isRuntimeOnlyAuthFile: () => false,
     supportsAuthFileManualRefresh: () => true,
     refreshAllPendingRef: { current: false },
@@ -86,6 +91,9 @@ function harness() {
   };
 }
 
+/** Lets the check before a request finish. */
+const checked = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('credential refresh action lifecycle', () => {
   test('requires confirmation, prevents overlap, and exposes individual results', async () => {
     const h = harness();
@@ -127,6 +135,7 @@ describe('credential refresh action lifecycle', () => {
       const h = harness();
       if (all) h.all();
       const pending = all ? h.confirm() : h.single({ name: 'one.json', authIndex: 'one' });
+      await checked();
       h.switchConnection();
       h.resolve([{ id: 'one.json', success: true }]);
       await pending;
@@ -142,6 +151,7 @@ describe('credential refresh action lifecycle', () => {
     const item = { name: 'one.json', authIndex: 'two' };
     const pending = h.single(item);
     await h.single(item);
+    await checked();
     h.all();
     expect(h.confirm()).toBeUndefined();
     expect(h.calls).toEqual([['one.json', 'two']]);

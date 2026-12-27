@@ -13,6 +13,13 @@ const src = (path: string) => join(import.meta.dir, '../../src', path);
 mock.module(src('features/taproot-quota/live/components/QuotaBody.module.scss'), () => ({
   default: new Proxy({}, { get: (_, key) => String(key) }),
 }));
+// It animates only what a real browser lays out; here each animation has ended at once.
+mock.module('motion/mini', () => ({
+  animate: (_: unknown, __: unknown, options?: { onComplete?: () => void }) => {
+    options?.onComplete?.();
+    return { stop: () => {} };
+  },
+}));
 // The static Accounts tests replace these for the whole run; here they are the real ones.
 const realFiles = await import('../../src/features/authFiles/hooks/useAuthFilesData.ts?real');
 const realQuota = await import('../../src/features/taproot-quota/useQuotaData.ts?real');
@@ -174,7 +181,9 @@ export async function close() {
   root = host = null;
   act(() => {
     clearToasts();
-    useNotificationStore.setState({ confirmation: { id: 0, isOpen: false, options: null } });
+    useNotificationStore.setState({
+      confirmation: { id: 0, isOpen: false, answered: false, options: null },
+    });
   });
 }
 let spies: ReturnType<typeof stubAll> = [];
@@ -234,3 +243,9 @@ export const key = (name: string, target: EventTarget = document.activeElement ?
   });
 export const toasts = () =>
   [...document.querySelectorAll('.pg-toast')].map((el) => el.textContent ?? '').join(' | ');
+/** Refresh All, as the shell's button does it. */
+export async function refresh() {
+  const { triggerHeaderRefresh } = await import('../../src/hooks/useHeaderRefresh');
+  await act(async () => void (await triggerHeaderRefresh()));
+  await settle();
+}
