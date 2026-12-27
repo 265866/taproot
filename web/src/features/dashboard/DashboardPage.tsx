@@ -13,6 +13,7 @@ import { POLL_INTERVAL_MS } from '@/utils/pollWhileVisible';
 import type { Attention } from '@/services/api/taprootStatus';
 import {
   quietRead,
+  reloadAfterFix,
   sharedError,
   useDashboardData,
   windowSummary,
@@ -44,8 +45,7 @@ export const drawsFrame = true;
  * window; the rail (Needs you and Pools) and the verdict are always right now.
  */
 export function DashboardPage() {
-  const { connected, timeWindow, setWindow, reads, attention, load, refresh, reloadAfterAction } =
-    useDashboardData();
+  const { connected, timeWindow, setWindow, reads, attention, load, refresh } = useDashboardData();
   const loggingToFile = useConfigStore((state) => state.config?.loggingToFile ?? null);
   const fetchConfig = useConfigStore((state) => state.fetchConfig);
 
@@ -75,7 +75,7 @@ export function DashboardPage() {
       baseUrl={baseUrl}
       hint={hint}
       onRetry={() => void load()}
-      onChanged={() => void reloadAfterAction()}
+      onChanged={reloadAfterFix}
     />
   );
 }

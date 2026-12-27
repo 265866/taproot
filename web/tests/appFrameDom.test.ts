@@ -94,6 +94,25 @@ describe('the sidebar', () => {
     expect(host.textContent).toContain('taproot 0.0.0-test');
   });
 
+  test("the phone's menu button shows and says all that needs the user, red or not", async () => {
+    const host = await mount(createElement(MainLayout), '/usage');
+    const menu = () => host.querySelector('.pg-strip-menu button')!;
+    const shown = () => host.querySelector('.pg-strip-menu .pg-nav-badge')?.textContent;
+    act(() => useAttentionStore.getState().setAttention(DEMO_ATTENTION));
+    expect(shown()).toBe('3');
+    const access = { severity: 'info' as const, count: 1, label: '1 access request' };
+    act(() => useAttentionStore.getState().setAttention({ badges: { access }, count: 1 }));
+    expect(shown()).toBe('1');
+    expect(menu().getAttribute('aria-label')).toBe('Open navigation, 1 item needs you');
+    // The link keeps its own quiet tone.
+    expect(host.querySelector('a[href="/access"] .pg-nav-badge')!.getAttribute('data-tone')).toBe(
+      'info'
+    );
+    act(() => useAttentionStore.getState().clearAttention());
+    expect(shown()).toBeUndefined();
+    expect(menu().getAttribute('aria-label')).toBe('Open navigation');
+  });
+
   test('folds on Ctrl+B, but not in a text field or behind an older dialog', async () => {
     const host = await mount(
       createElement(

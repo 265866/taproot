@@ -265,11 +265,19 @@
 
 .rowDisplayName,
 .rowReason {
-  overflow: hidden;
   color: var(--text-tertiary);
   font-size: 11px;
+}
+
+.rowDisplayName {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The whole reason shows, on a phone too: nothing else on the row says why it is locked. */
+.rowReason {
+  overflow-wrap: anywhere;
 }
 
 .badge {

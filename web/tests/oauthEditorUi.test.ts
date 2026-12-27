@@ -57,9 +57,7 @@ describe('OAuth editor UI', () => {
     );
     expect(markup.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(markup.match(/aria-pressed="false"/g)).toHaveLength(2);
-    const inputId = markup.match(/<input id="([^"]+)"/)?.[1];
-    expect(inputId).toBeDefined();
-    expect(markup).toContain(`for="${inputId}"`);
+    expect(markup).toMatch(/<input[^>]*role="combobox"[^>]*aria-label="Provider"/);
     expect(markup).toContain('Custom-provider');
   });
 
@@ -73,7 +71,8 @@ describe('OAuth editor UI', () => {
         translationPrefix: 'oauth_model_alias',
       })
     );
-    expect(markup.match(/disabled=""/g)).toHaveLength(3);
+    expect(markup).toMatch(/<input[^>]*aria-disabled="true"[^>]*readonly=""/i);
+    expect(markup.match(/<button[^>]*aria-disabled="true"/g)).toHaveLength(2);
   });
 
   test('mapping fields have persistent associated labels and a contextual delete name', () => {
@@ -82,19 +81,26 @@ describe('OAuth editor UI', () => {
     expect(markup).toContain('aria-label="Delete alias mapping 2"');
     expect(markup).toContain('value="source-model"');
     expect(markup).toContain('value="client-model"');
-    for (const suffix of ['source', 'alias']) {
-      const id = markup.match(new RegExp(`<input id="([^"]+-${suffix})"`))?.[1];
+    const inputs = markup.match(/<input\b[^>]*>/g) ?? [];
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) {
+      const id = input.match(/ id="([^"]+)"/)?.[1];
       expect(id).toBeDefined();
       expect(markup).toContain(`for="${id}"`);
     }
-    expect(markup).toContain('checked=""');
+    expect(markup).toMatch(/role="switch"[^>]*aria-checked="true"/);
   });
 
   test('preserves the last-row delete guard and disabled editing state', () => {
     const lastRow = renderMapping({ canRemove: false });
-    expect(lastRow.match(/disabled=""/g)).toHaveLength(1);
+    expect(lastRow.match(/aria-disabled="true"/g)).toHaveLength(1);
+    expect(lastRow).toMatch(
+      /aria-label="Delete alias mapping 2"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Delete alias mapping 2"/
+    );
     const disabledRow = renderMapping({ disabled: true });
-    expect(disabledRow.match(/disabled=""/g)).toHaveLength(4);
+    // Both fields and Delete say so themselves; the switch sits in a disabled group.
+    expect(disabledRow.match(/aria-disabled="true"/g)).toHaveLength(3);
+    expect(disabledRow).toMatch(/<fieldset[^>]*disabled=""[^>]*>.*role="switch"/);
   });
 
   test('all four locales include editor guidance and accessible row labels', () => {

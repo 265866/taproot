@@ -10,7 +10,7 @@ describe('plugin resource theme backgrounds', () => {
   for (const selector of ['page', 'frame']) {
     test(`${selector} uses the theme background`, () => {
       const block = page.match(new RegExp(`\\.${selector}\\s*\\{([^}]+)\\}`))?.[1];
-      expect(block).toContain('background: var(--bg-secondary);');
+      expect(block).toContain('background: var(--pg-page);');
       expect(block).not.toMatch(/#fff(?:fff)?\b/i);
     });
   }

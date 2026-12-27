@@ -1,25 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEmailMask } from '@/hooks/useEmailMask';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
 import {
-  IconAlertTriangle,
+  Badge,
+  Button,
+  Callout,
+  Card,
+  Dialog,
+  EmptyState,
+  IconAlert,
+  IconButton,
   IconDownload,
   IconExternalLink,
-  IconGithub,
-  IconPlug,
-  IconRefreshCw,
-  IconSearch,
+  IconRefresh,
   IconSettings,
-  IconShield,
-} from '@/components/ui/icons';
+  LineClamp,
+  LinkButton,
+  MetaRow,
+  Page,
+  SearchField,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  StatusLabel,
+  TextField,
+} from 'pergola';
+import { IconGithub, IconShield } from '@/components/ui/icons';
+import { usePageFrame } from '@/components/layout/pageFrame';
+import { useEmailMask } from '@/hooks/useEmailMask';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginStoreApi } from '@/services/api';
+import { guardConfigConnection } from '@/services/api/configValue';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import type { PluginStoreEntry, PluginStoreResponse } from '@/types';
@@ -31,6 +41,7 @@ import {
   resolvePluginAssetURL,
 } from './pluginResources';
 import { PluginInstallGateModal } from './components/PluginInstallGateModal';
+import { PluginLogo } from './components/PluginLogo';
 import {
   buildGitHubReleasesPageURL,
   fetchPluginReleaseVersions,
@@ -38,8 +49,19 @@ import {
   supportsPluginVersionSelection,
   type PluginReleaseVersion,
 } from './pluginReleaseVersions';
+import {
+  isInstalledVersion,
+  isSameStoreOffer,
+  isStoreOffer,
+  isStoreUpdate,
+  pluginVersionMatches,
+} from './pluginIdentity';
 import { isPollAbort, waitForPluginStoreState } from './pluginPolling';
+import { createReadOrder } from './readOrder';
 import styles from './PluginStorePage.module.scss';
+
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
 
 type StoreStatusFilter = 'all' | 'installed' | 'notInstalled' | 'updates';
 type InstallVersionMode = 'latest' | 'release' | 'manual';
@@ -58,20 +80,13 @@ const getErrorDetailMessage = (error: unknown): string => {
   return typeof message === 'string' ? message.trim() : '';
 };
 
-const DESCRIPTION_COLLAPSED_LINES = 2;
-
 const getStoreEntryTitle = (entry: PluginStoreEntry) => entry.name || entry.id;
 const getStoreEntryKey = (entry: PluginStoreEntry) => entry.storeId || entry.id;
-const getDescriptionDOMID = (entryKey: string) =>
-  `plugin-store-desc-${encodeURIComponent(entryKey)}`;
-const normalizePluginVersion = (version: string) => version.trim().replace(/^v/i, '');
 const formatPluginVersion = (version: string) => {
   const trimmed = version.trim();
   if (!trimmed) return '';
   return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
 };
-const pluginVersionMatches = (left: string, right: string) =>
-  normalizePluginVersion(left) === normalizePluginVersion(right);
 const formatInstallType = (installType: string) =>
   installType
     .trim()
@@ -91,20 +106,11 @@ const formatReleaseDate = (value: string, locale: string) => {
   }).format(date);
 };
 
-function StoreCardLogo({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  const showImage = Boolean(src) && !failed;
-
-  return showImage ? (
-    <img src={src} alt="" onError={() => setFailed(true)} />
-  ) : (
-    <IconPlug size={18} />
-  );
-}
-
 interface PluginInstallOptionsModalProps {
   entry: PluginStoreEntry | null;
   isUpdate: boolean;
+  /** The store changed since the last question, so this one is asked anew. */
+  changed: boolean;
   version: string;
   installing: boolean;
   onVersionChange: (version: string) => void;
@@ -115,6 +121,7 @@ interface PluginInstallOptionsModalProps {
 function PluginInstallOptionsModal({
   entry,
   isUpdate,
+  changed,
   version,
   installing,
   onVersionChange,
@@ -282,188 +289,169 @@ function PluginInstallOptionsModal({
     onClose();
   };
 
+  const modes: { mode: InstallVersionMode; label: string; hint: string; disabled: boolean }[] = [
+    {
+      mode: 'latest',
+      label: t('plugin_store.install_version_latest_mode'),
+      hint: t('plugin_store.install_version_latest_hint', { version: latestVersionLabel }),
+      disabled: installing,
+    },
+  ];
+  if (supportsVersionSelection) {
+    modes.push(
+      {
+        mode: 'release',
+        label: t('plugin_store.install_version_release_mode'),
+        hint: releaseLoading
+          ? t('plugin_store.install_versions_loading')
+          : t('plugin_store.install_version_release_hint'),
+        disabled: releaseModeDisabled,
+      },
+      {
+        mode: 'manual',
+        label: t('plugin_store.install_version_manual_mode'),
+        hint: t('plugin_store.install_version_manual_hint'),
+        disabled: installing,
+      }
+    );
+  }
+
   return (
-    <Modal open={Boolean(entry)} onClose={handleClose} title={title} closeDisabled={installing}>
-      <div className={styles.installOptions}>
-        <p className={styles.installMessage}>{message}</p>
-        <div className={styles.installVersionField}>
-          <span className={styles.installVersionLabel} id="plugin-store-install-version-mode">
-            {t('plugin_store.install_version_label')}
-          </span>
-          <div
-            className={styles.installVersionModes}
-            role="radiogroup"
-            aria-labelledby="plugin-store-install-version-mode"
-          >
-            <label
-              className={`${styles.installVersionMode} ${
-                versionMode === 'latest' ? styles.installVersionModeActive : ''
-              } ${installing ? styles.installVersionModeDisabled : ''}`}
-            >
-              <input
-                type="radio"
-                name="plugin-store-install-version-mode"
-                checked={versionMode === 'latest'}
-                onChange={() => handleVersionModeChange('latest')}
-                disabled={installing}
-              />
-              <span className={styles.installVersionModeText}>
-                <strong>{t('plugin_store.install_version_latest_mode')}</strong>
-                <small>
-                  {t('plugin_store.install_version_latest_hint', {
-                    version: latestVersionLabel,
-                  })}
-                </small>
-              </span>
-            </label>
-            {supportsVersionSelection ? (
-              <>
-                <label
-                  className={`${styles.installVersionMode} ${
-                    versionMode === 'release' ? styles.installVersionModeActive : ''
-                  } ${releaseModeDisabled ? styles.installVersionModeDisabled : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="plugin-store-install-version-mode"
-                    checked={versionMode === 'release'}
-                    onChange={() => handleVersionModeChange('release')}
-                    disabled={releaseModeDisabled}
-                  />
-                  <span className={styles.installVersionModeText}>
-                    <strong>{t('plugin_store.install_version_release_mode')}</strong>
-                    <small>
-                      {releaseLoading
-                        ? t('plugin_store.install_versions_loading')
-                        : t('plugin_store.install_version_release_hint')}
-                    </small>
-                  </span>
-                </label>
-                <label
-                  className={`${styles.installVersionMode} ${
-                    versionMode === 'manual' ? styles.installVersionModeActive : ''
-                  } ${installing ? styles.installVersionModeDisabled : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="plugin-store-install-version-mode"
-                    checked={versionMode === 'manual'}
-                    onChange={() => handleVersionModeChange('manual')}
-                    disabled={installing}
-                  />
-                  <span className={styles.installVersionModeText}>
-                    <strong>{t('plugin_store.install_version_manual_mode')}</strong>
-                    <small>{t('plugin_store.install_version_manual_hint')}</small>
-                  </span>
-                </label>
-              </>
-            ) : null}
-          </div>
-
-          {supportsVersionSelection && versionMode === 'release' ? (
-            <div className={styles.installVersionPanel}>
-              {releaseError ? (
-                <p className={styles.installVersionWarning}>
-                  {t('plugin_store.install_versions_load_failed')}: {releaseError}
-                </p>
-              ) : null}
-              {!releaseLoading && !releaseError && releaseVersions.length === 0 ? (
-                <p className={styles.installVersionHint}>
-                  {t('plugin_store.install_versions_empty')}
-                </p>
-              ) : null}
-              {!releaseLoading &&
-              !releaseError &&
-              releaseVersions.length > 0 &&
-              visibleReleaseVersions.length === 0 ? (
-                <p className={styles.installVersionHint}>
-                  {t('plugin_store.install_versions_only_prerelease')}
-                </p>
-              ) : null}
-              <Select
-                value={version}
-                options={releaseOptions}
-                onChange={onVersionChange}
-                placeholder={t('plugin_store.install_version_release_placeholder')}
-                disabled={installing || releaseLoading || releaseOptions.length === 0}
-                ariaLabel={t('plugin_store.install_version_release_select')}
-              />
-              {hasPrereleaseVersions ? (
-                <label className={styles.installVersionCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={showPrerelease}
-                    onChange={(event) => setShowPrerelease(event.target.checked)}
-                    disabled={installing}
-                  />
-                  <span>{t('plugin_store.install_version_show_prerelease')}</span>
-                </label>
-              ) : null}
-            </div>
-          ) : null}
-
-          {supportsVersionSelection && versionMode === 'manual' ? (
-            <div className={styles.installVersionPanel}>
-              <Input
-                id="plugin-store-install-version"
-                value={version}
-                onChange={(event) => onVersionChange(event.target.value)}
-                placeholder={t('plugin_store.install_version_manual_placeholder')}
-                disabled={installing}
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={manualVersionInvalid}
-              />
-              {manualVersionInvalid ? (
-                <p className={styles.installVersionWarning}>
-                  {t('plugin_store.install_version_manual_error')}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {currentVersionSelected ? (
-            <p className={styles.installVersionWarning}>
-              {t('plugin_store.install_version_current_selected', {
-                version: formatPluginVersion(entry.installedVersion),
-              })}
-            </p>
-          ) : null}
-
-          {supportsVersionSelection && releasePageURL ? (
-            <a
-              className={styles.installReleaseLink}
-              href={releasePageURL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('plugin_store.install_version_releases_link')}
-              <IconExternalLink size={12} />
-            </a>
-          ) : null}
-        </div>
-        <div className={styles.installDialogActions}>
-          <Button variant="ghost" onClick={handleClose} disabled={installing}>
+    <Dialog
+      open={Boolean(entry)}
+      onClose={handleClose}
+      title={title}
+      description={message}
+      busy={installing}
+      footer={
+        <>
+          <Button onClick={handleClose} disabled={installing}>
             {t('common.cancel')}
           </Button>
           <Button
             variant={isOfficialPlugin(entry) ? 'primary' : 'danger'}
-            onClick={onConfirm}
+            onClick={() => void onConfirm()}
             disabled={confirmDisabled}
-            loading={installing}
+            busy={installing}
           >
             {isUpdate ? t('plugin_store.update') : t('plugin_store.install')}
           </Button>
+        </>
+      }
+    >
+      <div className={styles.versions}>
+        {changed ? (
+          <Callout tone="warning">
+            {t(
+              'plugin_store.changed_ask_again',
+              'This plugin changed in the store after you were asked, so nothing was sent. Check it again.'
+            )}
+          </Callout>
+        ) : null}
+        <span className={styles.versionsLabel} id="plugin-store-install-version-mode">
+          {t('plugin_store.install_version_label')}
+        </span>
+        <div
+          className={styles.modes}
+          role="radiogroup"
+          aria-labelledby="plugin-store-install-version-mode"
+        >
+          {modes.map(({ mode, label, hint, disabled }) => (
+            <label key={mode} className={styles.mode} data-disabled={disabled || undefined}>
+              <input
+                type="radio"
+                name="plugin-store-install-version-mode"
+                checked={versionMode === mode}
+                onChange={() => handleVersionModeChange(mode)}
+                disabled={disabled}
+              />
+              <span className={styles.modeText}>
+                {label}
+                <small>{hint}</small>
+              </span>
+            </label>
+          ))}
         </div>
+
+        {supportsVersionSelection && versionMode === 'release' ? (
+          <>
+            {releaseError ? (
+              <p className={styles.warning}>
+                {t('plugin_store.install_versions_load_failed')}: {releaseError}
+              </p>
+            ) : null}
+            {!releaseLoading && !releaseError && releaseVersions.length === 0 ? (
+              <p className={styles.hint}>{t('plugin_store.install_versions_empty')}</p>
+            ) : null}
+            {!releaseLoading &&
+            !releaseError &&
+            releaseVersions.length > 0 &&
+            visibleReleaseVersions.length === 0 ? (
+              <p className={styles.hint}>{t('plugin_store.install_versions_only_prerelease')}</p>
+            ) : null}
+            <Select
+              width="full"
+              value={version || null}
+              options={releaseOptions}
+              onChange={onVersionChange}
+              placeholder={t('plugin_store.install_version_release_placeholder')}
+              disabled={installing || releaseLoading || releaseOptions.length === 0}
+              label={t('plugin_store.install_version_release_select')}
+            />
+            {hasPrereleaseVersions ? (
+              <label className={styles.checkbox}>
+                <input
+                  type="checkbox"
+                  checked={showPrerelease}
+                  onChange={(event) => setShowPrerelease(event.target.checked)}
+                  disabled={installing}
+                />
+                {t('plugin_store.install_version_show_prerelease')}
+              </label>
+            ) : null}
+          </>
+        ) : null}
+
+        {supportsVersionSelection && versionMode === 'manual' ? (
+          <>
+            <TextField
+              mono
+              aria-label={t('plugin_store.install_version_manual_mode')}
+              value={version}
+              onValueChange={onVersionChange}
+              placeholder={t('plugin_store.install_version_manual_placeholder')}
+              disabled={installing}
+              autoComplete="off"
+              invalid={manualVersionInvalid}
+            />
+            {manualVersionInvalid ? (
+              <p className={styles.warning}>{t('plugin_store.install_version_manual_error')}</p>
+            ) : null}
+          </>
+        ) : null}
+
+        {currentVersionSelected ? (
+          <p className={styles.warning}>
+            {t('plugin_store.install_version_current_selected', {
+              version: formatPluginVersion(entry.installedVersion),
+            })}
+          </p>
+        ) : null}
+
+        {supportsVersionSelection && releasePageURL ? (
+          <LinkButton variant="link" size="sm" href={releasePageURL} external>
+            {t('plugin_store.install_version_releases_link')}
+          </LinkButton>
+        ) : null}
       </div>
-    </Modal>
+    </Dialog>
   );
 }
 
 export function PluginStorePage() {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const navigate = useNavigate();
+  const frame = usePageFrame();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const apiBase = useAuthStore((state) => state.apiBase);
   const clearConfigCache = useConfigStore((state) => state.clearCache);
@@ -476,9 +464,7 @@ export function PluginStorePage() {
   const [statusFilter, setStatusFilter] = useState<StoreStatusFilter>('all');
   const [installingKey, setInstallingKey] = useState('');
   const [restartRequiredKeys, setRestartRequiredKeys] = useState<string[]>([]);
-  const [expandedDescriptionKeys, setExpandedDescriptionKeys] = useState<string[]>([]);
-  const [overflowingDescriptionKeys, setOverflowingDescriptionKeys] = useState<string[]>([]);
-  const descriptionRefs = useRef<Record<string, HTMLParagraphElement | null>>({});
+  const [reads] = useState(createReadOrder);
   const pollAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -496,6 +482,8 @@ export function PluginStorePage() {
   const [installOptionsEntry, setInstallOptionsEntry] = useState<PluginStoreEntry | null>(null);
   const [installOptionsIsUpdate, setInstallOptionsIsUpdate] = useState(false);
   const [installVersion, setInstallVersion] = useState('');
+  /** How often this question had to be asked anew because the store had changed. */
+  const [askedAgain, setAskedAgain] = useState(0);
 
   const connected = connectionStatus === 'connected';
 
@@ -507,11 +495,15 @@ export function PluginStorePage() {
       return refreshFailed(message);
     }
 
+    const read = reads.send();
     setLoading(true);
     setError(null);
     try {
       const store = await pluginStoreApi.list();
-      setData(store);
+      if (reads.show(read)) {
+        setData(store);
+        setError(null);
+      }
       return REFRESH_OK;
     } catch (err: unknown) {
       const status = getErrorStatus(err);
@@ -532,12 +524,12 @@ export function PluginStorePage() {
           message: getErrorMessage(err, t('plugin_store.load_failed')),
         };
       }
-      setError(next);
+      if (reads.isNewest(read)) setError(next);
       return refreshFailed(next.message);
     } finally {
-      setLoading(false);
+      if (reads.isNewest(read)) setLoading(false);
     }
-  }, [connected, t]);
+  }, [connected, reads, t]);
 
   useHeaderRefresh(loadStore, connected);
 
@@ -605,68 +597,37 @@ export function PluginStorePage() {
 
   const hasActiveFilters = Boolean(filter.trim()) || statusFilter !== 'all';
 
-  const expandedDescriptionKeySet = useMemo(
-    () => new Set(expandedDescriptionKeys),
-    [expandedDescriptionKeys]
+  /** Shows a list that was read outside `loadStore`. */
+  const showStore = useCallback(
+    (store: PluginStoreResponse) => {
+      reads.show(reads.send());
+      setData(store);
+      setError(null);
+      setLoading(false);
+    },
+    [reads]
   );
-  const overflowingDescriptionKeySet = useMemo(
-    () => new Set(overflowingDescriptionKeys),
-    [overflowingDescriptionKeys]
-  );
 
-  const registerDescriptionRef = useCallback((id: string, node: HTMLParagraphElement | null) => {
-    if (node) {
-      descriptionRefs.current[id] = node;
-    } else {
-      delete descriptionRefs.current[id];
-    }
+  const askInstall = useCallback((entry: PluginStoreEntry, again = false) => {
+    setGateOpen(false);
+    setGateRequestedVersion('');
+    setInstallOptionsEntry(entry);
+    setInstallOptionsIsUpdate(isStoreUpdate(entry));
+    setInstallVersion('');
+    setAskedAgain((count) => (again ? count + 1 : 0));
   }, []);
 
-  const measureDescriptionOverflow = useCallback(() => {
-    const nextIDs = Object.entries(descriptionRefs.current)
-      .filter(([, node]) => {
-        if (!node) return false;
-        const computed = window.getComputedStyle(node);
-        const lineHeight = Number.parseFloat(computed.lineHeight);
-        if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
-          return node.scrollHeight > node.clientHeight + 1;
-        }
-        return node.scrollHeight > lineHeight * DESCRIPTION_COLLAPSED_LINES + 1;
-      })
-      .map(([id]) => id);
-
-    setOverflowingDescriptionKeys((current) => {
-      if (current.length === nextIDs.length && current.every((id) => nextIDs.includes(id))) {
-        return current;
-      }
-      return nextIDs;
-    });
+  const closeQuestions = useCallback(() => {
+    setGateOpen(false);
+    setGateRequestedVersion('');
+    setInstallOptionsEntry(null);
+    setInstallVersion('');
   }, []);
 
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(measureDescriptionOverflow);
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [measureDescriptionOverflow, visiblePlugins]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      window.requestAnimationFrame(measureDescriptionOverflow);
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-    };
-  }, [measureDescriptionOverflow]);
-
-  const toggleDescription = useCallback((id: string) => {
-    setExpandedDescriptionKeys((current) =>
-      current.includes(id) ? current.filter((currentID) => currentID !== id) : [...current, id]
-    );
-  }, []);
-
+  /**
+   * Installs what was agreed to. When the store no longer says the same, it sends nothing, asks
+   * again from the first question and returns false.
+   */
   const runInstall = useCallback(
     async (entry: PluginStoreEntry, isUpdate: boolean, requestedVersion = '') => {
       const entryKey = getStoreEntryKey(entry);
@@ -674,31 +635,53 @@ export function PluginStorePage() {
       const version = requestedVersion.trim();
       setInstallingKey(entryKey);
       try {
+        // The server installs whatever its registry says at that moment, so read it right before.
+        const assertConnection = guardConfigConnection();
+        const store = await pluginStoreApi.list();
+        assertConnection();
+        const current = store.plugins.find((item) => getStoreEntryKey(item) === entryKey);
+        if (!current || !isSameStoreOffer(entry, current)) {
+          showStore(store);
+          if (current && isStoreOffer(current) && !pollAbort.current?.signal.aborted) {
+            askInstall(current, true);
+            return false;
+          }
+          showNotification(
+            t(
+              'plugin_store.offer_gone',
+              'The store no longer offers {{name}} the way it did when you were asked, so nothing was sent.',
+              { name: getStoreEntryTitle(entry) }
+            ),
+            'warning'
+          );
+          return true;
+        }
+
         const result = await pluginStoreApi.install(entry.id, {
           sourceId: entry.sourceId || undefined,
           version: version || undefined,
         });
         clearConfigCache();
-        const sourceId = result.sourceId || entry.sourceId;
+        const sourceId = entry.sourceId || result.sourceId;
         const installedState = await waitForPluginStoreState(
           entry.id,
           sourceId,
           (plugin) =>
             plugin.installed &&
             plugin.configured &&
-            (!version || pluginVersionMatches(plugin.installedVersion, version)),
+            isInstalledVersion(plugin, { asked: entry, isUpdate, version, result }),
           undefined,
           undefined,
           pollAbort.current?.signal
         );
-        setData(installedState.response);
+        showStore(installedState.response);
         if (
           installedState.timedOut ||
           !installedState.plugin?.installed ||
           !installedState.plugin.configured
         ) {
           showNotification(t('plugin_store.status_pending'), 'warning');
-          return;
+          return true;
         }
 
         if (result.restartRequired) {
@@ -710,7 +693,7 @@ export function PluginStorePage() {
             'success'
           );
           showNotification(t('plugin_store.restart_required_notice'), 'warning');
-          return;
+          return true;
         }
 
         if (!installedState.response.pluginsEnabled) {
@@ -719,7 +702,7 @@ export function PluginStorePage() {
             'success'
           );
           showNotification(t('plugin_store.global_disabled_hint'), 'warning');
-          return;
+          return true;
         }
 
         if (installedState.plugin.enabled) {
@@ -731,14 +714,14 @@ export function PluginStorePage() {
             undefined,
             pollAbort.current?.signal
           );
-          setData(registeredState.response);
+          showStore(registeredState.response);
           if (
             registeredState.timedOut ||
             !registeredState.plugin?.registered ||
             !registeredState.plugin.effectiveEnabled
           ) {
             showNotification(t('plugin_store.registration_pending'), 'warning');
-            return;
+            return true;
           }
           notifyPluginResourcesChanged();
         }
@@ -747,29 +730,21 @@ export function PluginStorePage() {
           isUpdate ? t('plugin_store.update_success') : t('plugin_store.install_success'),
           'success'
         );
+        return true;
       } catch (err: unknown) {
-        if (isPollAbort(err)) return;
+        if (isPollAbort(err)) return true;
         showNotification(`${t(failedKey)}: ${getErrorMessage(err, t(failedKey))}`, 'error');
         throw err;
       } finally {
         setInstallingKey('');
       }
     },
-    [clearConfigCache, showNotification, t]
+    [askInstall, clearConfigCache, showNotification, showStore, t]
   );
 
-  const handleInstall = (entry: PluginStoreEntry) => {
-    const isUpdate = entry.installed && entry.updateAvailable;
-    setInstallOptionsEntry(entry);
-    setInstallOptionsIsUpdate(isUpdate);
-    setInstallVersion('');
-  };
-
   const handleInstallOptionsClose = useCallback(() => {
-    if (installingKey) return;
-    setInstallOptionsEntry(null);
-    setInstallVersion('');
-  }, [installingKey]);
+    if (!installingKey) closeQuestions();
+  }, [closeQuestions, installingKey]);
 
   const handleInstallOptionsConfirm = useCallback(async () => {
     if (!installOptionsEntry) return;
@@ -787,32 +762,28 @@ export function PluginStorePage() {
     }
 
     try {
-      await runInstall(installOptionsEntry, installOptionsIsUpdate, requestedVersion);
-      setInstallOptionsEntry(null);
-      setInstallVersion('');
+      const settled = await runInstall(
+        installOptionsEntry,
+        installOptionsIsUpdate,
+        requestedVersion
+      );
+      if (settled) closeQuestions();
     } catch {
       // runInstall already surfaced a notification; keep the modal available for correction.
     }
-  }, [installOptionsEntry, installOptionsIsUpdate, installVersion, runInstall]);
+  }, [closeQuestions, installOptionsEntry, installOptionsIsUpdate, installVersion, runInstall]);
 
   const handleGateConfirm = useCallback(async () => {
     if (!gateEntry) return;
-    await runInstall(gateEntry, gateIsUpdate, gateRequestedVersion);
-    setGateOpen(false);
-    setGateRequestedVersion('');
-  }, [gateEntry, gateIsUpdate, gateRequestedVersion, runInstall]);
-
-  const handleGateClose = useCallback(() => {
-    setGateOpen(false);
-    setGateRequestedVersion('');
-  }, []);
+    if (await runInstall(gateEntry, gateIsUpdate, gateRequestedVersion)) closeQuestions();
+  }, [closeQuestions, gateEntry, gateIsUpdate, gateRequestedVersion, runInstall]);
 
   const renderCard = (entry: PluginStoreEntry) => {
     const entryKey = getStoreEntryKey(entry);
     const logo = resolvePluginAssetURL(entry.logo, apiBase);
     const repositoryURL = buildRepositoryURL(entry.repository);
     const homepageURL = /^https?:\/\//i.test(entry.homepage) ? entry.homepage : '';
-    const isUpdate = entry.installed && entry.updateAvailable;
+    const isUpdate = isStoreUpdate(entry);
     const isOfficial = isOfficialPlugin(entry);
     const versionText =
       isUpdate && entry.installedVersion && entry.version
@@ -830,9 +801,6 @@ export function PluginStorePage() {
     const isInstalling = installingKey === entryKey;
     const hasPendingInstall = Boolean(installingKey);
     const missingAuth = entry.authRequired && !entry.authConfigured;
-    const isDescriptionExpanded = expandedDescriptionKeySet.has(entryKey);
-    const isDescriptionOverflowing = overflowingDescriptionKeySet.has(entryKey);
-    const descriptionID = getDescriptionDOMID(entryKey);
     const installTypeText = entry.installType ? formatInstallType(entry.installType) : '';
     const platformText =
       entry.platforms.length > 0
@@ -848,108 +816,59 @@ export function PluginStorePage() {
         : t('plugin_store.auth_required')
       : '';
     const actionDisabled = !connected || missingAuth || (hasPendingInstall && !isInstalling);
-    const actionTitle = missingAuth ? t('plugin_store.auth_required_hint') : undefined;
+    const blockedReason = missingAuth ? t('plugin_store.auth_required_hint') : undefined;
 
     return (
-      <article key={entryKey} className={styles.card}>
-        <div className={styles.cardHeader}>
-          <div className={styles.logoBox} aria-hidden="true">
-            <StoreCardLogo src={logo} />
-          </div>
-          <div className={styles.cardTitleBlock}>
-            <h2 className={styles.cardTitle}>{getStoreEntryTitle(entry)}</h2>
-            <span className={styles.cardId}>{entry.id}</span>
-          </div>
-          <div className={styles.cardBadges}>
+      <Card
+        key={entryKey}
+        as="article"
+        headingLevel={2}
+        icon={<PluginLogo key={logo} src={logo} />}
+        title={getStoreEntryTitle(entry)}
+        subtitle={entry.id}
+        monoSubtitle
+        end={
+          <>
             {!isOfficial ? (
-              <span className={styles.badgeUntrusted}>
-                <IconAlertTriangle size={11} />
+              <StatusLabel tone="danger" look="pill" icon={<IconAlert size={11} />}>
                 {t('plugin_store.badge_untrusted')}
-              </span>
+              </StatusLabel>
             ) : null}
             {isUpdate ? (
-              <span className={styles.badgeWarning}>{t('plugin_store.badge_update')}</span>
+              <StatusLabel tone="warning" look="pill">
+                {t('plugin_store.badge_update')}
+              </StatusLabel>
             ) : entry.installed ? (
-              <span className={styles.badgeSuccess}>{t('plugin_store.badge_installed')}</span>
+              <StatusLabel tone="ok" look="pill">
+                {t('plugin_store.badge_installed')}
+              </StatusLabel>
             ) : null}
             {entry.installed && entry.effectiveEnabled ? (
-              <span className={styles.badge}>{t('plugin_store.badge_effective')}</span>
+              <Badge>{t('plugin_store.badge_effective')}</Badge>
             ) : null}
             {entry.authRequired ? (
-              <span className={entry.authConfigured ? styles.badge : styles.badgeWarning}>
-                {authText}
-              </span>
+              entry.authConfigured ? (
+                <Badge>{authText}</Badge>
+              ) : (
+                <StatusLabel tone="warning" look="pill">
+                  {authText}
+                </StatusLabel>
+              )
             ) : null}
-          </div>
-        </div>
-
-        {entry.description ? (
-          <div className={styles.cardDescBlock}>
-            <p
-              id={descriptionID}
-              ref={(node) => registerDescriptionRef(entryKey, node)}
-              className={`${styles.cardDesc} ${
-                isDescriptionExpanded ? styles.cardDescExpanded : ''
-              }`}
-            >
-              {entry.description}
-            </p>
-            {isDescriptionOverflowing ? (
-              <button
-                type="button"
-                className={styles.cardDescToggle}
-                onClick={() => toggleDescription(entryKey)}
-                aria-expanded={isDescriptionExpanded}
-                aria-controls={descriptionID}
-              >
-                {t(
-                  isDescriptionExpanded
-                    ? 'plugin_store.description_show_less'
-                    : 'plugin_store.description_show_more'
-                )}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {metaItems.length > 0 || installTypeText || platformText ? (
-          <div className={styles.cardMeta}>
-            {installTypeText ? (
-              <span className={styles.metaItem}>
-                {t('plugin_store.install_type', { type: installTypeText })}
-              </span>
-            ) : null}
-            {platformText ? <span className={styles.metaItem}>{platformText}</span> : null}
-            {metaItems.map((item, index) => (
-              <span key={`${entryKey}-meta-${index}`} className={styles.metaItem}>
-                {index > 0 ? <span className={styles.metaDot} aria-hidden="true" /> : null}
-                {index === 0 && versionText ? <strong>{item}</strong> : item}
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        {entry.tags.length > 0 ? (
-          <div className={styles.tagRow}>
-            {entry.tags.map((tag) => (
-              <span key={`${entryKey}-tag-${tag}`} className={styles.tag}>
-                {tag}
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        <div className={styles.cardFooter}>
-          <div className={styles.cardActions}>
+          </>
+        }
+        footer={
+          <div className={styles.footer}>
             {!entry.installed ? (
               <Button
                 size="sm"
-                onClick={() => handleInstall(entry)}
+                variant="primary"
+                icon={<IconDownload size={14} />}
+                onClick={() => askInstall(entry)}
                 disabled={actionDisabled}
-                loading={isInstalling}
-                title={actionTitle}
+                disabledReason={blockedReason}
+                busy={isInstalling}
               >
-                <IconDownload size={14} />
                 {t('plugin_store.install')}
               </Button>
             ) : (
@@ -957,202 +876,173 @@ export function PluginStorePage() {
                 {entry.updateAvailable ? (
                   <Button
                     size="sm"
-                    onClick={() => handleInstall(entry)}
+                    variant="primary"
+                    icon={<IconRefresh size={14} />}
+                    onClick={() => askInstall(entry)}
                     disabled={actionDisabled}
-                    loading={isInstalling}
-                    title={actionTitle}
+                    disabledReason={blockedReason}
+                    busy={isInstalling}
                   >
-                    <IconRefreshCw size={14} />
                     {t('plugin_store.update')}
                   </Button>
                 ) : null}
-                <Button variant="secondary" size="sm" onClick={() => navigate('/plugins')}>
-                  <IconSettings size={14} />
+                <LinkButton size="sm" icon={<IconSettings size={14} />} href="/plugins">
                   {t('plugin_store.manage')}
-                </Button>
+                </LinkButton>
               </>
             )}
+            <span className={styles.links}>
+              {repositoryURL ? (
+                <IconButton
+                  size="sm"
+                  href={repositoryURL}
+                  external
+                  icon={<IconGithub size={14} />}
+                  label={t('plugin_store.open_repository')}
+                />
+              ) : null}
+              {homepageURL ? (
+                <IconButton
+                  size="sm"
+                  href={homepageURL}
+                  external
+                  icon={<IconExternalLink size={14} />}
+                  label={t('plugin_store.open_homepage')}
+                />
+              ) : null}
+            </span>
           </div>
-          <div className={styles.cardLinks}>
-            {repositoryURL ? (
-              <a
-                className={styles.iconLink}
-                href={repositoryURL}
-                target="_blank"
-                rel="noreferrer"
-                title={t('plugin_store.open_repository')}
-                aria-label={t('plugin_store.open_repository')}
-              >
-                <IconGithub size={14} />
-              </a>
-            ) : null}
-            {homepageURL ? (
-              <a
-                className={styles.iconLink}
-                href={homepageURL}
-                target="_blank"
-                rel="noreferrer"
-                title={t('plugin_store.open_homepage')}
-                aria-label={t('plugin_store.open_homepage')}
-              >
-                <IconExternalLink size={14} />
-              </a>
-            ) : null}
-          </div>
+        }
+      >
+        <div className={styles.about}>
+          {entry.description ? <LineClamp lines={2}>{entry.description}</LineClamp> : null}
+          <MetaRow className={styles.facts}>
+            {installTypeText ? t('plugin_store.install_type', { type: installTypeText }) : null}
+            {platformText || null}
+            {metaItems.map((item, index) => (
+              <span key={`${entryKey}-meta-${index}`}>{item}</span>
+            ))}
+          </MetaRow>
+          {entry.tags.length > 0 ? (
+            <div className={styles.tags}>
+              {entry.tags.map((tag) => (
+                <Badge key={`${entryKey}-tag-${tag}`} outline>
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
         </div>
-      </article>
+      </Card>
     );
   };
 
   return (
-    <div className={styles.page}>
-      {/* ── Page Header ── */}
-      <div className={styles.pageHeader}>
-        <h1 className={styles.title}>{t('plugin_store.title')}</h1>
-        <p className={styles.description}>{t('plugin_store.description')}</p>
-      </div>
-
-      {/* ── Security Banner ── */}
-      <div className={styles.securityBanner} role="note">
-        <IconShield size={20} />
-        <div className={styles.securityBannerText}>
-          <strong>{t('plugin_store.security_banner_title')}</strong>
-          <p>{t('plugin_store.security_banner_text')}</p>
-        </div>
-      </div>
-
-      {/* ── Alerts ── */}
-      {error ? (
-        <div className={styles.errorBox}>
-          <span>{mask(error.message)}</span>
-          {error.kind !== 'unsupported' ? (
-            <Button variant="secondary" size="sm" onClick={loadStore} disabled={loading}>
-              {t('plugin_store.retry')}
-            </Button>
+    <Page
+      {...frame}
+      heading={t('plugin_store.title')}
+      meta={t('plugin_store.description')}
+      notice={
+        <div className={styles.notices}>
+          <Callout
+            tone="warning"
+            icon={<IconShield size={16} />}
+            title={t('plugin_store.security_banner_title')}
+          >
+            {t('plugin_store.security_banner_text')}
+          </Callout>
+          {error ? (
+            <Callout
+              tone="danger"
+              action={
+                error.kind !== 'unsupported' ? (
+                  <Button size="sm" onClick={() => void loadStore()} disabled={loading}>
+                    {t('plugin_store.retry')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {mask(error.message)}
+            </Callout>
+          ) : null}
+          {data?.sourceErrors.length ? (
+            <Callout tone="warning" title={t('plugin_store.source_errors_title')}>
+              <ul className={styles.sourceErrors}>
+                {data.sourceErrors.map((sourceError, index) => (
+                  <li key={`${sourceError.sourceId}-${sourceError.sourceUrl}-${index}`}>
+                    <strong>
+                      {sourceError.sourceName || sourceError.sourceUrl || sourceError.sourceId}
+                    </strong>
+                    {sourceError.message ? ` ${mask(sourceError.message)}` : null}
+                  </li>
+                ))}
+              </ul>
+            </Callout>
+          ) : null}
+          {data && !data.pluginsEnabled ? (
+            <Callout tone="warning">{t('plugin_store.global_disabled_hint')}</Callout>
+          ) : null}
+          {restartNames.length > 0 ? (
+            <Callout tone="warning">
+              {t('plugin_store.restart_required_banner', { plugins: restartNames.join(', ') })}
+            </Callout>
           ) : null}
         </div>
-      ) : null}
-
-      {data?.sourceErrors.length ? (
-        <div className={styles.warningBox}>
-          <strong>{t('plugin_store.source_errors_title')}</strong>
-          <ul className={styles.sourceErrorList}>
-            {data.sourceErrors.map((sourceError, index) => {
-              const sourceLabel =
-                sourceError.sourceName || sourceError.sourceUrl || sourceError.sourceId;
-              return (
-                <li key={`${sourceError.sourceId}-${sourceError.sourceUrl}-${index}`}>
-                  <span>{sourceLabel}</span>
-                  {sourceError.message ? <small>{mask(sourceError.message)}</small> : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-
-      {data && !data.pluginsEnabled ? (
-        <div className={styles.warningBox}>{t('plugin_store.global_disabled_hint')}</div>
-      ) : null}
-
-      {restartNames.length > 0 ? (
-        <div className={styles.warningBox}>
-          {t('plugin_store.restart_required_banner', { plugins: restartNames.join(', ') })}
-        </div>
-      ) : null}
-
-      {/* ── Status Bar ── */}
+      }
+    >
       {data ? (
-        <div className={styles.statusBar}>
-          <div className={styles.statusPill}>
-            <span
-              className={`${styles.statusDot} ${
-                data.pluginsEnabled ? styles.statusDotOn : styles.statusDotOff
-              }`}
-            />
-            <span className={styles.statusLabel}>{t('plugin_store.global_status')}</span>
-            <span className={styles.statusValue}>
-              {data.pluginsEnabled
-                ? t('plugin_store.global_enabled')
-                : t('plugin_store.global_disabled')}
-            </span>
-          </div>
-
-          <span className={styles.statusDivider} />
-
-          <div className={styles.statusPill}>
-            <span className={styles.statusLabel}>{t('plugin_store.plugins_dir')}</span>
-            <span
-              className={`${styles.statusValue} ${styles.statusPathValue}`}
-              title={data.pluginsDir || 'plugins'}
-            >
-              {data.pluginsDir || 'plugins'}
-            </span>
-          </div>
-
-          <span className={styles.statusDivider} />
-
-          <div className={styles.statusPill}>
-            <span className={styles.statusLabel}>{t('plugin_store.stat_available')}</span>
-            <span className={styles.statusValue}>{stats.total}</span>
-          </div>
-        </div>
+        <MetaRow>
+          <StatusLabel tone={data.pluginsEnabled ? 'ok' : 'neutral'} look="dot">
+            {t('plugin_store.global_status')}{' '}
+            {data.pluginsEnabled
+              ? t('plugin_store.global_enabled')
+              : t('plugin_store.global_disabled')}
+          </StatusLabel>
+          <span>
+            {t('plugin_store.plugins_dir')}{' '}
+            <span className={styles.code}>{data.pluginsDir || 'plugins'}</span>
+          </span>
+          <span>
+            {t('plugin_store.stat_available')} {stats.total}
+          </span>
+        </MetaRow>
       ) : null}
 
-      {/* ── Toolbar ── */}
       <div className={styles.toolbar}>
-        <Input
-          type="search"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={t('plugin_store.search_placeholder')}
-          aria-label={t('plugin_store.search_label')}
-          rightElement={<IconSearch size={16} />}
-        />
+        <div className={styles.search}>
+          <SearchField
+            value={filter}
+            onChange={setFilter}
+            label={t('plugin_store.search_label')}
+            placeholder={t('plugin_store.search_placeholder')}
+          />
+        </div>
         <Button
-          variant="secondary"
-          size="sm"
-          onClick={loadStore}
+          icon={<IconRefresh size={14} />}
+          onClick={() => void loadStore()}
           disabled={!connected || loading}
-          loading={loading}
+          busy={loading}
         >
-          <IconRefreshCw size={16} />
           {t('plugin_store.refresh')}
         </Button>
       </div>
 
-      {/* ── Status Filter Chips ── */}
-      <div className={styles.filterChips} role="group" aria-label={t('plugin_store.filter_label')}>
-        {statusFilters.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className={`${styles.filterChip} ${
-              statusFilter === item.key ? styles.filterChipActive : ''
-            }`}
-            onClick={() => setStatusFilter(item.key)}
-            aria-pressed={statusFilter === item.key}
-          >
-            {item.label}
-            <span className={styles.filterChipCount}>{item.count}</span>
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        label={t('plugin_store.filter_label')}
+        overflow="scroll"
+        value={statusFilter}
+        onChange={setStatusFilter}
+        options={statusFilters.map((item) => ({
+          value: item.key,
+          label: item.label,
+          count: item.count,
+        }))}
+      />
 
-      {/* ── Plugin Cards ── */}
       {loading ? (
-        <div className={styles.cardGrid}>
+        <div className={styles.grid} aria-busy="true">
           {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className={styles.skeletonCard}>
-              <div className={styles.skeletonHeader}>
-                <div className={styles.skeletonAvatar} />
-                <div className={styles.skeletonText}>
-                  <div className={styles.skeletonLine} />
-                  <div className={styles.skeletonLine} />
-                </div>
-              </div>
-              <div className={styles.skeletonBody} />
-            </div>
+            <Skeleton key={index} height={190} />
           ))}
         </div>
       ) : visiblePlugins.length === 0 ? (
@@ -1160,22 +1050,26 @@ export function PluginStorePage() {
           stats.total === 0 ? (
             <EmptyState
               title={t('plugin_store.no_plugins')}
-              description={t('plugin_store.no_plugins_desc')}
               action={
-                <Button variant="secondary" size="sm" onClick={loadStore} disabled={!connected}>
-                  <IconRefreshCw size={16} />
+                <Button
+                  size="sm"
+                  icon={<IconRefresh size={14} />}
+                  onClick={() => void loadStore()}
+                  disabled={!connected}
+                >
                   {t('plugin_store.refresh')}
                 </Button>
               }
-            />
+            >
+              {t('plugin_store.no_plugins_desc')}
+            </EmptyState>
           ) : (
             <EmptyState
+              kind="no-match"
               title={t('plugin_store.no_matches')}
-              description={t('plugin_store.no_matches_desc')}
               action={
                 hasActiveFilters ? (
                   <Button
-                    variant="secondary"
                     size="sm"
                     onClick={() => {
                       setFilter('');
@@ -1186,11 +1080,13 @@ export function PluginStorePage() {
                   </Button>
                 ) : undefined
               }
-            />
+            >
+              {t('plugin_store.no_matches_desc')}
+            </EmptyState>
           )
         ) : null
       ) : (
-        <div className={styles.cardGrid}>{visiblePlugins.map((entry) => renderCard(entry))}</div>
+        <div className={styles.grid}>{visiblePlugins.map((entry) => renderCard(entry))}</div>
       )}
 
       <PluginInstallGateModal
@@ -1198,10 +1094,12 @@ export function PluginStorePage() {
         entry={gateEntry}
         isUpdate={gateIsUpdate}
         installing={gateEntry ? installingKey === getStoreEntryKey(gateEntry) : false}
-        onClose={handleGateClose}
+        onClose={closeQuestions}
         onConfirm={handleGateConfirm}
       />
       <PluginInstallOptionsModal
+        key={askedAgain}
+        changed={askedAgain > 0}
         entry={installOptionsEntry}
         isUpdate={installOptionsIsUpdate}
         version={installVersion}
@@ -1212,6 +1110,6 @@ export function PluginStorePage() {
         onClose={handleInstallOptionsClose}
         onConfirm={handleInstallOptionsConfirm}
       />
-    </div>
+    </Page>
   );
 }

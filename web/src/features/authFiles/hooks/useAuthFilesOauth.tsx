@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { authFilesApi } from '@/services/api';
+import {
+  REFRESH_CANCELLED,
+  REFRESH_OK,
+  refreshFailed,
+  type HeaderRefreshOutcome,
+} from '@/hooks/useHeaderRefresh';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem, OAuthModelAliasEntry } from '@/types';
 import type { AuthFileModelItem, OAuthConfigLoadError } from '@/features/authFiles/constants';
@@ -22,8 +28,8 @@ export type UseAuthFilesOauthResult = {
   modelAliasError: OAuthConfigLoadError;
   allProviderModels: Record<string, AuthFileModelItem[]>;
   providerList: string[];
-  loadExcluded: () => Promise<void>;
-  loadModelAlias: () => Promise<void>;
+  loadExcluded: () => Promise<HeaderRefreshOutcome>;
+  loadModelAlias: () => Promise<HeaderRefreshOutcome>;
   deleteExcluded: (provider: string) => void;
   deleteModelAlias: (provider: string) => void;
   handleMappingUpdate: (provider: string, sourceModel: string, newAlias: string) => Promise<void>;
@@ -135,19 +141,20 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
     };
   }, [providerList, viewMode]);
 
-  const loadExcluded = useCallback(async () => {
+  const loadExcluded = useCallback(async (): Promise<HeaderRefreshOutcome> => {
     const requestId = ++excludedLoadRequestRef.current;
     excludedReadyRef.current = false;
     setExcludedError('loading');
     try {
       const res = await authFilesApi.getOauthExcludedModels();
-      if (requestId !== excludedLoadRequestRef.current) return;
+      if (requestId !== excludedLoadRequestRef.current) return REFRESH_CANCELLED;
       excludedUnsupportedRef.current = false;
       excludedReadyRef.current = true;
       setExcluded(res || {});
       setExcludedError(null);
+      return REFRESH_OK;
     } catch (err: unknown) {
-      if (requestId !== excludedLoadRequestRef.current) return;
+      if (requestId !== excludedLoadRequestRef.current) return REFRESH_CANCELLED;
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? (err as { status?: unknown }).status
@@ -160,25 +167,27 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
           excludedUnsupportedRef.current = true;
           showNotification(t('oauth_excluded.upgrade_required'), 'warning');
         }
-        return;
+        return REFRESH_OK;
       }
       setExcludedError('load');
+      return refreshFailed(err);
     }
   }, [showNotification, t]);
 
-  const loadModelAlias = useCallback(async () => {
+  const loadModelAlias = useCallback(async (): Promise<HeaderRefreshOutcome> => {
     const requestId = ++modelAliasLoadRequestRef.current;
     modelAliasReadyRef.current = false;
     setModelAliasError('loading');
     try {
       const res = await authFilesApi.getOauthModelAlias();
-      if (requestId !== modelAliasLoadRequestRef.current) return;
+      if (requestId !== modelAliasLoadRequestRef.current) return REFRESH_CANCELLED;
       mappingsUnsupportedRef.current = false;
       modelAliasReadyRef.current = true;
       setModelAlias(res || {});
       setModelAliasError(null);
+      return REFRESH_OK;
     } catch (err: unknown) {
-      if (requestId !== modelAliasLoadRequestRef.current) return;
+      if (requestId !== modelAliasLoadRequestRef.current) return REFRESH_CANCELLED;
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? (err as { status?: unknown }).status
@@ -191,9 +200,10 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
           mappingsUnsupportedRef.current = true;
           showNotification(t('oauth_model_alias.upgrade_required'), 'warning');
         }
-        return;
+        return REFRESH_OK;
       }
       setModelAliasError('load');
+      return refreshFailed(err);
     }
   }, [showNotification, t]);
 
