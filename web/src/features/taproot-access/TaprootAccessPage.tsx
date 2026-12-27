@@ -8,14 +8,37 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import {
+  Badge,
+  Button,
+  Callout,
+  CodeText,
+  CopyButton,
+  DataTable,
+  IconButton,
+  IconPencil,
+  IconPlus,
+  List,
+  ListRow,
+  MetaRow,
+  Page,
+  SaveBar,
+  SearchField,
+  Section,
+  Switch,
+  TextField,
+  type TableColumn,
+  type TableGroup,
+  type TableRowState,
+} from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { readAccessFocus } from '@/router/deepLinks';
-import { Button } from '@/components/ui/Button';
-import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconCopy, IconPencil, IconPlus, IconSearch } from '@/components/ui/icons';
+import { UnclearAnswer } from '@/features/taproot-settings/answers';
+import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import {
   REFRESH_CANCELLED,
@@ -33,9 +56,9 @@ import {
   type AccessRequest,
   type AddressGrant,
   type TaprootMe,
+  type TaprootSettingsUpdate,
 } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
-import { copyToClipboard } from '@/utils/clipboard';
 import { getErrorMessage } from '@/utils/helpers';
 import {
   accessUpdate,
@@ -45,6 +68,7 @@ import {
   canRename,
   changeCount,
   deviceName,
+  draftAfterSave,
   draftFrom,
   draftLabel,
   draftPermissions,
@@ -62,9 +86,13 @@ import {
   type AllowForm,
   type DeviceName,
   type DeviceSection,
+  type Permissions,
   type SwitchLock,
 } from './model/accessModel';
 import styles from './TaprootAccessPage.module.scss';
+
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 type SetDraft = (update: (draft: AccessDraft | null) => AccessDraft | null) => void;
@@ -72,6 +100,7 @@ type SetDraft = (update: (draft: AccessDraft | null) => AccessDraft | null) => v
 export function TaprootAccessPage() {
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const showNotification = useNotificationStore((state) => state.showNotification);
   const { mask } = useEmailMask();
   const [data, setData] = useState<AccessDevices | null>(null);
@@ -87,35 +116,43 @@ export function TaprootAccessPage() {
   // Only the newest load lands, and a save makes loads already in flight stale, so a response
   // read before a save never replaces the page after it.
   const loadSeq = useRef(0);
+  const left = useLeftPage();
 
-  /** Loads the page. With keepDraft, unsaved switches survive the reload. */
-  const load = useCallback(async (keepDraft = false) => {
-    const seq = ++loadSeq.current;
-    try {
-      const [devices, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
-      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-      const before = dataRef.current;
-      dataRef.current = devices;
-      setData(devices);
-      setMe(who);
-      setNow(Date.now());
-      setDraft((current) =>
-        keepDraft && before && current ? rebaseDraft(before, current, devices) : draftFrom(devices)
-      );
-      setLoadError('');
-      if (!keepDraft) setSaveError('');
-      return REFRESH_OK;
-    } catch (err: unknown) {
-      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-      setLoadError(getErrorMessage(err));
-      return refreshFailed(err);
-    }
-  }, []);
+  /** Loads the page. `draftFor` gives the draft for what was read, the saved state by default. */
+  const load = useCallback(
+    async (
+      draftFor?: (before: AccessDevices, draft: AccessDraft, after: AccessDevices) => AccessDraft,
+      keepError = false
+    ) => {
+      const seq = ++loadSeq.current;
+      try {
+        const [devices, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
+        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        const before = dataRef.current;
+        dataRef.current = devices;
+        setData(devices);
+        setMe(who);
+        setNow(Date.now());
+        setDraft((current) =>
+          draftFor && before && current ? draftFor(before, current, devices) : draftFrom(devices)
+        );
+        setLoadError('');
+        if (!keepError) setSaveError('');
+        return REFRESH_OK;
+      } catch (err: unknown) {
+        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        setLoadError(getErrorMessage(err));
+        return refreshFailed(err);
+      }
+    },
+    []
+  );
   useEffect(() => {
     void load();
   }, [load]);
-  const refresh = useCallback(() => load(true), [load]);
-  useHeaderRefresh(refresh);
+  /** Reads again under the unsaved switches. */
+  const reload = useCallback(() => load(rebaseDraft, true), [load]);
+  useHeaderRefresh(reload);
 
   const changes = data && draft ? changeCount(data, draft) : 0;
   useUnsavedChangesGuard({
@@ -129,8 +166,14 @@ export function TaprootAccessPage() {
     },
   });
 
+  /** Sends an access section. The answer has to carry the saved lists. */
+  const put = async (access: NonNullable<TaprootSettingsUpdate['access']>) => {
+    const saved = await taprootApi.putSettings({ access });
+    if (!Array.isArray(saved?.access?.devices)) throw new UnclearAnswer(t);
+  };
+
   const save = async () => {
-    if (!data || !draft) return;
+    if (!data || !draft || saving) return;
     const result = accessUpdate(data, draft, me);
     if (!result.ok) {
       setSaveError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
@@ -139,16 +182,21 @@ export function TaprootAccessPage() {
     setSaving(true);
     setSaveError('');
     loadSeq.current++;
+    const fail = (message: string) => {
+      setSaveError(message);
+      if (left.current) showNotification(message, 'error');
+    };
     try {
-      await taprootApi.putSettings({ access: result.update });
+      await put(result.update);
       showNotification(t('taproot_access.saved'), 'success');
-      await load();
+      await load((_, current, after) => draftAfterSave(draft, current, after));
     } catch (err: unknown) {
       if (err instanceof TaprootApiError && err.code === 'access_changed') {
-        await load(true);
-        setSaveError(t('taproot_access.errors.access_changed'));
+        await reload();
+        fail(t('taproot_access.errors.access_changed'));
       } else {
-        setSaveError(getErrorMessage(err));
+        if (err instanceof UnclearAnswer) await reload();
+        fail(getErrorMessage(err));
       }
     } finally {
       setSaving(false);
@@ -164,13 +212,17 @@ export function TaprootAccessPage() {
     }
     loadSeq.current++;
     const outcome = await runAllow({
-      save: () => taprootApi.putSettings({ access: result.update }).then(() => undefined),
+      save: () => put(result.update),
       close: () => taprootApi.allowRequest(request.nodeId).then(() => undefined),
-      reload: () => load(true).then(() => undefined),
+      reload: () => reload().then(() => undefined),
     });
     switch (outcome.kind) {
-      case 'save_failed':
-        return getErrorMessage(outcome.error);
+      case 'save_failed': {
+        const message = getErrorMessage(outcome.error);
+        if (outcome.error instanceof UnclearAnswer) await reload();
+        if (left.current) showNotification(message, 'error');
+        return message;
+      }
       case 'saved_not_closed':
         showNotification(
           t('taproot_access.allow_not_closed', { message: getErrorMessage(outcome.error) }),
@@ -188,25 +240,40 @@ export function TaprootAccessPage() {
     try {
       await taprootApi.dismissRequest(request.nodeId);
       showNotification(t('taproot_access.denied'), 'success');
-      await load(true);
+      await reload();
     } catch (err: unknown) {
       showNotification(getErrorMessage(err), 'error');
     }
   };
 
+  const loading = !data && !loadError;
+
   return (
-    <div className={styles.page}>
+    <Page
+      {...frame}
+      heading={t('taproot_access.title')}
+      headerEnd={
+        data ? (
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            label={t('taproot_access.search_label')}
+            placeholder={t('taproot_access.search_placeholder')}
+          />
+        ) : undefined
+      }
+    >
       {loadError && (
-        <div className="error-box" role="alert">
+        <Callout tone="danger">
           {mask(t('taproot_access.load_failed', { message: loadError }))}
-        </div>
+        </Callout>
       )}
-      {!data && !loadError && (
+      {loading && (
         <>
-          <h1 className={styles.title}>{t('taproot_access.title')}</h1>
-          <div className={styles.loading} role="status">
+          <span className="visually-hidden" role="status">
             {t('taproot_access.loading')}
-          </div>
+          </span>
+          <Section aria-label={t('taproot_access.title')} loading />
         </>
       )}
       {data && draft && (
@@ -216,7 +283,6 @@ export function TaprootAccessPage() {
           draft={draft}
           setDraft={setDraft}
           query={query}
-          setQuery={setQuery}
           now={now}
           saving={saving}
           saveError={saveError}
@@ -226,11 +292,11 @@ export function TaprootAccessPage() {
             setSaveError('');
           }}
           onAllow={allow}
-          onDeny={(request) => void deny(request)}
+          onDeny={deny}
           focusNodeId={readAccessFocus(searchParams)}
         />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -240,19 +306,41 @@ export interface AccessViewProps {
   draft: AccessDraft;
   setDraft: SetDraft;
   query: string;
-  setQuery: (query: string) => void;
   now: number;
   saving: boolean;
   saveError: string;
   onSave: () => void;
   onReset: () => void;
   onAllow: (request: AccessRequest, form: AllowForm) => Promise<string | null>;
-  onDeny: (request: AccessRequest) => void;
+  onDeny: (request: AccessRequest) => Promise<void>;
   /** Starts with the folded devices shown, for tests. */
   initiallyUnfolded?: boolean;
   /** A device's node ID whose request the page scrolls to and focuses (`?focus=`). */
   focusNodeId?: string | null;
 }
+
+/** One line of the table: a device, one that left the tailnet, or an address. */
+type AccessRow =
+  | {
+      kind: 'device';
+      key: string;
+      device: AccessDevice;
+      permissions: Permissions;
+      label: string;
+      renames: boolean;
+      own: boolean;
+      fresh: boolean;
+      locks: { proxy: SwitchLock; admin: SwitchLock };
+    }
+  | { kind: 'gone'; key: string; device: AccessDevice; forgetting: boolean; since: string }
+  | { kind: 'address'; key: string; address: AddressGrant; on: boolean };
+
+const addressKey = (a: AddressGrant) => `${a.cidr}\n${a.note}`;
+const rowKey = (row: AccessRow) => row.key;
+const rowState = (row: AccessRow): TableRowState => ({
+  fresh: (row.kind === 'device' && row.fresh) || undefined,
+  muted: row.kind === 'gone' || undefined,
+});
 
 /** The loaded page: requests, the device table, and the save bar. */
 export function AccessView({
@@ -261,7 +349,6 @@ export function AccessView({
   draft,
   setDraft,
   query,
-  setQuery,
   now,
   saving,
   saveError,
@@ -274,7 +361,6 @@ export function AccessView({
 }: AccessViewProps) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const searchId = useId();
   const [unfolded, setUnfolded] = useState(initiallyUnfolded);
   const layout = useMemo(() => layoutDevices(data, me, query, now), [data, me, query, now]);
   const changes = changeCount(data, draft);
@@ -282,117 +368,145 @@ export function AccessView({
   const showFolded = unfolded || searching;
   const nothingMatches =
     searching && layout.sections.length === 0 && layout.folded.length === 0 && !layout.removed;
-  const rowProps = { draft, setDraft, me, now };
+  const noMatch = nothingMatches ? t('taproot_access.no_match', { query: query.trim() }) : '';
+  const columns = useAccessColumns(setDraft, data.addresses);
+
+  const deviceRow = (device: AccessDevice): AccessRow => ({
+    kind: 'device',
+    key: device.id,
+    device,
+    permissions: draftPermissions(device, draft),
+    label: draftLabel(device, draft),
+    renames: canRename(device, draft),
+    own: device.id === ownDeviceId(me),
+    fresh: isNew(device, now),
+    locks: { proxy: proxyLock(device), admin: adminLock(device, me) },
+  });
+  const goneRow = (device: AccessDevice): AccessRow => ({
+    kind: 'gone',
+    key: device.id,
+    device,
+    forgetting: draft.forget.includes(device.id),
+    since: device.missingSince
+      ? t('taproot_access.gone_since', { when: relativeTime(device.missingSince, now) })
+      : t('taproot_access.gone_unknown'),
+  });
+
+  const kept = new Set(draft.addresses.map(addressKey));
+  // A saved address switched off stays listed until the draft is saved, so the switch can turn it
+  // back on.
+  const addresses = [
+    ...draft.addresses,
+    ...data.addresses.filter((a) => !kept.has(addressKey(a))),
+  ].filter((a) => matchesQuery(`${a.cidr} ${a.note}`, query));
+
+  const groups: TableGroup<AccessRow>[] = [
+    ...layout.sections.map((section) => ({
+      id: section.kind + section.login,
+      title: <SectionTitle section={section} />,
+      rows: section.devices.map(deviceRow),
+    })),
+    ...(layout.folded.length > 0
+      ? [
+          {
+            id: 'folded',
+            title: (
+              <span className={styles.fold}>
+                {t('taproot_access.folded', { count: layout.folded.length })}
+                <span className={styles.foldAction}>
+                  {t(showFolded ? 'taproot_access.hide' : 'taproot_access.show')}
+                </span>
+              </span>
+            ),
+            open: showFolded,
+            onOpenChange: () => setUnfolded((open) => !open),
+            rows: layout.folded.map(deviceRow),
+          },
+        ]
+      : []),
+    ...(layout.removed
+      ? [
+          {
+            id: 'removed',
+            title: t('taproot_access.removed'),
+            rows: layout.removed.devices.map(goneRow),
+          },
+        ]
+      : []),
+    ...(noMatch ? [{ id: 'no-match', title: noMatch, rows: [] }] : []),
+    {
+      id: 'addresses',
+      title: t('taproot_access.addresses'),
+      end: <span className={styles.note}>{t('taproot_access.lock_reason.address_never')}</span>,
+      rows: addresses.map((address) => ({
+        kind: 'address' as const,
+        key: `address:${addressKey(address)}`,
+        address,
+        on: kept.has(addressKey(address)),
+      })),
+      footer: <AddAddress saved={data.addresses} draft={draft} setDraft={setDraft} />,
+    },
+  ];
 
   return (
     <>
-      <header className={styles.header}>
-        <h1 className={styles.title}>{t('taproot_access.title')}</h1>
-        <label className={styles.search} htmlFor={searchId}>
-          <IconSearch size={16} />
-          <span className={styles.srOnly}>{t('taproot_access.search_label')}</span>
-          <input
-            id={searchId}
-            className="input"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('taproot_access.search_placeholder')}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </label>
-      </header>
-
       {!data.enabled && (
-        <div className="status-badge warning" role="status">
+        <Callout tone="warning" look="line" announce="soon">
           {t('taproot_access.disabled')}
-        </div>
+        </Callout>
       )}
       {data.tailnetError && (
-        <div className="status-badge warning" role="status">
+        <Callout tone="warning" look="line" announce="soon">
           {mask(t('taproot_access.tailnet_error', { message: data.tailnetError }))}
-        </div>
+        </Callout>
       )}
 
       {data.requests.length > 0 && (
-        <section className={styles.requests} aria-label={t('taproot_access.requests')}>
-          <h2 className={styles.requestsTitle}>{t('taproot_access.requests')}</h2>
-          {data.requests.map((request) => (
-            <RequestRow
-              key={request.nodeId}
-              request={request}
-              device={data.devices.find((d) => d.id === request.nodeId)}
-              now={now}
-              disabled={!data.enabled}
-              onAllow={onAllow}
-              onDeny={onDeny}
-              focused={request.nodeId === focusNodeId}
-            />
-          ))}
-        </section>
+        <Section title={t('taproot_access.requests')}>
+          <List label={t('taproot_access.requests')}>
+            {data.requests.map((request) => (
+              <RequestRow
+                key={request.nodeId}
+                request={request}
+                device={data.devices.find((d) => d.id === request.nodeId)}
+                now={now}
+                disabled={!data.enabled}
+                onAllow={onAllow}
+                onDeny={onDeny}
+                focused={request.nodeId === focusNodeId}
+              />
+            ))}
+          </List>
+        </Section>
       )}
 
-      <div className={styles.table} role="table" aria-label={t('taproot_access.title')}>
-        <div className={`${styles.row} ${styles.head}`} role="row">
-          <span role="columnheader">{t('taproot_access.column_device')}</span>
-          <span role="columnheader" className={styles.id}>
-            {t('taproot_access.column_id')}
-          </span>
-          <span role="columnheader">{t('taproot_access.proxy')}</span>
-          <span role="columnheader">{t('taproot_access.admin')}</span>
-        </div>
-        {layout.sections.map((section) => (
-          <Section key={section.kind + section.login} section={section} {...rowProps} />
-        ))}
-        {layout.folded.length > 0 && (
-          <div className={styles.group} role="rowgroup">
-            <div className={styles.foldRow} role="row">
-              <span role="cell">
-                <button
-                  type="button"
-                  className={styles.foldButton}
-                  aria-expanded={showFolded}
-                  onClick={() => setUnfolded((open) => !open)}
-                >
-                  <span>{t('taproot_access.folded', { count: layout.folded.length })}</span>
-                  <span className={styles.foldAction}>
-                    {showFolded ? t('taproot_access.hide') : t('taproot_access.show')}
-                  </span>
-                </button>
-              </span>
-            </div>
-            {showFolded &&
-              layout.folded.map((device) => (
-                <DeviceRow key={device.id} device={device} {...rowProps} />
-              ))}
-          </div>
-        )}
-        {layout.removed && <Section section={layout.removed} {...rowProps} />}
-        {nothingMatches && (
-          <p className={styles.empty}>{t('taproot_access.no_match', { query: query.trim() })}</p>
-        )}
-        <Addresses saved={data.addresses} draft={draft} setDraft={setDraft} query={query} />
-      </div>
+      <span className="visually-hidden" role="status">
+        {noMatch}
+      </span>
+      <Section aria-label={t('taproot_access.title')}>
+        <DataTable
+          label={t('taproot_access.title')}
+          columns={columns}
+          groups={groups}
+          rowKey={rowKey}
+          rowState={rowState}
+          presorted
+          cardsBelow={480}
+        />
+      </Section>
 
-      {saveError && (
-        <div className="error-box" role="alert">
-          {mask(saveError)}
-        </div>
-      )}
-      {changes > 0 && (
-        <div className={styles.saveBar} role="region" aria-label={t('taproot_access.save')}>
-          <span>{t('taproot_access.unsaved', { count: changes })}</span>
-          <div className={styles.saveActions}>
-            <Button variant="ghost" size="sm" disabled={saving} onClick={onReset}>
-              {t('taproot_access.reset')}
-            </Button>
-            <Button size="sm" loading={saving} disabled={!data.enabled} onClick={onSave}>
-              {t('taproot_access.save')}
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* The bar is gone when a reload dropped every edit, and the reason has to stay. */}
+      {saveError && changes === 0 && <Callout tone="danger">{mask(saveError)}</Callout>}
+      <SaveBar
+        open={changes > 0}
+        status={t('taproot_access.unsaved', { count: changes })}
+        saveLabel={t('taproot_access.save')}
+        onSave={onSave}
+        onDiscard={onReset}
+        busy={saving}
+        disabledReason={data.enabled ? undefined : t('taproot_access.disabled')}
+        error={saveError ? mask(saveError) : undefined}
+      />
     </>
   );
 }
@@ -448,12 +562,16 @@ function RequestRow({
 }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const nameId = useId();
   const [form, setForm] = useState<AllowForm | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<'allow' | 'deny' | null>(null);
   const [error, setError] = useState('');
-  const rowRef = useRef<HTMLDivElement>(null);
-  useFocusOnArrival(rowRef, focused);
+  const nameRef = useRef<HTMLSpanElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const editing = form !== null;
+  useFocusOnArrival(nameRef, focused);
+  useEffect(() => {
+    if (editing) fieldRef.current?.focus();
+  }, [editing]);
   const name = mask(
     nameText(
       deviceName({
@@ -468,15 +586,13 @@ function RequestRow({
       t
     )
   );
-  const meta = [
+  // A device may name itself anything, so the request also shows what Tailscale says it is.
+  const selfNamed = !!device && !device.label && !!request.name && request.name !== device.name;
+  const facts = [
     mask(request.login),
     request.client,
     relativeTime(request.lastSeen, now),
     t('taproot_access.request_count', { count: request.count }),
-  ].filter(Boolean);
-  // A device may name itself anything, so the request also shows what Tailscale says it is.
-  const selfNamed = !!device && !device.label && !!request.name && request.name !== device.name;
-  const identity = [
     selfNamed && device.name ? t('taproot_access.tailscale_name', { name: device.name }) : '',
     device?.addresses[0] ?? '',
     t('taproot_access.request_id', { id: request.nodeId }),
@@ -484,44 +600,55 @@ function RequestRow({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form) return;
-    setPending(true);
+    if (!form || pending) return;
+    setPending('allow');
     const failure = await onAllow(request, form);
-    setPending(false);
+    setPending(null);
     if (failure) setError(failure);
+  };
+  const deny = async () => {
+    setPending('deny');
+    await onDeny(request);
+    setPending(null);
   };
 
   return (
-    <div
-      className={styles.request}
-      ref={rowRef}
-      tabIndex={focused ? -1 : undefined}
-      data-focused={focused || undefined}
-    >
-      <div className={styles.requestHead}>
-        <span className={styles.device}>
-          <span className={styles.name}>
-            {name}
-            {request.outside && (
-              <span className={styles.badge}>{t('taproot_access.other_tailnet')}</span>
-            )}
-            {request.asked === 'admin' && (
-              <span className={styles.badge}>{t('taproot_access.wants_dashboard')}</span>
-            )}
-            {selfNamed && <span className={styles.badge}>{t('taproot_access.self_named')}</span>}
-          </span>
-          <span className={styles.details}>
-            <MetaList items={meta} />
-          </span>
-          <span className={styles.details}>
-            <MetaList items={identity} />
-          </span>
+    <ListRow
+      selected={focused || undefined}
+      title={
+        <span
+          ref={nameRef}
+          className={styles.text}
+          tabIndex={focused ? -1 : undefined}
+          data-focused={focused || undefined}
+        >
+          {name}
         </span>
-        {!form && (
-          <span className={styles.requestActions}>
+      }
+      tags={
+        <>
+          {request.outside && <Badge outline>{t('taproot_access.other_tailnet')}</Badge>}
+          {request.asked === 'admin' && (
+            <Badge outline>{t('taproot_access.wants_dashboard')}</Badge>
+          )}
+          {selfNamed && <Badge outline>{t('taproot_access.self_named')}</Badge>}
+        </>
+      }
+      detail={
+        <MetaRow>
+          {facts.map((fact) => (
+            <span key={fact}>{fact}</span>
+          ))}
+        </MetaRow>
+      }
+      actions={
+        form ? undefined : (
+          <>
             <Button
               size="sm"
-              disabled={disabled}
+              variant="primary"
+              disabled={disabled || pending === 'deny'}
+              busy={pending === 'allow'}
               aria-label={t('taproot_access.allow_label', { name })}
               onClick={() => setForm(allowDefaults(request, device))}
             >
@@ -530,181 +657,88 @@ function RequestRow({
             <Button
               size="sm"
               variant="ghost"
-              disabled={disabled}
+              disabled={disabled || pending === 'allow'}
+              busy={pending === 'deny'}
               aria-label={t('taproot_access.deny_label', { name })}
-              onClick={() => onDeny(request)}
+              onClick={() => void deny()}
             >
               {t('taproot_access.deny')}
             </Button>
-          </span>
-        )}
-      </div>
-      {form && (
-        <form className={styles.allowForm} onSubmit={(event) => void submit(event)}>
-          <label htmlFor={nameId} className={styles.srOnly}>
-            {t('taproot_access.name_label')}
-          </label>
-          <input
-            id={nameId}
-            className="input"
-            value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-            placeholder={t('taproot_access.name_label')}
-            autoComplete="off"
-            maxLength={64}
-            autoFocus
-          />
-          <SelectionCheckbox
-            checked={form.proxy}
-            onChange={(proxy) => setForm({ ...form, proxy })}
-            label={t('taproot_access.proxy')}
-          />
-          <SelectionCheckbox
-            checked={form.admin}
-            onChange={(admin) => setForm({ ...form, admin })}
-            label={t('taproot_access.admin')}
-          />
-          <Button type="submit" size="sm" loading={pending} disabled={!form.proxy && !form.admin}>
-            {t('taproot_access.allow')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setForm(null);
-              setError('');
-            }}
+          </>
+        )
+      }
+      below={
+        form ? (
+          <form
+            className={styles.form}
+            aria-label={t('taproot_access.allow_label', { name })}
+            onSubmit={(event) => void submit(event)}
           >
-            {t('taproot_access.cancel')}
-          </Button>
-          {error && (
-            <p className={styles.formError} role="alert">
-              {mask(error)}
-            </p>
-          )}
-        </form>
-      )}
-    </div>
+            <span className={styles.field}>
+              <TextField
+                ref={fieldRef}
+                size="sm"
+                value={form.name}
+                onValueChange={(value) => setForm({ ...form, name: value })}
+                aria-label={t('taproot_access.name_label')}
+                placeholder={t('taproot_access.name_label')}
+                autoComplete="off"
+                maxLength={64}
+              />
+            </span>
+            <Switch
+              size="sm"
+              checked={form.proxy}
+              onChange={(proxy) => setForm({ ...form, proxy })}
+              label={t('taproot_access.proxy')}
+            />
+            <Switch
+              size="sm"
+              checked={form.admin}
+              onChange={(admin) => setForm({ ...form, admin })}
+              label={t('taproot_access.admin')}
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="primary"
+              busy={pending === 'allow'}
+              disabled={!form.proxy && !form.admin}
+            >
+              {t('taproot_access.allow')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setForm(null);
+                setError('');
+              }}
+            >
+              {t('taproot_access.cancel')}
+            </Button>
+            {error && (
+              <p className={styles.error} role="alert">
+                {mask(error)}
+              </p>
+            )}
+          </form>
+        ) : undefined
+      }
+    />
   );
 }
 
-/** Items joined by middle dots, each kept on one line. */
-function MetaList({ items }: { items: string[] }) {
-  return items.map((item, i) => (
-    <span key={`${i}:${item}`} className={styles.metaItem}>
-      {i > 0 && ' · '}
-      {item}
-    </span>
-  ));
-}
-
-function GroupHeader({ title, badge, hint }: { title: string; badge?: string; hint?: string }) {
-  return (
-    <div className={styles.groupHeader} role="row">
-      <span role="rowheader">
-        <strong>{title}</strong>
-        {hint && <span className={styles.groupHint}>{hint}</span>}
-        {badge && <span className={styles.badge}>{badge}</span>}
-      </span>
-    </div>
-  );
-}
-
-interface RowProps {
-  draft: AccessDraft;
-  setDraft: SetDraft;
-  me: TaprootMe | null;
-  now: number;
-}
-
-function Section({ section, ...rowProps }: RowProps & { section: DeviceSection }) {
+function SectionTitle({ section }: { section: DeviceSection }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  let header: ReactNode;
-  if (section.kind === 'person') {
-    const named = section.ownerName && section.ownerName !== section.login;
-    header = (
-      <GroupHeader
-        title={mask(named ? section.ownerName : section.login)}
-        hint={named ? mask(section.login) : undefined}
-        badge={section.outside ? t('taproot_access.other_tailnet') : undefined}
-      />
-    );
-  } else {
-    header = <GroupHeader title={t(`taproot_access.${section.kind}`)} />;
-  }
+  if (section.kind !== 'person') return t(`taproot_access.${section.kind}`);
+  const named = section.ownerName && section.ownerName !== section.login;
   return (
-    <div className={styles.group} role="rowgroup">
-      {header}
-      {section.devices.map((device) =>
-        section.kind === 'removed' ? (
-          <GoneRow key={device.id} device={device} {...rowProps} />
-        ) : (
-          <DeviceRow key={device.id} device={device} {...rowProps} />
-        )
-      )}
-    </div>
-  );
-}
-
-function CopyId({ id, name }: { id: string; name: string }) {
-  const { t } = useTranslation();
-  const showNotification = useNotificationStore((state) => state.showNotification);
-  return (
-    <span className={styles.id} role="cell">
-      <code>{id}</code>
-      <button
-        type="button"
-        className={styles.copy}
-        aria-label={t('taproot_access.copy_id', { name })}
-        title={t('taproot_access.copy_id', { name })}
-        onClick={() =>
-          void copyToClipboard(id).then((ok) =>
-            showNotification(
-              ok ? t('taproot_access.copied', { id }) : t('taproot_access.copy_failed'),
-              ok ? 'success' : 'error'
-            )
-          )
-        }
-      >
-        <IconCopy size={14} />
-      </button>
-    </span>
-  );
-}
-
-function Switch({
-  checked,
-  lock,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  lock: SwitchLock;
-  label: string;
-  onChange: (value: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const reasonId = useId();
-  const reason = lock ? t(`taproot_access.lock_reason.${lock}`) : '';
-  return (
-    <span className={styles.switch} role="cell">
-      <ToggleSwitch
-        checked={checked}
-        onChange={onChange}
-        disabled={lock !== null}
-        ariaLabel={label}
-        ariaDescribedBy={lock ? reasonId : undefined}
-      />
-      {lock && (
-        <span className={styles.lockNote} title={reason}>
-          <span aria-hidden="true">{t(`taproot_access.${LOCK_NOTES[lock]}`)}</span>
-          <span id={reasonId} className={styles.srOnly}>
-            {reason}
-          </span>
-        </span>
-      )}
+    <span className={styles.name}>
+      <span>{mask(named ? section.ownerName : section.login)}</span>
+      {named && <span className={styles.note}>{mask(section.login)}</span>}
+      {section.outside && <Badge outline>{t('taproot_access.other_tailnet')}</Badge>}
     </span>
   );
 }
@@ -739,62 +773,246 @@ function nameTitle(device: AccessDevice): string {
     .join(' · ');
 }
 
-function DeviceRow({ device, draft, setDraft, me, now }: RowProps & { device: AccessDevice }) {
+type DeviceRow = Extract<AccessRow, { kind: 'device' }>;
+
+function DeviceCell({ row, setDraft }: { row: DeviceRow; setDraft: SetDraft }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const fresh = isNew(device, now);
-  const own = device.id === ownDeviceId(me);
-  const label = draftLabel(device, draft);
+  const { device, label } = row;
   const name = mask(nameText(deviceName({ ...device, label }), t));
-  const p = draftPermissions(device, draft);
-  const set = (key: 'proxy' | 'admin', value: boolean) =>
-    setDraft((d) => d && { ...d, devices: { ...d.devices, [device.id]: { ...p, [key]: value } } });
   const title = nameTitle({ ...device, label });
   const badges = (
     <>
-      {own && <span className={styles.badge}>{t('taproot_access.this_device')}</span>}
-      {device.server && <span className={styles.badge}>{t('taproot_access.this_server')}</span>}
-      {fresh && (
-        <span className={`${styles.badge} ${styles.newBadge}`}>{t('taproot_access.new')}</span>
-      )}
+      {row.own && <Badge outline>{t('taproot_access.this_device')}</Badge>}
+      {device.server && <Badge outline>{t('taproot_access.this_server')}</Badge>}
+      {row.fresh && <Badge tone="info">{t('taproot_access.new')}</Badge>}
     </>
   );
-  return (
-    <div className={`${styles.row} ${fresh ? styles.fresh : ''}`} role="row">
-      <span className={styles.device} role="cell">
-        {!canRename(device, draft) ? (
-          <span className={styles.name} title={title || undefined}>
-            {name}
-            {badges}
-          </span>
-        ) : (
-          <NameEditor
-            name={name}
-            label={label}
-            tailscaleName={device.name}
-            title={title}
-            badges={badges}
-            onRename={(next) =>
-              setDraft((d) => d && { ...d, labels: { ...d.labels, [device.id]: next } })
-            }
-          />
-        )}
+  if (!row.renames) {
+    return (
+      <span className={styles.name} title={title || undefined}>
+        {name}
+        {badges}
       </span>
-      <CopyId id={device.id} name={name} />
-      <Switch
-        checked={p.proxy}
-        lock={proxyLock(device)}
-        label={t('taproot_access.proxy_label', { name })}
-        onChange={(value) => set('proxy', value)}
-      />
-      <Switch
-        checked={p.admin}
-        lock={adminLock(device, me)}
-        label={t('taproot_access.admin_label', { name })}
-        onChange={(value) => set('admin', value)}
-      />
-    </div>
+    );
+  }
+  return (
+    <NameEditor
+      name={name}
+      label={label}
+      tailscaleName={device.name}
+      title={title}
+      badges={badges}
+      onRename={(next) =>
+        setDraft((d) => d && { ...d, labels: { ...d.labels, [device.id]: next } })
+      }
+    />
   );
+}
+
+function DeviceSwitch({
+  row,
+  permission,
+  setDraft,
+}: {
+  row: DeviceRow;
+  permission: keyof Permissions;
+  setDraft: SetDraft;
+}) {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  const { device, permissions } = row;
+  const name = mask(nameText(deviceName({ ...device, label: row.label }), t));
+  const lock = row.locks[permission];
+  return (
+    <Switch
+      size="sm"
+      hideLabel
+      checked={permissions[permission]}
+      label={t(`taproot_access.${permission}_label`, { name })}
+      lockedReason={lock ? t(`taproot_access.${LOCK_NOTES[lock]}`) : undefined}
+      onChange={(value) =>
+        setDraft(
+          (d) =>
+            d && {
+              ...d,
+              devices: { ...d.devices, [device.id]: { ...permissions, [permission]: value } },
+            }
+        )
+      }
+    />
+  );
+}
+
+function DeviceId({ device, name }: { device: AccessDevice; name: string }) {
+  const { t } = useTranslation();
+  const showNotification = useNotificationStore((state) => state.showNotification);
+  return (
+    <span className={styles.id}>
+      <CodeText overflow="nowrap">{device.id}</CodeText>
+      <CopyButton
+        size="sm"
+        value={device.id}
+        label={t('taproot_access.copy_id', { name })}
+        onCopied={() => showNotification(t('taproot_access.copied', { id: device.id }), 'success')}
+        onFailed={() => showNotification(t('taproot_access.copy_failed'), 'error')}
+      />
+    </span>
+  );
+}
+
+function ForgetButton({
+  device,
+  forgetting,
+  setDraft,
+}: {
+  device: AccessDevice;
+  forgetting: boolean;
+  setDraft: SetDraft;
+}) {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  const name = mask(device.label || device.name || device.id);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={t(forgetting ? 'taproot_access.keep_label' : 'taproot_access.forget_label', {
+        name,
+      })}
+      onClick={() =>
+        setDraft(
+          (d) =>
+            d && {
+              ...d,
+              forget: forgetting
+                ? d.forget.filter((id) => id !== device.id)
+                : [...d.forget, device.id],
+            }
+        )
+      }
+    >
+      {t(forgetting ? 'taproot_access.keep' : 'taproot_access.forget')}
+    </Button>
+  );
+}
+
+function useAccessColumns(setDraft: SetDraft, saved: AddressGrant[]): TableColumn<AccessRow>[] {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  return useMemo(() => {
+    const toggle = (address: AddressGrant, on: boolean) =>
+      setDraft(
+        (d) =>
+          d && {
+            ...d,
+            addresses: on
+              ? enableAddress(saved, d.addresses, address)
+              : d.addresses.filter((a) => addressKey(a) !== addressKey(address)),
+          }
+      );
+    /** Why a switch is locked, in full. Beside the switch there is room for a word. */
+    const reasons = (row: AccessRow): string => {
+      if (row.kind !== 'device') return '';
+      return [row.locks.proxy, row.locks.admin]
+        .filter((lock) => lock !== null)
+        .map((lock) => t(`taproot_access.lock_reason.${lock}`))
+        .join(' ');
+    };
+    return [
+      {
+        id: 'device',
+        header: t('taproot_access.column_device'),
+        width: '2fr',
+        wrap: true,
+        cell: (row) => {
+          if (row.kind === 'device') return <DeviceCell row={row} setDraft={setDraft} />;
+          if (row.kind === 'gone') {
+            return (
+              <span className={styles.name}>
+                {mask(row.device.label || row.device.name || row.device.id)}
+                <span className={styles.note}>
+                  {row.forgetting ? t('taproot_access.will_forget') : row.since}
+                </span>
+                <ForgetButton device={row.device} forgetting={row.forgetting} setDraft={setDraft} />
+              </span>
+            );
+          }
+          return (
+            <span className={styles.name}>
+              {row.address.cidr}
+              {row.address.note && <span className={styles.note}>{row.address.note}</span>}
+            </span>
+          );
+        },
+        under: (row) => {
+          const why = reasons(row);
+          return why ? why : null;
+        },
+      },
+      {
+        id: 'id',
+        header: t('taproot_access.column_id'),
+        width: '1fr',
+        priority: 2,
+        // A phone has no room for it, as before.
+        card: false,
+        cell: (row) => {
+          if (row.kind === 'address') return t('taproot_access.no_id');
+          if (row.kind === 'gone') return <CodeText muted>{row.device.id}</CodeText>;
+          const { device, label } = row;
+          return (
+            <DeviceId device={device} name={mask(nameText(deviceName({ ...device, label }), t))} />
+          );
+        },
+      },
+      {
+        id: 'proxy',
+        header: t('taproot_access.proxy'),
+        width: '0.5fr',
+        wrap: true,
+        card: { line: 2, label: true },
+        cell: (row) => {
+          if (row.kind === 'device') {
+            return <DeviceSwitch row={row} permission="proxy" setDraft={setDraft} />;
+          }
+          if (row.kind === 'gone') return null;
+          return (
+            <Switch
+              size="sm"
+              hideLabel
+              checked={row.on}
+              label={t('taproot_access.proxy_label', { name: row.address.cidr })}
+              onChange={(on) => toggle(row.address, on)}
+            />
+          );
+        },
+      },
+      {
+        id: 'admin',
+        header: t('taproot_access.admin'),
+        width: '0.6fr',
+        wrap: true,
+        card: { line: 2, side: 'end', label: true },
+        cell: (row) => {
+          if (row.kind === 'device') {
+            return <DeviceSwitch row={row} permission="admin" setDraft={setDraft} />;
+          }
+          if (row.kind === 'gone') return null;
+          return (
+            <Switch
+              size="sm"
+              hideLabel
+              checked={false}
+              label={t('taproot_access.admin_label', { name: row.address.cidr })}
+              lockedReason={t('taproot_access.never')}
+              onChange={() => undefined}
+            />
+          );
+        },
+      },
+    ];
+  }, [t, mask, setDraft, saved]);
 }
 
 /**
@@ -824,14 +1042,18 @@ function NameEditor({
   const [error, setError] = useState('');
   // Set once Enter or Escape closed the field, so the blur that follows does nothing.
   const closed = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
   const pencil = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
+  const editing = value !== null;
   useEffect(() => {
-    if (value === null && refocus.current) {
+    if (editing) {
+      field.current?.focus();
+    } else if (refocus.current) {
       refocus.current = false;
       pencil.current?.focus();
     }
-  }, [value]);
+  }, [editing]);
 
   const close = (focusPencil: boolean) => {
     closed.current = true;
@@ -861,26 +1083,26 @@ function NameEditor({
 
   if (value !== null) {
     return (
-      <span className={styles.nameEdit}>
-        <input
-          className={`input ${styles.nameInput}`}
+      <span className={styles.edit}>
+        <TextField
+          ref={field}
+          size="sm"
           value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
+          onValueChange={(next) => {
+            setValue(next);
             setError('');
           }}
           onKeyDown={onKeyDown}
           onBlur={() => commit(false)}
           placeholder={tailscaleName}
           aria-label={t('taproot_access.name_for', { name })}
-          aria-invalid={error ? true : undefined}
+          invalid={error !== ''}
           aria-describedby={error ? errorId : undefined}
           autoComplete="off"
           spellCheck={false}
-          autoFocus
         />
         {error && (
-          <span id={errorId} className={styles.formError} role="alert">
+          <span id={errorId} className={styles.error} role="alert">
             {mask(error)}
           </span>
         )}
@@ -890,100 +1112,45 @@ function NameEditor({
   return (
     <span className={styles.name} title={title || undefined}>
       {name}
-      <button
-        ref={pencil}
-        type="button"
-        className={styles.rename}
-        aria-label={t('taproot_access.rename', { name })}
-        title={t('taproot_access.rename', { name })}
+      <IconButton
+        ref={pencil as Ref<HTMLAnchorElement | HTMLButtonElement>}
+        size="sm"
+        label={t('taproot_access.rename', { name })}
+        icon={<IconPencil size={14} />}
         onClick={() => {
           closed.current = false;
           setValue(label || tailscaleName);
         }}
-      >
-        <IconPencil size={14} />
-      </button>
+      />
       {badges}
     </span>
   );
 }
 
-function GoneRow({ device, draft, setDraft, now }: RowProps & { device: AccessDevice }) {
-  const { t } = useTranslation();
-  const { mask } = useEmailMask();
-  const forgetting = draft.forget.includes(device.id);
-  const name = mask(device.label || device.name || device.id);
-  const since = device.missingSince
-    ? t('taproot_access.gone_since', { when: relativeTime(device.missingSince, now) })
-    : t('taproot_access.gone_unknown');
-  return (
-    <div className={`${styles.row} ${styles.gone}`} role="row">
-      <span className={styles.device} role="cell">
-        <span className={styles.name}>{name}</span>
-        <span className={styles.details}>
-          {forgetting ? t('taproot_access.will_forget') : since}
-        </span>
-      </span>
-      <span className={styles.id} role="cell">
-        <code>{device.id}</code>
-      </span>
-      <span className={styles.forget} role="cell">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t(forgetting ? 'taproot_access.keep_label' : 'taproot_access.forget_label', {
-            name,
-          })}
-          onClick={() =>
-            setDraft(
-              (d) =>
-                d && {
-                  ...d,
-                  forget: forgetting
-                    ? d.forget.filter((id) => id !== device.id)
-                    : [...d.forget, device.id],
-                }
-            )
-          }
-        >
-          {forgetting ? t('taproot_access.keep') : t('taproot_access.forget')}
-        </Button>
-      </span>
-    </div>
-  );
-}
-
-const addressKey = (a: AddressGrant) => `${a.cidr}\n${a.note}`;
-
-/**
- * The addresses group. A saved address switched off stays listed until the draft is saved, so the
- * switch can turn it back on.
- */
-function Addresses({
+/** The last line of the addresses: a button that becomes a form for one more. */
+function AddAddress({
   saved,
   draft,
   setDraft,
-  query,
 }: {
   saved: AddressGrant[];
   draft: AccessDraft;
   setDraft: SetDraft;
-  query: string;
 }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const ids = { cidr: useId(), note: useId() };
+  const field = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
   const [cidr, setCidr] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const keptKeys = new Set(draft.addresses.map(addressKey));
-  const shown = [...draft.addresses, ...saved.filter((a) => !keptKeys.has(addressKey(a)))].filter(
-    (a) => matchesQuery(`${a.cidr} ${a.note}`, query)
-  );
+  useEffect(() => {
+    if (adding) field.current?.focus();
+  }, [adding]);
 
   const add = (event: FormEvent) => {
     event.preventDefault();
+    if (!cidr.trim()) return;
     const result = newAddress(cidr, note, draft, saved);
     if (!result.ok) {
       setError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
@@ -996,100 +1163,60 @@ function Addresses({
     setAdding(false);
   };
 
-  const toggle = (address: AddressGrant, on: boolean) =>
-    setDraft(
-      (d) =>
-        d && {
-          ...d,
-          addresses: on
-            ? enableAddress(saved, d.addresses, address)
-            : d.addresses.filter((a) => addressKey(a) !== addressKey(address)),
-        }
+  if (!adding) {
+    return (
+      <Button
+        size="sm"
+        variant="link"
+        icon={<IconPlus size={14} />}
+        onClick={() => setAdding(true)}
+      >
+        {t('taproot_access.add_address')}
+      </Button>
     );
-
-  let addRow: ReactNode = (
-    <button type="button" className={styles.addLink} onClick={() => setAdding(true)}>
-      <IconPlus size={14} />
-      <span>{t('taproot_access.add_address')}</span>
-    </button>
-  );
-  if (adding) {
-    addRow = (
-      <form className={styles.addForm} onSubmit={add}>
-        <label htmlFor={ids.cidr} className={styles.srOnly}>
-          {t('taproot_access.address_label')}
-        </label>
-        <input
-          id={ids.cidr}
-          className="input"
+  }
+  return (
+    <form className={styles.form} aria-label={t('taproot_access.add_address')} onSubmit={add}>
+      <span className={styles.field}>
+        <TextField
+          ref={field}
+          size="sm"
           value={cidr}
-          onChange={(event) => setCidr(event.target.value)}
+          onValueChange={setCidr}
+          aria-label={t('taproot_access.address_label')}
           placeholder={t('taproot_access.address_placeholder')}
           autoComplete="off"
           spellCheck={false}
-          autoFocus
         />
-        <label htmlFor={ids.note} className={styles.srOnly}>
-          {t('taproot_access.note_label')}
-        </label>
-        <input
-          id={ids.note}
-          className="input"
+      </span>
+      <span className={styles.field}>
+        <TextField
+          size="sm"
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onValueChange={setNote}
+          aria-label={t('taproot_access.note_label')}
           placeholder={t('taproot_access.note_placeholder')}
           autoComplete="off"
         />
-        <Button type="submit" size="sm" variant="secondary" disabled={!cidr.trim()}>
-          {t('taproot_access.add')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setAdding(false);
-            setError('');
-          }}
-        >
-          {t('taproot_access.cancel')}
-        </Button>
-      </form>
-    );
-  }
-
-  return (
-    <div className={styles.group} role="rowgroup">
-      <GroupHeader title={t('taproot_access.addresses')} />
-      {shown.map((address) => (
-        <div key={addressKey(address)} className={styles.row} role="row">
-          <span className={styles.device} role="cell">
-            <span className={styles.name}>{address.cidr}</span>
-            {address.note && <span className={styles.details}>{address.note}</span>}
-          </span>
-          <span className={styles.id} role="cell">
-            <span className={styles.muted}>{t('taproot_access.no_id')}</span>
-          </span>
-          <Switch
-            checked={keptKeys.has(addressKey(address))}
-            lock={null}
-            label={t('taproot_access.proxy_label', { name: address.cidr })}
-            onChange={(on) => toggle(address, on)}
-          />
-          <Switch
-            checked={false}
-            lock="address_never"
-            label={t('taproot_access.admin_label', { name: address.cidr })}
-            onChange={() => undefined}
-          />
-        </div>
-      ))}
-      <div className={styles.addRow}>{addRow}</div>
+      </span>
+      <Button type="submit" size="sm" disabled={!cidr.trim()}>
+        {t('taproot_access.add')}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          setAdding(false);
+          setError('');
+        }}
+      >
+        {t('taproot_access.cancel')}
+      </Button>
       {error && (
-        <div className="error-box" role="alert">
+        <p className={styles.error} role="alert">
           {mask(error)}
-        </div>
+        </p>
       )}
-    </div>
+    </form>
   );
 }

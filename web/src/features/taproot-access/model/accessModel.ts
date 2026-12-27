@@ -83,6 +83,28 @@ export function rebaseDraft(
   return next;
 }
 
+/**
+ * The draft once `submitted` is saved and `after` was read: what was edited while the save ran is
+ * still unsaved, and the rest is what the server has.
+ */
+export function draftAfterSave(
+  submitted: AccessDraft,
+  current: AccessDraft,
+  after: AccessDevices
+): AccessDraft {
+  const next = draftFrom(after);
+  if (current === submitted) return next;
+  for (const { id } of after.devices) {
+    const [was, now] = [submitted.devices[id], current.devices[id]];
+    if (was && now && (was.proxy !== now.proxy || was.admin !== now.admin)) next.devices[id] = now;
+    const label = current.labels[id];
+    if (label !== undefined && label !== submitted.labels[id]) next.labels[id] = label;
+    if (current.forget.includes(id) && !submitted.forget.includes(id)) next.forget.push(id);
+  }
+  if (!sameAddresses(submitted.addresses, current.addresses)) next.addresses = current.addresses;
+  return next;
+}
+
 /** The switches the draft shows for a device. The server always has Proxy and never Admin. */
 export function draftPermissions(device: AccessDevice, draft: AccessDraft): Permissions {
   if (device.server) return { proxy: true, admin: false };
@@ -396,7 +418,13 @@ export function allowUpdate(
   return {
     ok: true,
     update: {
-      device: { id: request.nodeId, name, label: label.update, proxy: form.proxy, admin: form.admin },
+      device: {
+        id: request.nodeId,
+        name,
+        label: label.update,
+        proxy: form.proxy,
+        admin: form.admin,
+      },
     },
   };
 }
@@ -455,7 +483,10 @@ function parsePrefix(text: string): Prefix | null {
   if (!bytes) return null;
   if (bits === undefined) {
     const mapped =
-      bytes.length === 16 && bytes.slice(0, 10).every((b) => b === 0) && bytes[10] === 0xff && bytes[11] === 0xff;
+      bytes.length === 16 &&
+      bytes.slice(0, 10).every((b) => b === 0) &&
+      bytes[10] === 0xff &&
+      bytes[11] === 0xff;
     return mapped ? { bytes: bytes.slice(12), bits: 32 } : { bytes, bits: bytes.length * 8 };
   }
   if (!/^(0|[1-9]\d{0,2})$/.test(bits) || Number(bits) > bytes.length * 8) return null;
