@@ -1,4 +1,4 @@
-import { useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Combobox, Section } from 'pergola';
 import { IconNetwork } from '@/components/ui/icons';
@@ -26,7 +26,8 @@ export function OAuthEditorProviderCard({
   // Typing only edits a draft. A provider change refetches its catalog and replaces the rows, so
   // it applies when the user picks a suggestion, presses Enter, or leaves the field.
   const [draft, setDraft] = useState<string | null>(null);
-  const optionsRef = useRef<HTMLDivElement>(null);
+  // A provider button is being pressed with the mouse or a finger, and commits its own value.
+  const isPressingOption = useRef(false);
 
   const commit = (value: string) => {
     setDraft(null);
@@ -39,10 +40,10 @@ export function OAuthEditorProviderCard({
     if ((event.target as Element).tagName !== 'INPUT') event.preventDefault();
   };
 
-  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+  const handleBlur = () => {
     if (draft === null) return;
-    // A provider button commits its own value on click.
-    if (optionsRef.current?.contains(event.relatedTarget as Node | null)) setDraft(null);
+    // The Tab key goes to the buttons too, but only leaves the field.
+    if (isPressingOption.current) setDraft(null);
     else commit(draft);
   };
 
@@ -62,6 +63,7 @@ export function OAuthEditorProviderCard({
           className={styles.providerField}
           onMouseDown={handleMouseDown}
           onKeyDown={handleKeyDown}
+          onFocus={() => (isPressingOption.current = false)}
           onBlur={handleBlur}
         >
           <Combobox
@@ -77,8 +79,10 @@ export function OAuthEditorProviderCard({
         </div>
         {options.length > 0 && (
           <div
-            ref={optionsRef}
             className={styles.providerOptions}
+            onPointerDown={(event) => {
+              isPressingOption.current = (event.target as Element).closest('button') !== null;
+            }}
             role="group"
             aria-label={t(`${translationPrefix}.provider_label`)}
           >

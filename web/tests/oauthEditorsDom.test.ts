@@ -144,3 +144,40 @@ describe.each([
     expect(rules()).toContain('gemini-cli');
   });
 });
+
+describe('a provider that is typed in', () => {
+  const type = async () => {
+    const { container, router } = await open(ROUTES.oauthModelAlias);
+    const field = container.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await act(async () => {
+      field.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'my');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const option = container.querySelector<HTMLElement>('[role="group"] button')!;
+    return { field, option, provider: () => new URLSearchParams(router.state.location.search) };
+  };
+
+  test('is taken when Tab moves on to the provider buttons', async () => {
+    const { field, option, provider } = await type();
+    await act(async () => option.focus());
+    await settle();
+    expect(provider().get('provider')).toBe('my');
+    expect(field.value).toBe('my');
+  });
+
+  test('gives way to a button that is pressed instead', async () => {
+    const { option, provider } = await type();
+    const seen: Array<string | null> = [];
+    await act(async () => {
+      option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      option.focus();
+    });
+    seen.push(provider().get('provider'));
+    await act(async () => option.click());
+    await settle();
+    seen.push(provider().get('provider'));
+    expect(seen[0]).toBe('codex');
+    expect(seen[1]).not.toBe('my');
+  });
+});
