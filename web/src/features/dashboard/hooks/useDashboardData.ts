@@ -226,6 +226,17 @@ export async function readDashboard(
   };
 }
 
+const FIX_DONE_EVENT = 'dashboard-fix-done';
+
+/**
+ * After a fix in Needs you: the item, its badge, the pools, and the verdict all move together. The
+ * fix may outlast the page it was sent from, so the Dashboard on screen reads again, if there is one.
+ */
+export function reloadAfterFix() {
+  window.dispatchEvent(new Event(FIX_DONE_EVENT));
+  void refreshAttention();
+}
+
 /**
  * The Dashboard's data. One poll every 30 s while the tab is visible reads the verdict, the pools,
  * and the window's summary and failures; the attention list comes from the shell's feed, which
@@ -265,6 +276,12 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
     return pollWhileVisible(load);
   }, [connected, load]);
 
+  useEffect(() => {
+    const reload = () => void load();
+    window.addEventListener(FIX_DONE_EVENT, reload);
+    return () => window.removeEventListener(FIX_DONE_EVENT, reload);
+  }, [load]);
+
   const setWindow = useCallback(
     (next: DashboardWindow) => {
       storeWindow(browserStorage(), next);
@@ -284,11 +301,6 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
     return outcomeFromError(pageError ?? attentionError ?? incomplete);
   }, [connected, load]);
 
-  /** After an inline fix: the item, its badge, the pools, and the verdict all move together. */
-  const reloadAfterAction = useCallback(async () => {
-    await Promise.all([load(), refreshAttention()]);
-  }, [load]);
-
   return {
     connected,
     timeWindow,
@@ -297,6 +309,5 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
     attention,
     load,
     refresh,
-    reloadAfterAction,
   };
 }
