@@ -22,6 +22,8 @@ const cleanups: Array<() => void> = [];
 let files: File[];
 /** Names whose write is refused. */
 let refused: Set<string>;
+/** The aliases by provider, or null when they cannot be read. */
+let aliases: Record<string, unknown> | null;
 let sent: Array<{ name: string; priority?: number }>;
 /** Holds back the next answer with the credentials. */
 let held: Promise<void> | null;
@@ -37,9 +39,14 @@ beforeEach(() => {
     { name: 'three.json', type: 'codex', email: 'three@example.com', priority: 0 },
   ];
   refused = new Set();
+  aliases = {};
   sent = [];
   held = null;
   apiClient.get = (async (url: string) => {
+    if (url.includes('model-alias')) {
+      if (aliases === null) throw new Error('rules locked');
+      return structuredClone(aliases);
+    }
     if (url.startsWith('/config/')) return {};
     if (url.startsWith('/config')) return { routing: { strategy: 'round-robin' } };
     if (url.includes('models')) return { models: [] };
@@ -197,5 +204,25 @@ describe('a board that is read again', () => {
     await press('Refresh');
     expect(order()).toEqual(['one', 'two', 'three']);
     expect(unsaved()).toBeUndefined();
+  });
+});
+
+describe('Refresh All', () => {
+  test('reads the rules of the providers too', async () => {
+    const { container } = await open();
+    expect(container.textContent).not.toContain('gemini-cli');
+    aliases = { 'gemini-cli': [{ name: 'a', alias: 'b' }] };
+    let outcome: unknown;
+    await act(async () => void (outcome = await triggerHeaderRefresh()));
+    expect(container.textContent).toContain('gemini-cli');
+    expect(outcome).toEqual({ status: 'ok' });
+  });
+
+  test('fails when only the rules could not be read', async () => {
+    await open();
+    aliases = null;
+    let outcome: unknown;
+    await act(async () => void (outcome = await triggerHeaderRefresh()));
+    expect(outcome).toEqual({ status: 'failed', message: 'rules locked' });
   });
 });

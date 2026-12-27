@@ -12,10 +12,12 @@ import { Button, Combobox, EmptyState, ErrorState, Page, SaveBar, Skeleton } fro
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import {
+  combineRefreshes,
   REFRESH_CANCELLED,
   REFRESH_OK,
   refreshFailed,
   useHeaderRefresh,
+  type HeaderRefreshHandler,
   type HeaderRefreshOutcome,
 } from '@/hooks/useHeaderRefresh';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -187,9 +189,16 @@ export function RoutingPage() {
   );
   const dirty = Boolean(plan && plan.changes.length > 0);
 
-  // The global header refresh reloads the board; with a draft it asks first.
+  const rulesRefresh = useRef<HeaderRefreshHandler | null>(null);
+
+  // The global header refresh reloads the board and the rules; with a draft it asks first.
   const refresh = useCallback(() => {
-    if (!dirty) return load(true);
+    const reload = (discardDraft: boolean) =>
+      combineRefreshes([
+        load(true, discardDraft),
+        ...(rulesRefresh.current ? [rulesRefresh.current()] : []),
+      ]);
+    if (!dirty) return reload(false);
     return new Promise<HeaderRefreshOutcome>((resolve) => {
       showConfirmation({
         title: t('routing.unsaved_title'),
@@ -197,7 +206,7 @@ export function RoutingPage() {
         confirmText: t('routing.refresh'),
         cancelText: t('routing.unsaved_cancel'),
         variant: 'danger',
-        onConfirm: async () => resolve(await load(true, true)),
+        onConfirm: async () => resolve(await reload(true)),
         onCancel: () => resolve(REFRESH_CANCELLED),
       });
     });
@@ -414,7 +423,7 @@ export function RoutingPage() {
         {moveAnnouncement}
       </p>
 
-      <ProviderModelRules disableControls={!connected} />
+      <ProviderModelRules disableControls={!connected} refreshRef={rulesRefresh} />
 
       {plan ? (
         <ChangeReviewDialog

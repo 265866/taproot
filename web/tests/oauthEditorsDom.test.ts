@@ -12,8 +12,10 @@ const { apiClient } = await import('@/services/api/client');
 const { AuthFilesOAuthExcludedEditPage } = await import('@/pages/AuthFilesOAuthExcludedEditPage');
 const { AuthFilesOAuthModelAliasEditPage } =
   await import('@/pages/AuthFilesOAuthModelAliasEditPage');
+const { ProviderModelRules } = await import('@/features/routing/components/ProviderModelRules');
 const { ROUTES } = await import('@/router/routes');
 const { useAuthStore } = await import('@/stores');
+const { Outlet } = await import('react-router-dom');
 const { createApp } = await import('./helpers/withAppRouter');
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -45,6 +47,7 @@ beforeEach(() => {
   apiClient.put = (async (url: string) => {
     sent.push(url);
     await answer?.promise;
+    maps[mapOf(url)!] = { 'gemini-cli': maps[mapOf(url)!].codex };
     return {};
   }) as never;
 });
@@ -61,7 +64,8 @@ afterAll(() => {
 });
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
-const open = async (route: string) => {
+/** With `keepRules`, the rules of the Routing page stay under the editor, as they do in the app. */
+const open = async (route: string, keepRules = false) => {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -76,7 +80,19 @@ const open = async (route: string) => {
       [ROUTES.oauthExcluded]: createElement(AuthFilesOAuthExcludedEditPage),
       [ROUTES.oauthModelAlias]: createElement(AuthFilesOAuthModelAliasEditPage),
     },
-    [ROUTES.routing]
+    [ROUTES.routing],
+    keepRules
+      ? createElement(
+          'div',
+          null,
+          createElement(
+            'aside',
+            null,
+            createElement(ProviderModelRules, { disableControls: false })
+          ),
+          createElement(Outlet)
+        )
+      : undefined
   );
   await act(async () => root.render(element));
   await act(async () =>
@@ -114,5 +130,17 @@ describe.each([
     await settle();
     expect(router.state.location.pathname).toBe(ROUTES.system);
     expect(document.body.textContent).toMatch(/(aliases|disablement) updated/);
+  });
+
+  test('has the rules under it read again, also when the user is back before it has saved', async () => {
+    const { router } = await open(route, true);
+    const rules = () => document.querySelector('aside')!.textContent;
+    answer = Promise.withResolvers();
+    await press(/^(Save|Update)/);
+    await act(async () => router.navigate(ROUTES.routing));
+    expect(rules()).not.toContain('gemini-cli');
+    await act(async () => answer!.resolve());
+    await settle();
+    expect(rules()).toContain('gemini-cli');
   });
 });

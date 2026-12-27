@@ -14,6 +14,7 @@ import {
   Spinner,
 } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
+import { notifyOAuthRulesChanged } from '@/features/authFiles/authFilesEvents';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
 import { OAuthAliasMappingRow } from '@/features/authFiles/components/OAuthAliasMappingRow';
 import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
@@ -404,6 +405,7 @@ export function AuthFilesOAuthModelAliasEditPage() {
       showNotification(`${t('oauth_model_alias.save_failed')}: ${errorMessage}`, 'error');
     } finally {
       setSaving(false);
+      notifyOAuthRulesChanged();
     }
   }, [handleBack, isEditing, leaveAfterSave, mappings, provider, showNotification, t]);
 
