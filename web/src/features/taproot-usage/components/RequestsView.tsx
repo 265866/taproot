@@ -31,6 +31,7 @@ import { LoadingBar } from './LoadingBar';
 import { QueryError } from './QueryError';
 import { RequestDrawer } from './RequestDrawer';
 import styles from '../Usage.module.scss';
+import tableLink from '../tableLink.module.scss';
 
 const PAGE_SIZE = 50;
 const eventKey = (event: UsageEvent) => String(event.id);
@@ -171,6 +172,7 @@ export function RequestsView({
         cell: (e) => (
           <Button
             variant="link"
+            className={tableLink.link}
             size="sm"
             onClick={() => {
               setSelected(e);

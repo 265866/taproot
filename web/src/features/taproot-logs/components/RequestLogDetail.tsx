@@ -31,6 +31,7 @@ import { parseUpstream } from '../model/upstream';
 import { BlobsContext } from './blobsContext';
 import { BodyViewer } from './BodyViewer';
 import styles from './RequestLogDetail.module.scss';
+import tableLink from '@/features/taproot-usage/tableLink.module.scss';
 
 const NO_BLOBS: Blobs = {};
 
@@ -164,6 +165,7 @@ function DetailBody({
       meta.sessionId ? (
         <Button
           variant="link"
+          className={tableLink.link}
           size="sm"
           onClick={() => onShowSession(meta.sessionId ?? '')}
           title={t('taproot_logs.detail.show_session')}

@@ -57,6 +57,7 @@ import { createFullscreenScrollLock, shouldExitLogFullscreen } from './model/log
 import { useLogFilters } from './hooks/useLogFilters';
 import { isNearBottom, useLogScroller } from './hooks/useLogScroller';
 import styles from './AppLogsPanel.module.scss';
+import tableLink from '@/features/taproot-usage/tableLink.module.scss';
 
 const INITIAL_DISPLAY_LINES = INITIAL_VISIBLE_LINES;
 
@@ -970,6 +971,7 @@ export function AppLogsPanel() {
                 <LinkButton
                   size="sm"
                   variant="link"
+                  className={tableLink.link}
                   arrow
                   href={`${ROUTES.requestLogs}?status=error`}
                 >

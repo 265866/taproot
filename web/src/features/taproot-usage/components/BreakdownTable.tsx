@@ -13,6 +13,7 @@ import {
 import { formatRatio, formatTokens, formatUSD } from '../logic/format';
 import { CONTENT } from './columns';
 import styles from '../Usage.module.scss';
+import tableLink from '../tableLink.module.scss';
 
 const PAGE = 50;
 
@@ -83,6 +84,7 @@ export function BreakdownTable({ rows, groupBy, labelFor, colorFor, onViewReques
               {onViewRequests && (row.key !== NONE_GROUP || groupBy === 'device') ? (
                 <Button
                   variant="link"
+                  className={tableLink.link}
                   size="sm"
                   onClick={() => onViewRequests(row.key)}
                   title={t('taproot_usage.breakdown.view_requests')}

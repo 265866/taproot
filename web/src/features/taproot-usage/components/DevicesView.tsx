@@ -28,6 +28,7 @@ import {
 } from '../logic/devices';
 import { DASH, formatDateTime, formatRatio, formatTokens, formatUSD } from '../logic/format';
 import styles from '../Usage.module.scss';
+import tableLink from '../tableLink.module.scss';
 
 interface Props {
   window: TimeWindow;
@@ -214,6 +215,7 @@ export function DevicesTable({ devices, showEmails, onViewRequests }: TableProps
           return (
             <Button
               variant="link"
+              className={tableLink.link}
               size="sm"
               onClick={() => onViewRequests(d.deviceId)}
               title={t('taproot_usage.devices.view_requests', { device: name })}

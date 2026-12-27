@@ -37,6 +37,7 @@ import { CONTENT } from './columns';
 import { LoadingBar } from './LoadingBar';
 import { LoadError } from './QueryError';
 import styles from '../Usage.module.scss';
+import tableLink from '../tableLink.module.scss';
 
 const PAGE_SIZE = 100;
 
@@ -120,6 +121,7 @@ export function SessionsView({ window, refreshKey, accountLabel, onViewRequests 
         cell: (s) => (
           <Button
             variant="link"
+            className={tableLink.link}
             size="sm"
             onClick={() => onViewRequests(s.sessionId)}
             title={mask(s.sessionId)}
