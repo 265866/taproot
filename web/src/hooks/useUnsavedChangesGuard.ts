@@ -122,11 +122,19 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
     dialogRef.current = dialog;
   }, [blocker, dialog]);
 
+  // Goes where an edited address wanted to go, while the question about that is open.
+  const followAddressRef = useRef<(() => void) | null>(null);
+
   /** Leaves the page once its changes are saved, unless the user has left it already. */
   const leaveAfterSave = useCallback((leave: () => void) => {
     if (!isHereRef.current) return;
+    // The user is being asked about leaving for elsewhere, and nothing is unsaved any more. Only one
+    // of the two is ever open, because a new question takes the place of the other.
+    if (followAddressRef.current) {
+      followAddressRef.current();
+      return;
+    }
     if (blockerRef.current.state === 'blocked') {
-      // The user is being asked about leaving for elsewhere, and nothing is unsaved any more.
       blockerRef.current.proceed();
       return;
     }
@@ -199,17 +207,27 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
       if (!blocked) return false;
       window.history.replaceState(previous.state, '', previous.href);
       const target = `${nextLocation.pathname}${nextLocation.search}${nextLocation.hash}`;
-      askConfirmation({
+      const follow = () => {
+        followAddressRef.current = null;
+        allowNavigationTo(target);
+        navigate(target);
+      };
+      const withdraw = askConfirmation({
         title: dialog.title,
         message: dialog.message,
         confirmText: dialog.confirmText,
         cancelText: dialog.cancelText,
         variant: dialog.variant ?? 'danger',
-        onConfirm: () => {
-          allowNavigationTo(target);
-          navigate(target);
+        onConfirm: follow,
+        onCancel: () => {
+          followAddressRef.current = null;
         },
       });
+      // After asking, because that declines the question it replaces.
+      followAddressRef.current = () => {
+        withdraw();
+        follow();
+      };
       return true;
     };
     editedHashGuards.add(guard);

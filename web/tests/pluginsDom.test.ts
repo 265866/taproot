@@ -14,6 +14,7 @@ await import('@/i18n');
 const { apiClient } = await import('@/services/api/client');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { PluginsPage } = await import('@/features/plugins/PluginsPage');
+const { usePluginOperationStore } = await import('@/features/plugins/pluginOperations');
 const { PluginResourcePage } = await import('@/features/plugins/PluginResourcePage');
 const { useAuthStore, useNotificationStore, usePrivacyStore } = await import('@/stores');
 const { withApp } = await import('./helpers/withApp');
@@ -55,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => clearToasts());
   cleanups.splice(0).forEach((cleanup) => cleanup());
+  usePluginOperationStore.setState({ running: [], missed: [] });
   Object.assign(apiClient, real);
 });
 afterAll(() => {
@@ -90,7 +92,7 @@ const open = async () => {
   });
   await render(true);
   await settle();
-  return { container, leave: () => render(false) };
+  return { container, leave: () => render(false), back: () => render(true) };
 };
 const question = () => document.querySelector('[role="alertdialog"]');
 const press = async (scope: ParentNode, name: string) => {
@@ -121,6 +123,67 @@ test('asks again, and deletes nothing, when another plugin has taken its ID', as
   expect(question()!.textContent).toContain('Delete Watch Dog (keep-warm)?');
   await press(question()!, 'Delete');
   expect(sent).toHaveLength(1);
+});
+
+test('masks an address in the name it asks about anew', async () => {
+  const page = await open();
+  await press(page.container, 'Delete');
+  plugins = [plugin('Pings for owner@example.com')];
+  await press(question()!, 'Delete');
+  expect(question()!.textContent).toContain('Delete Pings for o');
+  expect(question()!.textContent).not.toContain('owner@example.com');
+});
+
+test('a deletion whose page is left before it is sent is withdrawn, and a second one runs alone', async () => {
+  const page = await open();
+  await press(page.container, 'Delete');
+  const read = Promise.withResolvers<void>();
+  const get = apiClient.get;
+  apiClient.get = (async (url: string) => {
+    apiClient.get = get;
+    const answer = await get(url);
+    await read.promise;
+    return answer;
+  }) as never;
+  await press(question()!, 'Delete');
+  await page.leave();
+  await settle();
+  expect(question()?.textContent).toBeUndefined();
+  await page.back();
+  await settle();
+  await press(page.container, 'Delete');
+  await act(async () => read.resolve());
+  await settle();
+  expect(sent).toEqual([]);
+  await press(question()!, 'Delete');
+  expect(sent).toHaveLength(1);
+});
+
+test('a deletion that is sent goes on without its page, and is told on return', async () => {
+  const page = await open();
+  const remove = apiClient.delete;
+  const answer = Promise.withResolvers<void>();
+  apiClient.delete = (async (url: string) => {
+    await answer.promise;
+    return remove(url);
+  }) as never;
+  await press(page.container, 'Delete');
+  await press(question()!, 'Delete');
+  await page.leave();
+  await page.back();
+  await settle();
+  const button = [...page.container.querySelectorAll('button')].find((item) =>
+    item.textContent!.includes('Delete')
+  )!;
+  expect(button.getAttribute('aria-busy')).toBe('true');
+  await page.leave();
+  await act(async () => answer.resolve());
+  await settle();
+  act(() => clearToasts());
+  await page.back();
+  await settle();
+  expect(sent).toHaveLength(1);
+  expect(page.container.textContent).toContain('Keep Warm: Plugin deleted');
 });
 
 test('says so, and deletes nothing, when the plugin is gone', async () => {

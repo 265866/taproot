@@ -15,7 +15,14 @@ const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
 const { useAuthStore, useConfigStore, usePrivacyStore } = await import('@/stores');
 const { createApp } = await import('./helpers/withAppRouter');
 
-type File = { name: string; type: string; email: string; priority: number; weight?: number };
+type File = {
+  name: string;
+  type: string;
+  email: string;
+  priority: number;
+  weight?: number;
+  auth_index?: string;
+};
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const real = { get: apiClient.get, patch: apiClient.patch };
 const cleanups: Array<() => void> = [];
@@ -24,6 +31,8 @@ let files: File[];
 let refused: Set<string>;
 /** The aliases by provider, or null when they cannot be read. */
 let aliases: Record<string, unknown> | null;
+/** Writes are answered with an empty object, and change nothing. */
+let ignored: boolean;
 let sent: Array<{ name: string; priority?: number }>;
 /** Holds back the next answer with the credentials. */
 let held: Promise<void> | null;
@@ -39,6 +48,7 @@ beforeEach(() => {
     { name: 'three.json', type: 'codex', email: 'three@example.com', priority: 0 },
   ];
   refused = new Set();
+  ignored = false;
   aliases = {};
   sent = [];
   held = null;
@@ -50,17 +60,18 @@ beforeEach(() => {
     if (url.startsWith('/config/')) return {};
     if (url.startsWith('/config')) return { routing: { strategy: 'round-robin' } };
     if (url.includes('models')) return { models: [] };
-    const answer = structuredClone(files);
     const wait = held;
     held = null;
+    // A held answer says what is true when it is let go.
     await wait;
-    return { files: answer };
+    return { files: structuredClone(files) };
   }) as never;
   apiClient.patch = (async (_: string, body: { name: string; priority?: number }) => {
     sent.push(body);
     if (refused.has(body.name)) throw new Error('disk full');
+    if (ignored) return {};
     files = files.map((file) => (file.name === body.name ? { ...file, ...body } : file));
-    return {};
+    return { status: 'ok' };
   }) as never;
 });
 afterEach(() => {
@@ -179,6 +190,205 @@ test('a save that worked leaves nothing to ask about', async () => {
   expect(unsaved()).toBeUndefined();
   await act(async () => void router.navigate('/system'));
   expect(router.state.location.pathname).toBe('/system');
+});
+
+/** Holds the next board back. The returned function changes the files and lets it go. */
+const hold = () => {
+  const gate = Promise.withResolvers<void>();
+  held = gate.promise;
+  return async (next: File[] = files) => {
+    files = next;
+    await act(async () => gate.resolve());
+    await settle();
+  };
+};
+const refresh = () => act(async () => void triggerHeaderRefresh());
+const change = (name: string, facts: Partial<File>) =>
+  files.map((file) => (file.name === name ? { ...file, ...facts } : file));
+const leaveAsks = async (router: Awaited<ReturnType<typeof open>>['router']) => {
+  await act(async () => void router.navigate('/system'));
+  const asked = question().includes('unsaved');
+  if (asked) await press('Stay');
+  return asked;
+};
+
+describe('a board that changes under a draft', () => {
+  test('keeps the one tier that was asked for when that tier has another number', async () => {
+    files = [
+      { name: 'one.json', type: 'codex', email: 'one@example.com', priority: 10 },
+      { name: 'two.json', type: 'codex', email: 'two@example.com', priority: 0 },
+      { name: 'three.json', type: 'codex', email: 'three@example.com', priority: 0 },
+    ];
+    const { router } = await open();
+    const answer = hold();
+    await refresh();
+    await step('one.json', 'ArrowDown');
+    await answer(
+      files.map((file) => (file.name === 'one.json' ? file : { ...file, priority: 20 }))
+    );
+    expect(order()).toEqual(['one+three+two']);
+    expect(await leaveAsks(router)).toBe(true);
+    await save();
+    expect(sent).toEqual([{ name: 'one.json', priority: 20 }]);
+  });
+
+  test('says on the row that the tier is another one, and waits for a decision', async () => {
+    files = [
+      { name: 'one.json', type: 'codex', email: 'one@example.com', priority: 10 },
+      { name: 'two.json', type: 'codex', email: 'two@example.com', priority: 0 },
+      { name: 'three.json', type: 'codex', email: 'three@example.com', priority: 0 },
+    ];
+    const { router } = await open();
+    const answer = hold();
+    await refresh();
+    await step('one.json', 'ArrowDown');
+    await answer(change('two.json', { priority: 20 }));
+    expect(order()).toEqual(['two', 'one', 'three']);
+    expect(unsaved()).toBeUndefined();
+    const note = () => document.body.textContent!.includes('the tier you moved it to has changed');
+    expect(note()).toBe(true);
+    expect(document.body.textContent).not.toContain('one@example.com');
+    expect(await leaveAsks(router)).toBe(true);
+    await press('Leave it as it is');
+    expect(note()).toBe(false);
+    expect(await leaveAsks(router)).toBe(false);
+  });
+
+  test('closes the review when a file holds another account, and sends nothing for it', async () => {
+    files = files.map((file) => ({ ...file, auth_index: `index-${file.name}` }));
+    await open();
+    const answer = hold();
+    await refresh();
+    await step('three.json', 'ArrowUp');
+    await press('Save');
+    expect(button('Save changes')).toBeDefined();
+    await answer(change('three.json', { auth_index: 'other', email: 'new@example.com' }));
+    expect(button('Save changes')?.textContent).toBeUndefined();
+    expect(document.body.textContent).toContain('this file belongs to another account now');
+    expect(unsaved()).toBeUndefined();
+    expect(sent).toEqual([]);
+  });
+
+  test('closes a review that has nothing left, because the file is gone or it is done', async () => {
+    for (const next of [files.slice(0, 2), change('two.json', { priority: 20 })]) {
+      const start = files;
+      const key = next.length === 2 ? 'three.json' : 'two.json';
+      await open();
+      const answer = hold();
+      await refresh();
+      await step(key, 'ArrowUp');
+      await press('Save');
+      expect(button('Save changes')).toBeDefined();
+      await answer(next);
+      expect(button('Save changes')?.textContent).toBeUndefined();
+      expect(document.body.textContent).toContain('the review was closed');
+      expect(document.body.textContent).not.toContain('Saved changes');
+      expect(document.body.textContent!.includes('is gone, so your change')).toBe(
+        next.length === 2
+      );
+      expect(sent).toEqual([]);
+      cleanups.splice(0).forEach((cleanup) => cleanup());
+      act(() => clearToasts());
+      files = start;
+    }
+  });
+
+  test('closes the weight dialog when its file holds another account', async () => {
+    files = files.map((file) => ({ ...file, weight: 1, auth_index: `index-${file.name}` }));
+    await open();
+    const answer = hold();
+    await refresh();
+    await act(async () =>
+      card('three.json').querySelector<HTMLElement>('[aria-haspopup="menu"]')!.click()
+    );
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((entry) =>
+      entry.textContent!.includes('weight')
+    )!;
+    await act(async () => item.click());
+    await settle();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    await answer(change('three.json', { auth_index: 'other' }));
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0);
+  });
+});
+
+describe('an agreed refresh', () => {
+  test('drops what was there when it was asked, and keeps what came after', async () => {
+    const { router } = await open();
+    await step('one.json', 'ArrowDown');
+    await refresh();
+    const answer = hold();
+    await press('Refresh');
+    // The browser's Back takes the place of the busy question.
+    await act(async () => void router.navigate('/system'));
+    await press('Stay');
+    await step('three.json', 'ArrowUp');
+    await answer();
+    expect(order()).toEqual(['one', 'three+two']);
+    expect(unsaved()).toBe('1');
+    expect(await leaveAsks(router)).toBe(true);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('an answer that does not say that it was saved', () => {
+  test('counts for nothing when the board shows no change', async () => {
+    await open();
+    await moveBoth();
+    ignored = true;
+    await save();
+    expect(sent).toHaveLength(2);
+    expect(document.body.textContent).not.toContain('Saved changes');
+    expect(document.body.textContent).toContain("It isn't confirmed that everything was saved");
+    expect(unsaved()).toBe('2');
+  });
+
+  test('is a success when the board shows the change', async () => {
+    await open();
+    await moveBoth();
+    const patch = apiClient.patch;
+    apiClient.patch = (async (url: string, body: unknown) => {
+      await patch(url, body);
+      return {};
+    }) as never;
+    await save();
+    expect(document.body.textContent).toContain('Saved changes: 2');
+    expect(unsaved()).toBeUndefined();
+  });
+
+  test.each([
+    ['keeps the draft when the board cannot be read either', true],
+    ['is not needed when the server said ok, also without a board', false],
+  ])('%s', async (_, isEmpty) => {
+    await open();
+    await moveBoth();
+    await press('Save');
+    ignored = isEmpty;
+    const get = apiClient.get;
+    apiClient.get = (async () => {
+      throw new Error('server gone');
+    }) as never;
+    await press('Save changes');
+    expect(document.body.textContent!.includes('Saved changes: 2')).toBe(!isEmpty);
+    expect(document.body.textContent!.includes("It isn't confirmed that")).toBe(isEmpty);
+    expect(unsaved()).toBe(isEmpty ? '2' : undefined);
+    expect(order()).toEqual(['one+three+two']);
+    apiClient.get = get;
+  });
+
+  test('of a write that failed is a success when the board shows it all', async () => {
+    await open();
+    await step('two.json', 'ArrowUp');
+    const patch = apiClient.patch;
+    apiClient.patch = (async (url: string, body: unknown) => {
+      await patch(url, body);
+      throw new Error('connection lost');
+    }) as never;
+    await save();
+    expect(document.body.textContent).toContain('Saved changes: 1');
+    expect(document.body.textContent).not.toContain('connection lost');
+    expect(unsaved()).toBeUndefined();
+  });
 });
 
 describe('a board that is read again', () => {
