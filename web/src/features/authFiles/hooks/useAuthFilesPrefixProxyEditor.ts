@@ -11,6 +11,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
 import { readIsSameAccount } from '@/features/authFiles/accountIdentity';
+import { isOkAnswer } from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import type { AuthFileItem } from '@/types';
 import { useNotificationStore } from '@/stores';
@@ -762,8 +763,15 @@ export function useAuthFilesPrefixProxyEditor(
         await loadFiles();
         return;
       }
-      await authFilesApi.patchFields(name, payload);
+      const answer: unknown = await authFilesApi.patchFields(name, payload);
       if (!isCurrentEditor()) return;
+      if (!isOkAnswer(answer)) {
+        throw new Error(
+          t('auth_files.save_unconfirmed', {
+            defaultValue: 'The server did not confirm it. Your changes are still here.',
+          })
+        );
+      }
       onFilesMutated?.([name]);
       notifyAuthFilesChanged();
       showNotification(t('auth_files.prefix_proxy_saved_success', { name }), 'success');

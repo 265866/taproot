@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNotificationStore } from '@/stores';
 import { oauthApi, pluginsApi } from '@/services/api';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
+import { isOkAnswer } from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { createOAuthAttempts, type OAuthAttempt } from '../oauthAttempts';
 import { isCallbackFromOtherAttempt, resolveCallbackUrl } from '../callbackUrl';
@@ -278,10 +279,19 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
       callbackValidation: undefined,
     });
     try {
-      await oauthApi.submitCallback(provider, redirectUrl, attempt.signal);
+      const answer = await oauthApi.submitCallback(provider, redirectUrl, attempt.signal);
       if (!attempt.isCurrent()) return;
-      updateProviderState(provider, { callbackSubmitting: false, callbackStatus: 'success' });
-      notify(provider, t('auth_login.oauth_callback_success'), 'success');
+      if (isOkAnswer(answer)) {
+        updateProviderState(provider, { callbackSubmitting: false, callbackStatus: 'success' });
+        notify(provider, t('auth_login.oauth_callback_success'), 'success');
+      } else {
+        const message = t('auth_login.callback_unconfirmed', {
+          defaultValue:
+            'The server did not confirm this address. Taproot still checks whether the sign-in goes through.',
+        });
+        updateProviderState(provider, { callbackSubmitting: false, callbackValidation: message });
+        notify(provider, message, 'warning');
+      }
       // The backend only accepts callbacks for pending logins. If a failed status
       // request stopped polling, resume it so the card can report the outcome.
       if (loginState && !attempt.isPolling()) {
