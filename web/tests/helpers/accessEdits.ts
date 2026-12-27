@@ -1,6 +1,7 @@
 /** Edits on the Access page's draft, made the way its switches and fields make them. */
 import {
   draftFrom,
+  draftPermissions,
   setAddress,
   setForget,
   setLabel,
@@ -21,6 +22,7 @@ export function accessEdits(lists: AccessDevices, start: AccessDraft = draftFrom
     /** Moves both switches of a device to these positions. */
     set(id: string, to: Permissions) {
       for (const key of ['proxy', 'admin'] as const) {
+        if (draftPermissions(device(id), edits.draft)[key] === to[key]) continue;
         edits.draft = setPermission(edits.draft, device(id), key, to[key]);
       }
     },

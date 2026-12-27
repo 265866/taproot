@@ -36,8 +36,10 @@ function serve(start: AccessDevices) {
   const sent: AccessUpdate[] = [];
   /** Holds the next save's answer, after the server took it. */
   let hold: Promise<void> | null = null;
+  /** Loses the next save before it arrives. */
+  let lost = false;
   /** Changes the next save's answer. */
-  let spoil: ((answer: { version?: string }) => void) | null = null;
+  let spoil: ((answer: { version?: string; devices?: unknown[] }) => void) | null = null;
   const change = (patch: (lists: AccessDevices) => void) => {
     lists = structuredClone(lists);
     patch(lists);
@@ -54,6 +56,10 @@ function serve(start: AccessDevices) {
   const put = async ({ access: update }: { access: AccessUpdate }) => {
     sent.push(update);
     calls.push('save');
+    if (lost) {
+      lost = false;
+      throw new TypeError('Failed to fetch');
+    }
     if (update.version !== undefined && update.version !== lists.version) {
       throw new TaprootApiError(409, 'access_changed', 'Access changed.');
     }
@@ -106,6 +112,7 @@ function serve(start: AccessDevices) {
     sent,
     has,
     change,
+    loseNext: () => (lost = true),
     spoilNextAnswer: (run: NonNullable<typeof spoil>) => (spoil = run),
     holdAnswers: () => {
       let release = () => {};
@@ -249,4 +256,50 @@ test('a save whose answer lacks the version is no success, and nothing is saved 
   expect(server.sent[1].version).toBeDefined();
   expect(server.has('nBOBCNTRL').proxy).toBe(false);
   expect(server.has('nWORKCNTRL').proxy).toBe(false);
+});
+
+test('a save whose answer lacks grants takes nothing from anybody', async () => {
+  const server = serve(data);
+  await mount();
+  await press('Proxy for alice-work-laptop');
+  server.spoilNextAnswer((answer) => {
+    answer.devices = [];
+    spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch') as never);
+  });
+  await press('Save');
+  // The page still has everybody, and saves over nothing it did not read.
+  expect(isOn('Proxy for bob-laptop')).toBe(true);
+  await press('Proxy for ci-runner');
+  await press('Save');
+  expect(server.sent).toHaveLength(1);
+  await refresh();
+  await press('Save');
+  expect(server.has('nBOBCNTRL').proxy).toBe(true);
+  expect(server.has('nCICNTRL').proxy).toBe(false);
+});
+
+test('two questions about one device have buttons of different names', async () => {
+  const server = serve(data);
+  await mount();
+  await press('Proxy for alice-work-laptop');
+  await press('Admin for alice-work-laptop');
+  server.loseNext();
+  await press('Save');
+  await press('Leave it off: Admin for alice-work-laptop');
+  expect(named('Leave it off: Admin for alice-work-laptop')).toHaveLength(0);
+  expect(named('Leave it off: Proxy for alice-work-laptop')).toHaveLength(1);
+  expect(named('Turn on Proxy: alice-work-laptop')).toHaveLength(1);
+});
+
+test('an email in the search is not read out', async () => {
+  serve(data);
+  const { container } = await mount();
+  const search = container.querySelector<HTMLInputElement>('input[aria-label="Search devices"]')!;
+  await act(async () => {
+    const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+    set!.call(search, 'nobody@example.com');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('No device matches');
+  expect(container.textContent).not.toContain('nobody@example.com');
 });

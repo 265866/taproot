@@ -76,7 +76,16 @@ const slotsOf = (lists: Pick<Lists, 'devices' | 'addresses'>) => {
   return on;
 };
 
+/** One read of the lists, and of the viewer with it. The page takes both or nothing. */
+interface Load {
+  id: number;
+  lists: Lists;
+  /** How many of its answers are still out, and whether one was not whole. */
+  open: number;
+  bad: boolean;
+}
 interface Pending {
+  load?: Load;
   kind: 'lists' | 'me' | 'save';
   body: unknown;
   status: number;
@@ -88,11 +97,37 @@ interface Wish {
   to: boolean;
   /** Somebody else changed the device since, or had done it before. */
   touched: boolean;
+  /** The page read lists without the devices of the tailnet since. */
+  outage: boolean;
 }
 type Wishes = Map<Slot, Wish>;
 
+const STEPS = [
+  'click',
+  'click',
+  'click',
+  'save',
+  'save',
+  'release',
+  'release',
+  'release',
+  'other',
+  'refresh',
+  'forget',
+] as const;
+const AROUND_A_SAVE = [
+  'newer',
+  'newer',
+  'other',
+  'refresh',
+  'release',
+  'release',
+  'release',
+  'click',
+] as const;
+
 /** One run. Returns the rules it broke, and how often each thing happened. */
-async function run(seed: number, steps = 28) {
+async function run(seed: number, steps = 32) {
   const { chance, pick } = random(seed);
   const broken = new Set<string>();
   const seen = { saved: 0, unclear: 0, refused: 0, late: 0, blocked: 0 };
@@ -108,8 +143,11 @@ async function run(seed: number, steps = 28) {
   };
   const change = (next: Partial<Lists>) =>
     (lists = { ...lists, ...next, version: `v${++version}` });
+  /** The tailnet cannot be read: the lists have only the devices with a permission. */
+  let outage = false;
   const roster = () => ({
     enabled: true,
+    ...(outage ? { tailnetError: 'tailscaled does not answer' } : {}),
     version: lists.version,
     forgetAfterHours: 24,
     requests: [],
@@ -119,11 +157,13 @@ async function run(seed: number, steps = 28) {
         const grant = lists.devices.find(({ id }) => id === d.id);
         return {
           ...d,
+          onTailnet: d.onTailnet && !outage,
           proxy: d.server || (grant?.proxy ?? false),
           admin: grant?.admin ?? false,
           label: grant?.label ?? '',
         };
       })
+      .filter((d) => (outage ? !d.server : d.onTailnet) || (!d.server && (d.proxy || d.admin)))
       .filter((d) => d.onTailnet || d.proxy || d.admin),
   });
 
@@ -133,15 +173,36 @@ async function run(seed: number, steps = 28) {
   let pressed: Wishes = new Map();
   /** The page was given a version, and a save ended in a way that says nothing. */
   let versioned = false;
+  /** The version of the save that runs. */
+  let sentWith: string | undefined;
   let unclear = false;
   let trusted = true;
+  /** The page knows what is saved: nothing unclear or refused happened after its last whole read. */
+  let known = true;
   /** What the last save took away. */
   let taken: Slot[] = [];
-  const read: Set<Slot>[] = [];
+  /** The lists the page has, as far as whole answers in their order tell. */
+  let newest = slotsOf(lists);
+  /** What the save that runs was pressed for, and whether newer lists were read since. */
+  let running: Wishes | null = null;
+  let readMeanwhile = false;
+  let load: Load | null = null;
+  let loads = 0;
+  /** Reads asked for before this one are of no use to the page any more. */
+  let useful = 1;
+  // What is there already is done, also when somebody else did it and takes it back later.
+  const settleWishes = () => {
+    for (const [slot, wish] of wishes) {
+      const shown = running?.get(slot)?.to ?? newest.has(slot);
+      if (shown === wish.to) wish.touched = true;
+    }
+  };
 
   const store = (sent: Partial<Lists>) => {
     rule(!versioned || !!sent.version, 'a save is sent without a version');
     rule(!unclear, 'a save is sent before a whole read');
+    sentWith = sent.version;
+    readMeanwhile = false;
     if (sent.version && sent.version !== lists.version) {
       seen.refused += 1;
       return { status: 409, body: { error: { code: 'access_changed', message: 'changed' } } };
@@ -176,10 +237,14 @@ async function run(seed: number, steps = 28) {
         kind === 'save'
           ? store(JSON.parse(String(init?.body)).access)
           : { status: 200, body: kind === 'me' ? me : roster() };
+      const copy = structuredClone(body);
+      if (kind === 'lists') load = { id: ++loads, lists: copy as Lists, open: 0, bad: false };
+      if (kind !== 'save' && load) load.open += 1;
       pending.push({
         kind,
         status,
-        body: structuredClone(body),
+        body: copy,
+        ...(kind !== 'save' && load ? { load } : {}),
         answer: resolve,
         fail: () => reject(new TypeError('Failed to fetch')),
       });
@@ -201,11 +266,16 @@ async function run(seed: number, steps = 28) {
           : ['id', 'proxy', 'admin', 'label'];
     delete from[pick(fields)];
   };
-  const release = async (good = false) => {
-    const next = good ? pending[0] : pick(pending);
+  const release = async (good = false, from = pending) => {
+    // A save is often slower than what is read while it runs.
+    const reads = pending.filter(({ kind }) => kind !== 'save');
+    const next = good ? from[0] : pick(reads.length > 0 && chance(0.6) ? reads : pending);
     if (!next) return;
     pending.splice(pending.indexOf(next), 1);
-    const outcome = good ? 'whole' : pick(['whole', 'whole', 'whole', 'part', 'part', 'lost']);
+    // Most reads work, or the page would seldom see what changed while a save runs.
+    const works = next.kind !== 'save' && chance(0.5);
+    const outcome =
+      good || works ? 'whole' : pick(['whole', 'whole', 'whole', 'part', 'part', 'lost']);
     const whole = outcome === 'whole';
     if (outcome === 'part' && next.status === 200) lose(next);
     if (next.kind === 'save') {
@@ -215,19 +285,31 @@ async function run(seed: number, steps = 28) {
         seen.unclear += 1;
         // Nobody can tell whether it is taken, so it stays an edit.
         for (const slot of taken) {
-          if (!wishes.has(slot)) wishes.set(slot, { to: false, touched: true });
+          if (!wishes.has(slot)) wishes.set(slot, { to: false, touched: true, outage: false });
         }
       }
+    }
+    if (next.load) {
+      next.load.open -= 1;
+      next.load.bad ||= !whole;
     }
     if (next.kind === 'lists' && whole) {
       versioned = true;
       unclear = false;
-      read.push(slotsOf(next.body as Lists));
     }
-    // What is there already is done, also when somebody else did it and takes it back later. The page
-    // shows lists once it has read the viewer too, so an answer counts for a while.
-    for (const [slot, wish] of wishes) {
-      if (read.slice(-3).some((now) => now.has(slot) === wish.to)) wish.touched = true;
+    const done = next.load;
+    if (done && done.open === 0 && !done.bad && done.id === loads && done.id >= useful) {
+      newest = slotsOf(done.lists);
+      readMeanwhile = done.lists.version !== sentWith;
+      known = true;
+      settleWishes();
+      if ('tailnetError' in done.lists) for (const wish of wishes.values()) wish.outage = true;
+    }
+    if (next.kind === 'save') {
+      running = null;
+      known &&= trusted;
+      if (trusted && !readMeanwhile) newest = slotsOf((next.body as { access: Lists }).access);
+      if (trusted) settleWishes();
     }
     await act(async () => {
       if (outcome === 'lost') next.fail();
@@ -277,14 +359,14 @@ async function run(seed: number, steps = 28) {
     const running = pending.some(({ kind }) => kind === 'save');
     // Undoing an edit leaves none, unless a save or somebody else had to do with it meanwhile.
     if (undoes && !running && !last.touched) wishes.delete(slot);
-    else wishes.set(slot, { to: !before, touched: undoes || unclear });
+    else wishes.set(slot, { to: !before, touched: undoes || !known, outage: false });
   };
   const forget = async () => {
     const target = button('Forget old-laptop') ?? button('Keep old-laptop');
     if (!target) return;
     const to = target.textContent === 'Forget';
     await act(async () => target.click());
-    if (to) wishes.set(`${OLD} proxy`, { to: false, touched: false });
+    if (to) wishes.set(`${OLD} proxy`, { to: false, touched: false, outage: false });
     else wishes.delete(`${OLD} proxy`);
   };
   const save = async () => {
@@ -292,13 +374,17 @@ async function run(seed: number, steps = 28) {
     if (!target) return;
     if (target.getAttribute('aria-disabled') === 'true') seen.blocked += 1;
     // A press that sends nothing changes nothing about the one before.
-    const before = pressed;
-    pressed = new Map(wishes);
+    const before = [pressed, running, useful] as const;
+    [pressed, running, useful] = [new Map(wishes), new Map(wishes), loads + 1];
     const asked = pending.length;
     await act(async () => target.click());
-    if (pending.length === asked) pressed = before;
+    if (pending.length === asked) [pressed, running, useful] = before;
   };
-  const other = () => {
+  const other = (): Slot | null => {
+    if (chance(0.15)) {
+      outage = !outage;
+      return null;
+    }
     const slot = pick([...SWITCHES.slice(2), ADDRESS]);
     if (slot === ADDRESS) {
       change({ addresses: lists.addresses.length > 0 ? [] : data.addresses });
@@ -318,24 +404,14 @@ async function run(seed: number, steps = 28) {
     }
     for (const [key, wish] of wishes)
       if (key.split(' ')[0] === slot.split(' ')[0]) wish.touched = true;
+    return slot;
   };
 
   await release(chance(0.8));
   await release(chance(0.8));
   for (let i = 0; i < steps; i += 1) {
-    const step = pick([
-      'click',
-      'click',
-      'click',
-      'save',
-      'save',
-      'release',
-      'release',
-      'release',
-      'other',
-      'refresh',
-      'forget',
-    ]);
+    // While a save runs, more happens around it.
+    const step = pick(running && chance(0.6) ? AROUND_A_SAVE : STEPS);
     if (step === 'click') {
       if (pending.some(({ kind }) => kind === 'save')) seen.late += 1;
       await click(pick([...SWITCHES, ADDRESS]));
@@ -343,10 +419,22 @@ async function run(seed: number, steps = 28) {
     if (step === 'save') await save();
     if (step === 'release') await release();
     if (step === 'other') other();
+    if (step === 'newer') {
+      // A refresh brings what somebody else did, before the save is answered, and is acted on.
+      const slot = other();
+      await act(async () => void triggerHeaderRefresh());
+      const news = pending.filter((item) => item.load?.id === loads);
+      while (news.length > 0) {
+        await release(true, news);
+        news.shift();
+      }
+      if (slot) await click(slot);
+    }
     if (step === 'forget') await forget();
     if (step === 'refresh') await act(async () => void triggerHeaderRefresh());
   }
   // Then everything is answered, and the lists are read once more.
+  outage = false;
   const settle = async () => {
     for (let i = 0; i < 40 && pending.length > 0; i += 1) await release(true);
   };
@@ -356,9 +444,12 @@ async function run(seed: number, steps = 28) {
   const questions =
     container.textContent!.includes('wait for you') ||
     container.textContent!.includes('waits for you');
-  for (const [slot, { to, touched }] of wishes) {
+  for (const [slot, { to, touched, outage: away }] of wishes) {
     if (touched || slot.startsWith(OLD) || !button(labelOf(slot))) continue;
-    rule(position(slot) === to || questions, 'an edit is gone without a word');
+    rule(
+      position(slot) === to || questions,
+      away ? 'an edit is gone after an outage' : 'an edit is gone without a word'
+    );
   }
   act(() => root.unmount());
   container.remove();
