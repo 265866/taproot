@@ -29,6 +29,8 @@ export interface PermissionEdit {
   seen: Permissions;
   /** The same without a save that ran at that moment, for when it fails. */
   under?: Permissions;
+  /** A save without a clear answer may have moved this switch, so moving it back counts too. */
+  unsure?: true;
   asks?: Asks;
 }
 
@@ -54,7 +56,7 @@ export type EditField = keyof DeviceEdits;
 export interface AccessDraft {
   devices: Record<string, DeviceEdits>;
   forget: string[];
-  add: { address: AddressGrant; asks?: Asks }[];
+  add: { address: AddressGrant; asks?: Asks; unsure?: true }[];
   /** Addresses switched off, as the server compares them. */
   remove: string[];
 }
@@ -75,13 +77,32 @@ function stands(field: EditField, edits: DeviceEdits, device: AccessDevice): boo
   return edit.seen.proxy === device.proxy && edit.seen.admin === device.admin;
 }
 
+/**
+ * Whether an edit has no row to show it. A device that the tailnet does not list keeps what it has
+ * and can lose it, and gets nothing more.
+ */
+export const isHeld = (device: AccessDevice | undefined, edit: PermissionEdit | LabelEdit) =>
+  !device || (!device.onTailnet && edit.to !== false);
+
+/**
+ * How many edits wait for the tailnet: while it cannot be read, the lists have only the devices with
+ * a permission. They are neither shown nor saved until then.
+ */
+export function heldCount(data: AccessDevices, draft: AccessDraft): number {
+  if (!data.tailnetError) return 0;
+  const devices = new Map(data.devices.map((d) => [d.id, d]));
+  return Object.entries(draft.devices).flatMap(([id, edits]) =>
+    Object.values(edits).filter((edit: PermissionEdit | LabelEdit) => isHeld(devices.get(id), edit))
+  ).length;
+}
+
 /** The fields whose edit waits for a decision. */
 export function openQuestions(device: AccessDevice, draft: AccessDraft): EditField[] {
   const edits = draft.devices[device.id] ?? {};
   const fields = Object.keys(edits) as EditField[];
   return fields.filter((field) => {
     const edit = edits[field];
-    if (!edit?.asks || edit.to === device[field]) return false;
+    if (!edit?.asks || edit.to === device[field] || isHeld(device, edit)) return false;
     return field !== 'label' || canRename(device, draft);
   });
 }
@@ -102,18 +123,25 @@ export function withEdit<F extends EditField>(
 
 const permissionsOf = ({ proxy, admin }: Permissions): Permissions => ({ proxy, admin });
 
-/** A switch moved by hand. `device` is as the page shows it, without the draft. */
+/**
+ * A switch moved by hand. `device` is as the page shows it, without the draft. Moving it back to that
+ * leaves no edit, unless a save may have moved it on the server.
+ */
 export function setPermission(
   draft: AccessDraft,
   device: AccessDevice,
   field: keyof Permissions,
   to: boolean
 ): AccessDraft {
+  const before = draft.devices[device.id]?.[field];
+  const unsure = before?.unsure || before?.asks === 'unclear' ? { unsure: true as const } : {};
   return withEdit(
     draft,
     device.id,
     field,
-    to === device[field] ? undefined : { to, seen: permissionsOf(device) }
+    to === device[field] && !unsure.unsure
+      ? undefined
+      : { to, seen: permissionsOf(device), ...unsure }
   );
 }
 
@@ -150,10 +178,17 @@ export function setAddress(
 ): AccessDraft {
   const key = canonicalText(address.cidr);
   const isSaved = saved.some((a) => canonicalText(a.cidr) === key);
-  const add = draft.add.filter((entry) => canonicalText(entry.address.cidr) !== key);
+  const same = (cidr: string) => canonicalText(cidr) === key;
+  const last = draft.add.find((entry) => same(entry.address.cidr));
+  const add = draft.add.filter((entry) => entry !== last);
   const remove = draft.remove.filter((other) => other !== key);
-  if (isSaved) return { ...draft, add, remove: on ? remove : [...remove, key] };
-  return { ...draft, add: on ? [...add, { address }] : add, remove };
+  // A save without a clear answer may have added it, so taking it back counts, and so on.
+  const unsure =
+    last?.unsure || last?.asks === 'unclear' || (!isSaved && draft.remove.includes(key));
+  if (!on) return { ...draft, add, remove: isSaved || unsure ? [...remove, key] : remove };
+  // One that is saved is only on again. Should it be gone after all, it is added after a question.
+  const entry = { address, ...(isSaved ? { asks: 'changed' as const } : {}) };
+  return { ...draft, add: [...add, unsure ? { ...entry, unsure: true } : entry], remove };
 }
 
 export interface DraftAddress {
@@ -200,8 +235,7 @@ export function withQuestions(data: AccessDevices, draft: AccessDraft): AccessDr
 
 /**
  * Compares the edits with what the server has now. It drops those that `data` already has, and those
- * of devices and addresses that are gone. A device that left the tailnet has no switches to look
- * at, so nothing more is given to it.
+ * of devices and addresses that are gone. While the tailnet cannot be read no device is known to be.
  */
 export function reconcile(data: AccessDevices, draft: AccessDraft): AccessDraft {
   let next = withQuestions(data, draft);
@@ -209,8 +243,12 @@ export function reconcile(data: AccessDevices, draft: AccessDraft): AccessDraft 
   for (const [id, edits] of Object.entries(draft.devices)) {
     const device = devices.get(id);
     for (const field of Object.keys(edits) as EditField[]) {
-      const to = edits[field]?.to;
-      if (!device || to === device[field] || (!device.onTailnet && to !== false)) {
+      const edit = edits[field];
+      if (!edit) continue;
+      const gone = !data.tailnetError && isHeld(device, edit);
+      // A device that is not listed has no permission, also while the tailnet cannot be read.
+      const has = device ? device[field] : field === 'label' ? undefined : false;
+      if (gone || edit.to === has) {
         next = withEdit(next, id, field, undefined);
       }
     }
@@ -230,7 +268,7 @@ export function draftPermissions(device: AccessDevice, draft: AccessDraft): Perm
   const edits = draft.devices[device.id];
   const shown = (key: keyof Permissions) => {
     const edit = edits?.[key];
-    return edit && !edit.asks ? edit.to : device[key];
+    return edit && !edit.asks && !isHeld(device, edit) ? edit.to : device[key];
   };
   return { proxy: shown('proxy'), admin: shown('admin') };
 }
@@ -248,7 +286,9 @@ export function canRename(device: AccessDevice, draft: AccessDraft): boolean {
 /** The label a row shows: the draft's when the device can keep one, else the saved one. */
 export function draftLabel(device: AccessDevice, draft: AccessDraft): string {
   const edit = draft.devices[device.id]?.label;
-  return edit && !edit.asks && canRename(device, draft) ? edit.to : device.label;
+  return edit && !edit.asks && !isHeld(device, edit) && canRename(device, draft)
+    ? edit.to
+    : device.label;
 }
 
 /** The device the dashboard is open on, when it came through the tailnet. */

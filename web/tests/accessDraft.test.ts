@@ -10,6 +10,7 @@ import {
   draftAddresses,
   draftLabel,
   draftPermissions,
+  heldCount,
   openQuestions,
   questionCount,
   setPermission,
@@ -127,12 +128,52 @@ describe('somebody else changes access while an edit waits', () => {
   });
 });
 
+describe('while the tailnet cannot be read', () => {
+  /** As the server lists them then: only the devices with a permission, and none on the tailnet. */
+  const outage = (from: AccessDevices): AccessDevices => ({
+    ...from,
+    tailnetError: 'tailscaled does not answer',
+    devices: from.devices
+      .filter((d) => !d.server && (d.proxy || d.admin))
+      .map((d) => ({ ...d, onTailnet: false })),
+  });
+
+  test('edits wait, and are there again after it', () => {
+    const before = edit(start(), (e) => {
+      e.set(WORK, { proxy: true, admin: false });
+      e.rename(WORK, 'Desk');
+      e.set(BOB, { proxy: true, admin: true });
+      e.set('nCICNTRL', { proxy: false, admin: false });
+    });
+    const during = afterRead(before, outage(data));
+    // What can be taken away is still saved. Nothing is given to a device that has no row.
+    expect(changeCount(during.data, during.draft)).toBe(1);
+    expect(heldCount(during.data, during.draft)).toBe(3);
+    expect(sends(during, BOB)).toEqual({ proxy: true, admin: false });
+    const after = afterRead(during, data);
+    expect(after.draft).toEqual(before.draft);
+    expect(heldCount(after.data, after.draft)).toBe(0);
+  });
+
+  test('a save leaves them out and keeps them', () => {
+    const before = edit(start(), (e) => {
+      e.set(WORK, { proxy: true, admin: false });
+      e.set(BOB, { proxy: false, admin: false });
+    });
+    const during = duringSave(afterRead(before, outage(data)));
+    const stored = { ...lists({ [BOB]: { proxy: false } }), version: 'v1' };
+    const after = afterRead(afterSave(during, saved(stored), data.version), stored);
+    expect(sends(after, WORK)).toEqual({ proxy: true, admin: false });
+    expect(changeCount(after.data, after.draft)).toBe(1);
+  });
+});
+
 describe('a save that runs', () => {
   const taken = edit(start(), (e) => e.set(BOB, { proxy: false, admin: false }));
   const without = lists({ [BOB]: { proxy: false } });
 
   test('its answer is no edit, also when the other gave the permission again', () => {
-    let state = afterSave(duringSave(taken), saved(without));
+    let state = afterSave(duringSave(taken), saved(without), data.version);
     expect(changeCount(state.data, state.draft)).toBe(0);
     state = afterRead(state, data);
     expect(row(state, BOB).proxy).toBe(true);
@@ -141,7 +182,7 @@ describe('a save that runs', () => {
 
   test('a refresh while it runs is no edit, before or after it arrived', () => {
     for (const read of [data, without]) {
-      const state = afterSave(afterRead(duringSave(taken), read), saved(without));
+      const state = afterSave(afterRead(duringSave(taken), read), saved(without), data.version);
       expect(changeCount(state.data, state.draft) + questionCount(state.data, state.draft)).toBe(0);
     }
   });
@@ -152,16 +193,51 @@ describe('a save that runs', () => {
       e.rename(WORK, 'Desk');
       e.address('192.0.2.99', true);
     });
-    const state = afterSave(during, saved(without));
+    const state = afterSave(during, saved(without), data.version);
     expect(sends(state, WORK)).toEqual({ proxy: true, admin: false });
     expect(draftLabel(row(state, WORK), state.draft)).toBe('Desk');
     expect(draftPermissions(row(state, BOB), state.draft)).toEqual({ proxy: false, admin: false });
     expect(changeCount(state.data, state.draft)).toBe(2);
   });
 
+  test('lists read meanwhile are newer than its answer, and so is what was edited on them', () => {
+    // The other gave Admin and an address after the save arrived, and a refresh brought both.
+    const theirs = { cidr: '192.0.2.50/32', note: '' };
+    const newer = {
+      ...lists({ [BOB]: { proxy: false }, [WORK]: { admin: true } }, [...data.addresses, theirs]),
+      version: 'newer',
+    };
+    let state = afterRead(duringSave(taken), newer);
+    expect(row(state, WORK).admin).toBe(true);
+    state = edit(state, (e) => {
+      e.set(WORK, { proxy: false, admin: false });
+      e.address(theirs.cidr, false);
+    });
+    state = afterSave(state, saved(without), data.version);
+    expect(state.data).toBe(newer);
+    expect(changeCount(state.data, state.draft)).toBe(2);
+    expect(sends(state, WORK)).toEqual({ proxy: false, admin: false });
+    const result = accessUpdate(state.data, state.draft, null);
+    expect(result.ok && result.update.version).toBe('newer');
+    expect(result.ok && result.update.addresses).toEqual(data.addresses);
+  });
+
+  test('what was given back while it ran asks, when nobody knows whether it arrived', () => {
+    const during = edit(duringSave(edit(taken, (e) => e.address(ADDRESS, false))), (e) => {
+      e.set(BOB, { proxy: true, admin: false });
+      e.address(ADDRESS, true);
+    });
+    const failed = afterFailedSave(during, 'unclear');
+    const arrived = afterRead(failed, lists({ [BOB]: { proxy: false } }, []));
+    expect(sends(arrived, BOB)).toEqual({ proxy: false, admin: false });
+    expect(questionCount(arrived.data, arrived.draft)).toBe(2);
+    const not = afterRead(failed, data);
+    expect(changeCount(data, not.draft) + questionCount(data, not.draft)).toBe(0);
+  });
+
   test('a saved switch moved again meanwhile is a new change', () => {
     const during = edit(duringSave(taken), (e) => e.set(BOB, { proxy: true, admin: false }));
-    const state = afterSave(during, saved(without));
+    const state = afterSave(during, saved(without), data.version);
     expect(changeCount(state.data, state.draft)).toBe(1);
     expect(sends(state, BOB)).toEqual({ proxy: true, admin: false });
   });
@@ -291,6 +367,8 @@ function run(seed: number, steps = 40) {
     update: NonNullable<ReturnType<typeof update>>;
     gives: Map<Slot, Gift>;
     arrived: 'no' | 'yes' | 'refused';
+    /** The lists right after it was stored. */
+    stored?: AccessDevices;
   };
   let running = false;
   let late: (() => void)[] = [];
@@ -334,11 +412,18 @@ function run(seed: number, steps = 40) {
       gift.saw = gift.saw.map((value, i) => (now[i] === was[i] ? value : now[i]));
     }
     change(next);
+    sent.stored = server;
   };
+  /** What is off in the newest lists is taken. Whoever gives it after that gives it anew. */
+  const forgetTaken = (newest: AccessDevices) => {
+    for (const slot of taken) if (!has(newest, slot)) taken.delete(slot);
+  };
+  /** The lists read while a save runs, which are newer than its answer. */
+  let readMeanwhile: AccessDevices | null = null;
   const land = (lists: AccessDevices) => {
     state = afterRead(state, lists);
-    // It is off now. Whoever gives it after this read gives it anew.
-    for (const slot of taken) if (!has(shownLists(state), slot)) taken.delete(slot);
+    if (lists.version !== save?.update.version) readMeanwhile = lists;
+    forgetTaken(shownLists(state));
   };
   const click = (slot: Slot) => {
     const shown = shownLists(state);
@@ -377,6 +462,7 @@ function run(seed: number, steps = 40) {
     if (!next) return;
     save = { update: next, gives: new Map(given), arrived: 'no' };
     running = true;
+    readMeanwhile = null;
     seq++;
     state = duringSave(state);
   };
@@ -384,7 +470,9 @@ function run(seed: number, steps = 40) {
     running = false;
     if (how === 'answer' && save.arrived === 'no') arrive(save);
     if (how === 'answer' && save.arrived === 'yes') {
-      state = afterSave(state, saved(server));
+      // The answer is what the save stored, whatever came after it.
+      state = afterSave(state, saved(save.stored!), save.update.version);
+      forgetTaken(readMeanwhile ?? save.stored!);
       seq++;
     } else if (save.arrived === 'refused' && how !== 'lose') {
       seen.refused++;
