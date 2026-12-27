@@ -123,9 +123,9 @@ describe('path filters hold routes, not queries', () => {
     expect(options).toEqual([{ path: '/v8/management/auth-files/download', count: 2 }]);
   });
 
-  test('the panel masks chip text and tooltips', () => {
+  test('the panel masks chip text', () => {
     const source = readFileSync('src/features/taproot-logs/appLogs/AppLogsPanel.tsx', 'utf8');
-    expect(source).toContain('title={mask(path)}');
-    expect(source).toContain('{mask(path)} ({count})');
+    expect(source).toContain('label={mask(path)}');
+    expect(source).toContain('{label} ({count})');
   });
 });

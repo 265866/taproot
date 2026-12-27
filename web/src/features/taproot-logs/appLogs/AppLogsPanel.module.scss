@@ -1,349 +1,173 @@
-@use '@/styles/mixins' as *;
-
 .container {
-  --log-control-height: 40px;
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 24px;
-  min-width: 0;
-  min-height: 0;
+  gap: var(--pg-space-4);
 }
 
-.pageHeader {
+.views {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  flex: none;
 }
 
-.pageTitle {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 28px;
-  line-height: 1.3;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-
-.tabBar {
-  display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--bg-tertiary);
-}
-
-.tabItem {
-  @include button-reset;
-  padding: 8px 14px;
-  border-radius: 7px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tabActive {
-  background: var(--accent-subtle);
-  color: var(--accent-text);
-}
-
-.container button:focus-visible,
-.structuredFilters button:focus-visible,
-.logPanel:focus-visible {
-  outline: 2px solid var(--primary-color);
-  outline-offset: -2px;
-}
-
-.content,
-.viewerArea,
-.errorBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+.content {
   min-width: 0;
-  min-height: 0;
 }
 
-.logCard,
-.errorCard {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--bg-primary);
-  box-shadow: none;
-}
-
+// The viewer scrolls its lines itself and takes the rest of the window. Where that is too little,
+// as on a phone, it fills the window once the page is scrolled to it.
 .logCard {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--log-top, 260px) - 24px);
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
+  background: var(--pg-page);
+}
 
-  > :global(.error-box),
-  > :global(.status-badge) {
-    flex: none;
-    margin: 8px 12px;
-    max-height: 15vh;
-    overflow: auto;
-  }
+.problems {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+  max-height: 15vh;
+  margin: var(--pg-space-3) var(--pg-space-3) 0;
+  overflow: auto;
 }
 
 .filters {
   display: flex;
-  align-items: center;
   flex: none;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 16px;
-  border-bottom: 1px solid var(--border-color);
-
-  :global(.form-group) {
-    margin: 0;
-  }
+  align-items: center;
+  gap: var(--pg-space-2);
+  padding: var(--pg-space-3);
+  border-bottom: 1px solid var(--pg-line);
 }
 
 .searchWrapper {
-  flex: 1 1 180px;
-  min-width: 120px;
-}
-
-.searchInput:global(.input),
-.levelSelect > button,
-.filterPanelToggle:global(.btn),
-.actionButton:global(.btn) {
-  box-sizing: border-box;
-  height: var(--log-control-height);
-  min-height: var(--log-control-height);
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-primary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  box-shadow: none;
-}
-
-.searchInput:global(.input) {
-  padding: 0 38px 0 12px;
-}
-
-.levelSelect > button,
-.filterPanelToggle:global(.btn) {
-  padding: 0 12px;
-}
-
-.levelSelect {
-  min-width: 110px;
-}
-
-.searchIcon {
-  color: var(--text-tertiary);
-}
-
-.searchClear {
-  @include button-reset;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.filterPanelHeader {
-  display: flex;
-}
-.filterPanelToggle {
-  white-space: nowrap;
-}
-
-.filterPanelButtonContent,
-.buttonContent,
-.switchLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  svg {
-    flex: none;
-  }
-}
-
-.filterPanelCount {
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--bg-tertiary);
-  color: var(--primary-color);
-  font-size: 11px;
+  flex: 1 1 200px;
+  min-width: 140px;
 }
 
 .toolbar {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  padding-left: 4px;
-  flex: none;
+  gap: var(--pg-space-2);
+  margin-inline-start: auto;
 }
 
-.actionButton:global(.btn) {
-  flex: none;
-  width: var(--log-control-height);
-  padding: 0;
-  > span {
-    display: flex;
-  }
-  &[aria-pressed='true'] {
-    color: var(--accent-text);
-    border-color: var(--accent-border);
-    background: var(--accent-subtle);
-  }
-}
-
-.container :global(.btn) {
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .container :global(.btn) {
-    transition: none;
-  }
-}
-
-.structuredFilters {
+.options {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  margin-bottom: 20px;
+  gap: var(--pg-space-4);
 }
 
-.displayOptions {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-color);
-}
-
-.filterChipGroup {
-  display: grid;
-  gap: 8px;
-}
-.filterChipLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.filterChipList {
+.chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.filterChipHint {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.filterChip {
-  @include button-reset;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-primary);
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-}
-.filterChipActive {
-  color: var(--accent-text);
-  border-color: var(--accent-border);
-  background: var(--accent-subtle);
+
+.chipsLabel {
+  flex-basis: 100%;
+  color: var(--pg-text);
+  font-weight: 600;
 }
 
 .viewerArea {
   position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  > :global(.hint) {
-    padding: 24px;
-  }
+}
+
+.empty {
+  padding: var(--pg-space-5);
+  color: var(--pg-text-muted);
 }
 
 .logPanel {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  position: relative;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  background: var(--bg-primary);
+
+  &:focus-visible {
+    outline: 2px solid var(--pg-focus);
+    outline-offset: -2px;
+  }
 }
 
 .statusBar {
-  order: 3;
-  flex: none;
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 20px;
-  padding: 7px 12px;
-  border-top: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: 11px;
-  line-height: 1.5;
+  order: 3;
+  gap: 2px var(--pg-space-5);
+  padding: 7px var(--pg-space-3);
+  border-top: 1px solid var(--pg-line);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-small);
   font-variant-numeric: tabular-nums;
-  background: var(--bg-secondary);
 }
+
 .readStatus {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
+
 .statusDot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--text-tertiary);
-  flex: none;
+  background: var(--pg-text-faint);
+
+  .readStatus[data-live='true'] & {
+    background: var(--pg-ok);
+  }
 }
-.readStatus[data-live='true'] .statusDot {
-  background: var(--success-color);
-}
+
 .serverTime {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
-.bufferStatus {
-  text-align: right;
-}
+
 .notices {
   flex: none;
   max-height: 12vh;
+  padding: 6px var(--pg-space-3);
   overflow: auto;
-  padding: 6px 12px;
-  background: var(--warning-bg);
+  background: var(--pg-warning-soft);
+  color: var(--pg-warning-text);
+  font-size: var(--pg-fs-meta);
+
   &:empty {
     display: none;
   }
 }
-.followButton {
+
+.follow {
   position: absolute;
   bottom: 48px;
   left: 50%;
-  transform: translateX(-50%);
   z-index: 2;
-  box-shadow: 0 2px 12px var(--border-color);
+  border-radius: var(--pg-radius-md);
+  background: var(--pg-page);
+  box-shadow: var(--pg-shadow);
+  transform: translateX(-50%);
   white-space: nowrap;
 }
 
@@ -354,10 +178,10 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  border-bottom: 1px solid var(--pg-line);
+  color: var(--pg-text-muted);
   font-size: 11px;
-  background: var(--bg-secondary);
+  background: var(--pg-page);
 }
 .loadMoreStats {
   display: flex;
@@ -365,7 +189,7 @@
   flex-wrap: wrap;
 }
 .loadMoreCount {
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
 }
 .logList {
   padding-block: 8px;
@@ -385,7 +209,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .copyButton:global(.btn) {
+  .copyButton {
     position: absolute;
     top: 2px;
     right: 4px;
@@ -397,7 +221,7 @@
 .rawLog,
 .logRow,
 .errorLogContent {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--pg-font-mono);
   font-size: 12px;
   line-height: 1.65;
   font-variant-numeric: tabular-nums;
@@ -406,7 +230,7 @@
   margin: 0;
   padding: 8px 12px;
   white-space: pre;
-  color: var(--text-primary);
+  color: var(--pg-text);
 }
 .logRow {
   position: relative;
@@ -415,23 +239,23 @@
   gap: 16px;
   padding: 4px 12px 4px 16px;
   border-left: 2px solid transparent;
-  color: var(--text-primary);
+  color: var(--pg-text);
   &:nth-child(even) {
-    background: color-mix(in srgb, var(--bg-secondary) 20%, transparent);
+    background: color-mix(in srgb, var(--pg-page) 20%, transparent);
   }
   &:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--pg-focus);
     outline-offset: -2px;
   }
 }
 .rowWarn {
-  border-left-color: var(--warning-color);
+  border-left-color: var(--pg-warning);
 }
 .rowError {
-  border-left-color: var(--error-color);
+  border-left-color: var(--pg-danger);
 }
 .timestamp {
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
   white-space: nowrap;
   padding-top: 2px;
 }
@@ -457,98 +281,82 @@
   font-weight: 600;
 }
 .pill {
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
 }
 .source {
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
   max-width: 220px;
-  @include text-ellipsis;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .requestIdBadge {
   font-family: inherit;
-  color: var(--primary-color);
+  color: var(--pg-focus);
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--pg-line);
   cursor: pointer;
 }
 .statusSuccess {
-  color: var(--success-badge-text);
-  background: var(--success-badge-bg);
+  color: var(--pg-ok-text);
+  background: var(--pg-ok-soft);
 }
 .statusInfo,
 .levelInfo {
-  color: var(--info-color);
-  background: color-mix(in srgb, var(--info-color) 8%, transparent);
+  color: var(--pg-neutral-text);
+  background: color-mix(in srgb, var(--pg-neutral-text) 8%, transparent);
 }
 .statusWarn,
 .levelWarn {
-  color: var(--amber-text);
-  background: var(--amber-10);
+  color: var(--pg-warning-text);
+  background: var(--pg-warning-soft);
 }
 .statusError,
 .levelError {
-  color: var(--failure-badge-text);
-  background: var(--failure-badge-bg);
+  color: var(--pg-danger-text);
+  background: var(--pg-danger-soft);
 }
 .levelDebug,
 .levelTrace {
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
+  color: var(--pg-text-muted);
+  background: var(--pg-page);
 }
 .statusBadge {
   font-variant-numeric: tabular-nums;
 }
 .methodBadge {
-  color: var(--text-primary);
+  color: var(--pg-text);
 }
 .path {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .message {
-  color: var(--text-primary);
+  color: var(--pg-text);
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.copyButton:global(.btn) {
+.copyButton {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--pg-radius-sm);
+  cursor: pointer;
   position: sticky;
   right: 4px;
   flex: none;
   margin-left: auto;
-  background: var(--bg-primary);
+  background: var(--pg-page);
   padding: 0;
   width: 24px;
   height: 24px;
-  color: var(--text-secondary);
-  > span {
-    display: flex;
-  }
+  color: var(--pg-text-muted);
 }
 
-.errorCard {
-  padding: 16px;
+.fileName {
+  font-family: var(--pg-font-mono);
+  overflow-wrap: anywhere;
 }
-.errorBody {
-  gap: 12px;
-}
-.errorPanel {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  :global(.item-meta) {
-    flex: 1 1 240px;
-    min-width: 0;
-  }
-  :global(.item-title) {
-    overflow-wrap: anywhere;
-    font-family: ui-monospace, monospace;
-    font-size: 13px;
-  }
-  :global(.item-actions) {
-    flex-wrap: wrap;
-  }
-}
+
 .errorLogViewer {
   display: flex;
   flex-direction: column;
@@ -559,7 +367,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
   font-size: 12px;
 }
 .errorLogContent {
@@ -567,10 +375,10 @@
   padding: 12px;
   max-height: 58dvh;
   overflow: auto;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--pg-line);
   border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  background: var(--pg-page);
+  color: var(--pg-text);
   white-space: pre;
 }
 
@@ -580,142 +388,66 @@
   z-index: $z-modal - 1;
   width: 100%;
   height: 100dvh;
+  min-height: 0;
   border: none;
   border-radius: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
-.logPanelFullscreen {
-  min-height: 0;
+
+.requestIdBadge:focus-visible,
+.copyButton:focus-visible {
+  outline: 2px solid var(--pg-focus);
+  outline-offset: -2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .logRow:hover {
-    background: color-mix(in srgb, var(--primary-color) 5%, var(--bg-primary));
+    background: var(--pg-hover);
   }
+
   .copyButton {
     opacity: 0;
   }
+
   .logRow:hover .copyButton,
   .logRow:focus-within .copyButton {
     opacity: 1;
   }
-  .tabItem:hover {
-    color: var(--text-primary);
-  }
-  .filterChip:hover:not(:disabled) {
-    border-color: var(--primary-color);
-  }
-}
-
-@media (min-width: 768px) and (max-width: 1100px) {
-  .filterPanelLabel {
-    display: none;
-  }
-  .searchWrapper {
-    flex-basis: 120px;
-  }
 }
 
 @media (max-width: $breakpoint-mobile) {
-  .container {
-    --log-control-height: 36px;
-    gap: 16px;
-  }
-  .pageHeader {
-    gap: 8px 12px;
-  }
-  .pageTitle {
-    font-size: 18px;
-  }
-  .tabItem {
-    padding: 6px 8px;
-    font-size: 12px;
-  }
-  .filters {
-    padding: 12px;
-    gap: 8px;
-  }
   .searchWrapper {
-    flex-basis: calc(100% - 200px);
+    flex-basis: 100%;
   }
-  .toolbar {
-    gap: 4px;
-    padding-left: 0;
-  }
+
   // A phone cannot show a line beside its time, so lines always wrap under their timestamp.
   .logList {
     width: auto;
   }
+
   .logRow {
     grid-template-columns: 1fr;
     gap: 0;
     padding: 5px 32px 5px 8px;
   }
+
   .rowMain {
     flex-wrap: wrap;
     white-space: normal;
   }
-  .copyButton:global(.btn) {
+
+  .copyButton {
     position: absolute;
     top: 2px;
     right: 4px;
   }
+
   .timestamp {
-    font-size: 10px;
+    font-size: var(--pg-fs-tag);
   }
-  .statusBar {
-    gap: 4px;
-    padding: 6px 8px;
-    flex-wrap: wrap;
-    font-size: 10px;
-  }
-  .readStatus {
-    flex-wrap: wrap;
-  }
-  .bufferStatus {
-    text-align: left;
-  }
-  .errorCard {
-    padding: 12px;
-  }
-  // The page scrolls on phones, so the viewer cannot take the space left under the header,
-  // tabs, and filters. It fills the screen below the page header once scrolled to instead.
+
   .logCard:not(.logCardFullscreen) {
-    flex: none;
-    height: calc(100dvh - var(--header-height) - 24px);
-    min-height: 320px;
-  }
-}
-
-@media (max-height: 480px) {
-  .container {
-    --log-control-height: 36px;
-    gap: 12px;
-  }
-  .pageHeader {
-    gap: 8px;
-  }
-  .pageTitle {
-    font-size: 18px;
-  }
-  .statusBar {
-    padding-block: 3px;
-  }
-  .filters {
-    padding-block: 4px;
-  }
-}
-
-.failedLink {
-  color: var(--text-primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-// A touch screen gets full-size toolbar targets at any width; this comes last so it wins.
-@media (pointer: coarse) {
-  .container {
-    --log-control-height: 44px;
+    height: calc(100dvh - var(--pg-sticky-top) - 24px);
   }
 }

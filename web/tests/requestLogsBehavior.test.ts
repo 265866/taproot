@@ -270,8 +270,9 @@ describe('stream events', () => {
       })
     );
     expect(html).toContain('[DONE]');
-    // The body's own Formatted/Raw pair, plus one toggle for each JSON event.
-    expect(html.match(/aria-pressed=/g)).toHaveLength(4);
+    // One toggle for each JSON event, beside the body's own Formatted and Raw.
+    expect(html.match(/aria-pressed=/g)).toHaveLength(2);
+    expect(html.match(/role="radio"/g)).toHaveLength(2);
   });
 });
 

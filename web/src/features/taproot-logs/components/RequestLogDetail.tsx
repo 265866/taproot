@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { IconChevronLeft, IconCopy, IconDownload } from '@/components/ui/icons';
+import {
+  Button,
+  Callout,
+  Card,
+  CodeText,
+  Collapsible,
+  IconChevronLeft,
+  IconCopy,
+  IconDownload,
+  KeyValue,
+  KeyValueRow,
+  LinkButton,
+  StatusLabel,
+} from 'pergola';
 import { useNotificationStore } from '@/stores';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import {
@@ -14,7 +26,7 @@ import {
 import { copyToClipboard } from '@/utils/clipboard';
 import { getErrorMessage } from '@/utils/helpers';
 import { lazyOnce, type Blobs } from '../model/blobs';
-import { formatBytes, formatDurationMs, statusTone } from '../model/format';
+import { STATUS_TONE, formatBytes, formatDurationMs, statusTone } from '../model/format';
 import { parseUpstream } from '../model/upstream';
 import { BlobsContext } from './blobsContext';
 import { BodyViewer } from './BodyViewer';
@@ -72,42 +84,39 @@ export function RequestLogDetail({
   return (
     <section className={styles.detail} aria-labelledby="request-log-detail-title">
       <div className={styles.actions}>
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <span className={styles.buttonContent}>
-            <IconChevronLeft size={16} />
-            {t('taproot_logs.detail.back')}
-          </span>
+        <Button variant="ghost" size="sm" icon={<IconChevronLeft size={16} />} onClick={onBack}>
+          {t('taproot_logs.detail.back')}
         </Button>
         <span className={styles.spacer} />
-        <Button variant="ghost" size="sm" onClick={() => void copyId()}>
-          <span className={styles.buttonContent}>
-            <IconCopy size={14} />
-            {t('taproot_logs.detail.copy_id')}
-          </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<IconCopy size={14} />}
+          onClick={() => void copyId()}
+        >
+          {t('taproot_logs.detail.copy_id')}
         </Button>
-        <a
-          className="btn btn-secondary btn-sm"
+        <LinkButton
+          size="sm"
+          icon={<IconDownload size={14} />}
           href={taprootApi.requestLogRawUrl(requestId)}
           download
         >
-          <span className={styles.buttonContent}>
-            <IconDownload size={14} />
-            {t('taproot_logs.detail.download_raw')}
-          </span>
-        </a>
+          {t('taproot_logs.detail.download_raw')}
+        </LinkButton>
       </div>
 
       {load.status === 'loading' && (
-        <div className={styles.state} role="status">
+        <div className={styles.note} role="status">
           {t('taproot_logs.detail.loading')}
         </div>
       )}
       {load.status === 'error' && (
-        <div className="error-box" role="alert">
+        <Callout tone="danger">
           {load.notFound
             ? t('taproot_logs.detail.not_found', { id: requestId })
             : mask(t('taproot_logs.detail.load_failed', { message: load.message }))}
-        </div>
+        </Callout>
       )}
       {load.status === 'ready' && (
         <DetailBody
@@ -144,7 +153,8 @@ function DetailBody({
   }, [meta.requestId]);
   const fullUpstream = (part: UpstreamPart) => () =>
     load.fullUpstream().then((sections) => sections[part]);
-  const facts: [string, ReactNode][] = [
+  /** The last of each says that it is long and takes a line of its own. */
+  const facts: [string, ReactNode, boolean?][] = [
     [t('taproot_logs.columns.time'), new Date(meta.timestamp).toLocaleString()],
     [t('taproot_logs.columns.duration'), formatDurationMs(meta.durationMs)],
     [t('taproot_logs.columns.model'), meta.model || '—'],
@@ -152,22 +162,24 @@ function DetailBody({
     [
       t('taproot_logs.columns.session'),
       meta.sessionId ? (
-        <button
-          type="button"
-          className={styles.linkButton}
+        <Button
+          variant="link"
+          size="sm"
           onClick={() => onShowSession(meta.sessionId ?? '')}
           title={t('taproot_logs.detail.show_session')}
         >
           {mask(meta.sessionId)}
-        </button>
+        </Button>
       ) : (
         '—'
       ),
+      true,
     ],
-    [t('taproot_logs.detail.request_id'), <code key="id">{meta.requestId}</code>],
+    [t('taproot_logs.detail.request_id'), <CodeText key="id">{meta.requestId}</CodeText>, true],
     [
       t('taproot_logs.detail.trace_id'),
-      meta.traceId ? <code key="trace">{meta.traceId}</code> : '—',
+      meta.traceId ? <CodeText key="trace">{meta.traceId}</CodeText> : '—',
+      true,
     ],
     [
       t('taproot_logs.detail.sizes'),
@@ -176,6 +188,7 @@ function DetailBody({
         response: formatBytes(meta.responseBytes),
         record: formatBytes(meta.recordBytes),
       }),
+      true,
     ],
     [t('taproot_logs.detail.streaming'), meta.streaming ? t('common.yes') : t('common.no')],
   ];
@@ -183,25 +196,28 @@ function DetailBody({
   return (
     <BlobsContext.Provider value={detail.blobs ?? NO_BLOBS}>
       <header className={styles.header}>
-        <span className={`${styles.status} ${styles[statusTone(meta.status)]}`}>{meta.status}</span>
+        <StatusLabel tone={STATUS_TONE[statusTone(meta.status)]} look="pill" mono>
+          {meta.status}
+        </StatusLabel>
         <h2 id="request-log-detail-title" className={styles.title}>
           <span className={styles.method}>{meta.method}</span> {mask(meta.url || meta.path)}
         </h2>
       </header>
-      {meta.errorOnly && <div className="hint">{t('taproot_logs.detail.error_only')}</div>}
+      {meta.errorOnly && <p className={styles.note}>{t('taproot_logs.detail.error_only')}</p>}
       {meta.dropped && (
-        <div className="status-badge warning">
+        <Callout tone="warning">
           {t('taproot_logs.detail.dropped', { reason: meta.dropped })}
-        </div>
+        </Callout>
       )}
-      <dl className={styles.facts}>
-        {facts.map(([label, value]) => (
-          <div key={label} className={styles.fact}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Card as="div">
+        <KeyValue layout="grid" label={t('taproot_logs.columns.request')}>
+          {facts.map(([label, value, wide]) => (
+            <KeyValueRow key={label} label={label} wide={wide}>
+              {value}
+            </KeyValueRow>
+          ))}
+        </KeyValue>
+      </Card>
 
       <Section title={t('taproot_logs.detail.request')} defaultOpen>
         <Headers headers={request.headers} />
@@ -242,9 +258,9 @@ function DetailBody({
           <ul className={styles.errors}>
             {upstream.errors.map((error, index) => (
               <li key={index}>
-                <span className={`${styles.status} ${styles[statusTone(error.status)]}`}>
+                <StatusLabel tone={STATUS_TONE[statusTone(error.status)]} look="pill" mono>
                   {error.status}
-                </span>{' '}
+                </StatusLabel>{' '}
                 {mask(error.message)}
               </li>
             ))}
@@ -312,20 +328,20 @@ function Section({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   return (
-    <details
-      className={styles.section}
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className={styles.sectionSummary}>
-        <span>{title}</span>
-        {hint && <span className={styles.sectionHint}>{hint}</span>}
-      </summary>
+    <Card as="div" padding="none">
       {/* Closed sections render nothing, so a large body costs nothing until it is opened. */}
-      {open && <div className={styles.sectionBody}>{children}</div>}
-    </details>
+      <Collapsible
+        defaultOpen={defaultOpen}
+        summary={
+          <>
+            {title} {hint && <span className={styles.hint}>{hint}</span>}
+          </>
+        }
+      >
+        <div className={styles.section}>{children}</div>
+      </Collapsible>
+    </Card>
   );
 }
 
@@ -336,21 +352,21 @@ function SubTitle({ children }: { children: ReactNode }) {
 function Headers({ headers }: { headers: HeaderMap }) {
   const { t } = useTranslation();
   const rows = Object.entries(headers).sort(([a], [b]) => a.localeCompare(b));
-  if (rows.length === 0) return <div className="hint">{t('taproot_logs.detail.no_headers')}</div>;
+  if (rows.length === 0)
+    return <p className={styles.note}>{t('taproot_logs.detail.no_headers')}</p>;
   return <KeyValues rows={rows.map(([name, values]) => [name, values.join(', ')])} />;
 }
 
 function KeyValues({ rows }: { rows: [string, string][] }) {
   const { mask } = useEmailMask();
   return (
-    <dl className={styles.headers}>
+    <KeyValue>
       {rows.map(([name, value], index) => (
-        <div key={`${name}-${index}`} className={styles.headerRow}>
-          <dt>{mask(name)}</dt>
-          <dd>{mask(value)}</dd>
-        </div>
+        <KeyValueRow key={`${name}-${index}`} label={mask(name)} mono>
+          {mask(value)}
+        </KeyValueRow>
       ))}
-    </dl>
+    </KeyValue>
   );
 }
 
@@ -376,8 +392,8 @@ function DeferredUpstream({
       cancelled = true;
     };
   }, [load]);
-  if (state === null) return <p className={styles.state}>{t('taproot_logs.detail.loading')}</p>;
-  if ('error' in state) return <p className={styles.state}>{mask(state.error)}</p>;
+  if (state === null) return <p className={styles.note}>{t('taproot_logs.detail.loading')}</p>;
+  if ('error' in state) return <p className={styles.note}>{mask(state.error)}</p>;
   return (
     <BlobsContext.Provider value={state.blobs ?? NO_BLOBS}>
       <UpstreamAttempts text={state[part]} full={full} />

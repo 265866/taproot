@@ -32,7 +32,7 @@ describe('request log body rendering stays bounded', () => {
   test('a small JSON body defers parsing past the first paint', () => {
     const html = renderToStaticMarkup(createElement(BodyViewer, { text: '{"a":1}' }));
     expect(html).toContain('Formatting…');
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toMatch(/aria-checked="true"[^>]*><span[^>]*>Formatted</);
   });
 
   test('raw text renders one chunk and offers more', () => {

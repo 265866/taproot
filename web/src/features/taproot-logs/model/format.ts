@@ -54,6 +54,14 @@ export function statusTone(status: number): StatusTone {
   return 'success';
 }
 
+/** The same as one of the library's tones. */
+export const STATUS_TONE = {
+  success: 'ok',
+  info: 'neutral',
+  warn: 'warning',
+  error: 'danger',
+} as const satisfies Record<StatusTone, string>;
+
 /** Session ids carry a client prefix ("claude:<uuid>"); the short form keeps table cells narrow. */
 export function shortSessionId(sessionId: string): string {
   const bare = sessionId.replace(/^[a-z]+:/, '');

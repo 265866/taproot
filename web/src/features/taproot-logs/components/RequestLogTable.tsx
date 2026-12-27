@@ -1,14 +1,30 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
+import {
+  Badge,
+  Button,
+  CodeText,
+  DataTable,
+  Section,
+  StatusLabel,
+  type TableColumn,
+} from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { RequestLogMeta } from '@/services/api/taproot';
-import { formatBytes, formatDurationMs, shortSessionId, statusTone } from '../model/format';
+import {
+  STATUS_TONE,
+  formatBytes,
+  formatDurationMs,
+  shortSessionId,
+  statusTone,
+} from '../model/format';
 import type { DetailState } from '../model/query';
 import styles from './RequestLogTable.module.scss';
 
 const DETAIL_STATE: DetailState = { fromList: true };
+
+const rowKey = (row: RequestLogMeta) => `${row.requestId}-${row.timestamp}`;
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -24,6 +40,7 @@ export function RequestLogTable({
   accountLabel,
   hasMore,
   loading,
+  stale = false,
   error,
   onLoadMore,
 }: {
@@ -32,6 +49,8 @@ export function RequestLogTable({
   accountLabel: (authIndex: string) => string;
   hasMore: boolean;
   loading: boolean;
+  /** The rows answer the filters before the ones above them. */
+  stale?: boolean;
   /** Why the last page failed; while set, only the Retry button loads more. */
   error: string;
   onLoadMore: () => void;
@@ -61,92 +80,124 @@ export function RequestLogTable({
     return () => observer.disconnect();
   }, [autoLoad, rows.length]);
 
+  const columns = useMemo(
+    (): TableColumn<RequestLogMeta>[] => [
+      {
+        id: 'time',
+        header: t('taproot_logs.columns.time'),
+        width: '150px',
+        card: { line: 2 },
+        cell: (row) => (
+          <time dateTime={row.timestamp}>{timeFormat.format(new Date(row.timestamp))}</time>
+        ),
+      },
+      {
+        id: 'status',
+        header: t('taproot_logs.columns.status'),
+        width: '72px',
+        card: { line: 2, side: 'end' },
+        cell: (row) => (
+          <StatusLabel tone={STATUS_TONE[statusTone(row.status)]} look="pill" mono>
+            {row.status}
+          </StatusLabel>
+        ),
+      },
+      {
+        id: 'request',
+        header: t('taproot_logs.columns.request'),
+        width: '2fr',
+        wrap: true,
+        card: { line: 1, side: 'full' },
+        cell: (row) => (
+          <span className={styles.request}>
+            <Link className="pg-cover" to={detailHref(row.requestId)} state={DETAIL_STATE}>
+              <span className={styles.method}>{row.method}</span> {mask(row.path)}
+            </Link>
+            {row.streaming && <Badge outline>{t('taproot_logs.flags.stream')}</Badge>}
+            {row.errorOnly && <Badge outline>{t('taproot_logs.flags.error_only')}</Badge>}
+            {row.dropped && <Badge outline>{t('taproot_logs.flags.dropped')}</Badge>}
+          </span>
+        ),
+      },
+      {
+        id: 'model',
+        header: t('taproot_logs.columns.model'),
+        width: '1.4fr',
+        wrap: true,
+        card: { line: 3, label: true },
+        cell: (row) => row.model || '—',
+      },
+      {
+        id: 'account',
+        header: t('taproot_logs.columns.account'),
+        width: '1.3fr',
+        wrap: true,
+        card: { line: 4, label: true },
+        cell: (row) => (row.authIndex ? accountLabel(row.authIndex) : '—'),
+      },
+      {
+        id: 'session',
+        header: t('taproot_logs.columns.session'),
+        width: '122px',
+        card: { line: 5, label: true },
+        cell: (row) =>
+          row.sessionId ? (
+            <span title={mask(row.sessionId)}>
+              <CodeText muted overflow="nowrap">
+                {shortSessionId(mask(row.sessionId))}
+              </CodeText>
+            </span>
+          ) : (
+            '—'
+          ),
+      },
+      {
+        id: 'duration',
+        header: t('taproot_logs.columns.duration'),
+        kind: 'number',
+        width: '84px',
+        card: { line: 6, label: true },
+        cell: (row) => formatDurationMs(row.durationMs),
+      },
+      {
+        id: 'size',
+        header: t('taproot_logs.columns.size'),
+        kind: 'number',
+        width: '84px',
+        card: { line: 6, side: 'end', label: true },
+        cell: (row) => formatBytes(row.requestBytes + row.responseBytes),
+      },
+    ],
+    [t, mask, accountLabel, detailHref]
+  );
+
   return (
-    <div className={styles.wrap}>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">{t('taproot_logs.columns.time')}</th>
-            <th scope="col">{t('taproot_logs.columns.status')}</th>
-            <th scope="col">{t('taproot_logs.columns.request')}</th>
-            <th scope="col">{t('taproot_logs.columns.model')}</th>
-            <th scope="col">{t('taproot_logs.columns.account')}</th>
-            <th scope="col">{t('taproot_logs.columns.session')}</th>
-            <th scope="col" className={styles.num}>
-              {t('taproot_logs.columns.duration')}
-            </th>
-            <th scope="col" className={styles.num}>
-              {t('taproot_logs.columns.size')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.requestId}-${row.timestamp}`} className={styles.row}>
-              <td className={styles.time}>
-                <time dateTime={row.timestamp}>{timeFormat.format(new Date(row.timestamp))}</time>
-              </td>
-              <td>
-                <span className={`${styles.status} ${styles[statusTone(row.status)]}`}>
-                  {row.status}
-                </span>
-              </td>
-              <td className={styles.request}>
-                {/* The link covers the row (see .rowLink), so the whole row opens the detail. */}
-                <Link
-                  className={styles.rowLink}
-                  to={detailHref(row.requestId)}
-                  state={DETAIL_STATE}
-                >
-                  <span className={styles.method}>{row.method}</span> {mask(row.path)}
-                </Link>
-                {(row.streaming || row.errorOnly || row.dropped) && (
-                  <span className={styles.flags}>
-                    {row.streaming && <span>{t('taproot_logs.flags.stream')}</span>}
-                    {row.errorOnly && <span>{t('taproot_logs.flags.error_only')}</span>}
-                    {row.dropped && <span>{t('taproot_logs.flags.dropped')}</span>}
-                  </span>
-                )}
-              </td>
-              <td className={styles.model} data-label={t('taproot_logs.columns.model')}>
-                {row.model || '—'}
-              </td>
-              <td data-label={t('taproot_logs.columns.account')}>
-                {row.authIndex ? accountLabel(row.authIndex) : '—'}
-              </td>
-              <td className={styles.session} data-label={t('taproot_logs.columns.session')}>
-                {row.sessionId ? (
-                  <span title={mask(row.sessionId)}>{shortSessionId(mask(row.sessionId))}</span>
-                ) : (
-                  '—'
-                )}
-              </td>
-              <td className={styles.num} data-label={t('taproot_logs.columns.duration')}>
-                {formatDurationMs(row.durationMs)}
-              </td>
-              <td className={styles.num} data-label={t('taproot_logs.columns.size')}>
-                {formatBytes(row.requestBytes + row.responseBytes)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <Section aria-label={t('taproot_logs.tabs.requests')} className={styles.table}>
+      <DataTable
+        label={t('taproot_logs.tabs.requests')}
+        columns={columns}
+        rows={rows}
+        rowKey={rowKey}
+        presorted
+        stale={stale}
+        cardsBelow={720}
+      />
       <div ref={sentinel} className={styles.footer}>
         {hasMore ? (
           <>
             {error && (
-              <span className={styles.moreError} role="alert">
+              <span className={styles.error} role="alert">
                 {mask(t('taproot_logs.list.load_more_failed', { message: error }))}
               </span>
             )}
-            <Button variant="secondary" size="sm" onClick={onLoadMore} loading={loading}>
+            <Button size="sm" onClick={onLoadMore} busy={loading}>
               {t(error ? 'taproot_logs.list.retry' : 'taproot_logs.list.load_more')}
             </Button>
           </>
         ) : (
-          <span className={styles.end}>{t('taproot_logs.list.end', { count: rows.length })}</span>
+          <span>{t('taproot_logs.list.end', { count: rows.length })}</span>
         )}
       </div>
-    </div>
+    </Section>
   );
 }

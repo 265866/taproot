@@ -22,6 +22,8 @@ const PAGE_SIZE = 100;
 export function useRequestLogs(query: RequestLogQuery, enabled = true) {
   const [state, setState] = useState<ListState>(INITIAL_LIST);
   const [reloadKey, setReloadKey] = useState(0);
+  /** The filters that the rows on screen answer. */
+  const [answered, setAnswered] = useState<RequestLogQuery | null>(null);
   // Each walk gets a generation; responses from an older filter are dropped.
   const generation = useRef(0);
   const loadingMore = useRef(false);
@@ -42,6 +44,7 @@ export function useRequestLogs(query: RequestLogQuery, enabled = true) {
       .then((page) => {
         if (generation.current !== current) return;
         setState(walkLoaded(page, anchor));
+        setAnswered(query);
       })
       .catch((error: unknown) => {
         if (generation.current !== current) return;
@@ -72,5 +75,5 @@ export function useRequestLogs(query: RequestLogQuery, enabled = true) {
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
-  return { ...state, loadMore, reload };
+  return { ...state, stale: answered !== null && answered !== query, loadMore, reload };
 }

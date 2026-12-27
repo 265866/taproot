@@ -1,6 +1,6 @@
 import { memo, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconChevronDown } from '@/components/ui/icons';
+import { IconChevronDown } from 'pergola';
 import { splitBlobRefs } from '../model/blobs';
 import { BlobRef } from './BlobRef';
 import { BlobsContext } from './blobsContext';
@@ -81,7 +81,6 @@ const JsonNode = memo(function JsonNode({
         <IconChevronDown
           size={12}
           className={`${styles.chevron} ${open ? '' : styles.chevronClosed}`}
-          aria-hidden="true"
         />
         {label}
         {label && <span className={styles.colon}>: </span>}
