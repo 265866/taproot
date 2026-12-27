@@ -1,5 +1,5 @@
 /** Drives the Usage page in a DOM (happy-dom), at a desktop's and a phone's width. */
-import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { leaveDom } from './helpers/leaveDom';
 
@@ -118,8 +118,11 @@ test('the price editor stays through a resize, with its text, focus and one read
 
 test('prices are sent as they stand in the table, and never with one missing', async () => {
   width(false);
-  const { container } = await mount('/usage?tab=pricing');
-  const puts = spyOn(taprootApi, 'putPrices').mockImplementation(async (prices) => ({ prices }));
+  const { container, prices: read } = await mount('/usage?tab=pricing');
+  const puts = spyOn(taprootApi, 'putPrices').mockImplementation(async (prices) => {
+    read.mockResolvedValue({ prices });
+    return { prices };
+  });
   cleanups.push(() => puts.mockRestore());
   const press = (name: string) =>
     act(async () =>
@@ -138,6 +141,111 @@ test('prices are sent as they stand in the table, and never with one missing', a
   expect(container.querySelector('input[aria-label="claude-haiku-* Input"]')).toBeNull();
   await press('Save prices');
   expect(puts.mock.calls[1]).toEqual([[{ ...price, input: 3.25 }]]);
+});
+
+describe('prices that somebody else has changed since', () => {
+  const setup = async () => {
+    width(false);
+    let stored = [price, other];
+    const read = spyOn(taprootApi, 'prices').mockImplementation(async () => ({
+      prices: structuredClone(stored),
+    }));
+    const page = await mount('/usage?tab=pricing', read);
+    const sent: (typeof stored)[] = [];
+    const puts = spyOn(taprootApi, 'putPrices').mockImplementation(async (prices) => {
+      sent.push(prices);
+      stored = prices;
+      return { prices };
+    });
+    cleanups.push(() => puts.mockRestore());
+    return {
+      ...page,
+      read,
+      puts,
+      sent,
+      store: (prices: typeof stored) => (stored = prices),
+      stored: () => stored,
+      save: () =>
+        act(async () =>
+          [...page.container.querySelectorAll('button')]
+            .find((b) => b.textContent === 'Save prices')!
+            .click()
+        ),
+    };
+  };
+  const fresh = { ...price, modelPattern: 'new-*' };
+
+  test('stay in the rows that nobody edited here', async () => {
+    const { sent, store, save } = await setup();
+    await type(field('claude-opus-* Input'), '3.25');
+    store([price, { ...other, output: 99 }, fresh]);
+    await save();
+    expect(sent).toEqual([[{ ...price, input: 3.25 }, { ...other, output: 99 }, fresh]]);
+    expect(field('claude-haiku-* Output').value).toBe('99');
+    expect(field('new-* Input').value).toBe('5');
+  });
+
+  test('are shown in the rows that were, before a save replaces them', async () => {
+    const { sent, store, save, container } = await setup();
+    await type(field('claude-opus-* Input'), '3.25');
+    store([{ ...price, input: 4 }]);
+    await save();
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('nothing was saved');
+    expect(container.textContent).toContain(
+      'Saving replaces what they saved: claude-opus-*: 4 / 25 / 0.5 / 6.25 / 10.'
+    );
+    expect(field('claude-opus-* Input').value).toBe('3.25');
+    // The row that they removed was not edited here, so it is gone.
+    expect(field('claude-haiku-* Input')).toBeNull();
+    await save();
+    expect(sent).toEqual([[{ ...price, input: 3.25 }]]);
+    expect(container.textContent).not.toContain('Saving replaces');
+  });
+
+  test('do not take away what is typed while the save runs', async () => {
+    const { puts, sent, store, save, stored } = await setup();
+    await type(field('claude-opus-* Input'), '3.25');
+    store([price, { ...other, output: 99 }]);
+    const answer = Promise.withResolvers<void>();
+    puts.mockImplementation(async (prices) => {
+      sent.push(prices);
+      store(prices);
+      await answer.promise;
+      return { prices };
+    });
+    await save();
+    await type(field('claude-opus-* Input'), '');
+    await act(async () => answer.resolve());
+    expect(field('claude-opus-* Input').value).toBe('');
+    expect(field('claude-haiku-* Output').value).toBe('99');
+    await type(field('claude-opus-* Input'), '7');
+    await save();
+    expect(stored()).toEqual([
+      { ...price, input: 7 },
+      { ...other, output: 99 },
+    ]);
+  });
+
+  test('stop the save when they cannot be read, and a lost answer is looked up', async () => {
+    const { read, puts, sent, save, store } = await setup();
+    await type(field('claude-opus-* Input'), '3.25');
+    read.mockImplementationOnce(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await save();
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('Could not save prices: Failed to fetch');
+    for (const isDone of [false, true]) {
+      puts.mockImplementation(async (prices) => {
+        if (isDone) store(prices);
+        throw new TypeError('Failed to fetch');
+      });
+      await save();
+      expect(document.body.textContent!.includes('Prices saved')).toBe(isDone);
+    }
+    expect(document.body.textContent).toContain('did not say what changed');
+  });
 });
 
 test('a phone gets the menu of views and the options, a desktop the tabs', async () => {

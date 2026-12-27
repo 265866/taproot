@@ -115,6 +115,58 @@ export function draftsChanged(drafts: readonly PriceDraft[], saved: readonly Pri
   return a.some((key, i) => key !== b[i]);
 }
 
+export interface PriceMerge {
+  /** The table to send, which is always written whole. */
+  prices: Price[];
+  /** The rows that both changed, as somebody else has saved them; null where they removed one. */
+  conflicts: { modelPattern: string; theirs: Price | null }[];
+}
+
+/**
+ * Puts the rows that were edited here onto the table as it is now. `saved` is the one they were edited
+ * on, so a row that only somebody else has changed stays as they saved it.
+ */
+export function mergePrices(
+  saved: readonly Price[],
+  mine: readonly Price[],
+  now: readonly Price[]
+): PriceMerge {
+  const byPattern = (prices: readonly Price[]) => new Map(prices.map((p) => [p.modelPattern, p]));
+  const [before, edited, theirs] = [saved, mine, now].map(byPattern);
+  const key = (price: Price | undefined) => (price ? priceKey(price) : '');
+  const prices: Price[] = [];
+  const conflicts: PriceMerge['conflicts'] = [];
+  for (const pattern of new Set([...edited.keys(), ...theirs.keys(), ...before.keys()])) {
+    const [was, here, there] = [before, edited, theirs].map((table) => table.get(pattern));
+    const isMine = key(here) !== key(was);
+    const row = isMine ? here : there;
+    if (row) prices.push(row);
+    if (isMine && key(there) !== key(was) && key(there) !== key(here)) {
+      conflicts.push({ modelPattern: pattern, theirs: there ?? null });
+    }
+  }
+  return { prices, conflicts };
+}
+
+/**
+ * The rows on screen over a table that has changed under them. A row that is still the one in `sent`
+ * takes its price from there; one that was typed in since stays as it is, also half typed.
+ */
+export function rebaseDrafts(
+  sent: readonly PriceDraft[],
+  typed: readonly PriceDraft[],
+  prices: readonly Price[]
+): PriceDraft[] {
+  const rows = new Map(toDrafts(prices).map((draft) => [draft.modelPattern, draft]));
+  const known = new Set(sent.map((draft) => draft.modelPattern.trim()));
+  const kept = typed.flatMap((draft) => {
+    if (!sent.includes(draft)) return [draft];
+    const row = rows.get(draft.modelPattern.trim());
+    return row ? [{ ...row, rowId: draft.rowId }] : [];
+  });
+  return [...kept, ...[...rows.values()].filter((row) => !known.has(row.modelPattern))];
+}
+
 function globMatch(pattern: string, value: string): boolean {
   const parts = pattern.split('*');
   if (parts.length === 1) return pattern === value;

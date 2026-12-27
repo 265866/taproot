@@ -15,7 +15,8 @@ import {
   TextField,
   type TableColumn,
 } from 'pergola';
-import { UnclearAnswer, unreadable } from '@/features/taproot-settings/answers';
+import { orLost } from '@/features/authFiles/answers';
+import { ChangedMeanwhile, UnclearAnswer, unreadable } from '@/features/taproot-settings/answers';
 import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useNotificationStore } from '@/stores';
@@ -27,10 +28,13 @@ import {
   draftsToPrices,
   isPriceList,
   matchPrice,
+  mergePrices,
+  rebaseDrafts,
   toDrafts,
   validateDrafts,
   type DraftErrors,
   type PriceDraft,
+  type PriceMerge,
   type PriceField,
   type PriceFieldError,
 } from '../logic/prices';
@@ -79,11 +83,12 @@ export function PricingEditor({ models, onSaved }: Props) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((s) => s.showNotification);
   const showConfirmation = usePageConfirmation();
-  const query = useTaprootQuery('prices', async () => {
+  const readPrices = async () => {
     const answer = await taprootApi.prices();
     if (!isPriceList(answer?.prices)) throw unreadable(t);
     return answer;
-  });
+  };
+  const query = useTaprootQuery('prices', readPrices);
   const [saved, setSaved] = useState<Price[] | null>(null);
   const [drafts, setDrafts] = useState<PriceDraft[]>([]);
   const latest = useRef(drafts);
@@ -91,14 +96,21 @@ export function PricingEditor({ models, onSaved }: Props) {
     latest.current = drafts;
   });
   const [saving, setSaving] = useState(false);
+  /** Rows edited here that somebody else has saved otherwise since. */
+  const [conflicts, setConflicts] = useState<PriceMerge['conflicts']>([]);
   const [showErrors, setShowErrors] = useState(false);
   const newRowCounter = useRef(0);
 
+  const show = (prices: Price[]) => {
+    setSaved(prices);
+    setDrafts(toDrafts(prices));
+    setConflicts([]);
+    setShowErrors(false);
+  };
+
   useEffect(() => {
     if (!query.data) return;
-    setSaved(query.data.prices);
-    setDrafts(toDrafts(query.data.prices));
-    setShowErrors(false);
+    show(query.data.prices);
   }, [query.data]);
 
   const errors = useMemo(() => validateDrafts(drafts), [drafts]);
@@ -138,7 +150,7 @@ export function PricingEditor({ models, onSaved }: Props) {
   };
 
   const save = async () => {
-    if (!dirty || saving) return;
+    if (!saved || !dirty || saving) return;
     if (errors.size > 0) {
       setShowErrors(true);
       showNotification(t('taproot_usage.pricing.invalid'), 'error');
@@ -146,14 +158,23 @@ export function PricingEditor({ models, onSaved }: Props) {
     }
     setSaving(true);
     try {
-      const result = await taprootApi.putPrices(draftsToPrices(drafts));
-      // The whole table was written, so a row that is not in the answer was left out of it.
-      if (!isPriceList(result?.prices) || draftsChanged(drafts, result.prices)) {
-        throw new UnclearAnswer(t);
+      const { prices: now } = await readPrices();
+      const merged = mergePrices(saved, draftsToPrices(drafts), now);
+      if (merged.conflicts.length > 0) {
+        setSaved(now);
+        setDrafts(rebaseDrafts(drafts, latest.current, merged.prices));
+        setConflicts(merged.conflicts);
+        throw new ChangedMeanwhile(t);
       }
-      setSaved(result.prices);
+      const answer = await orLost(taprootApi.putPrices(merged.prices));
+      // Without a table in the answer, the one that is saved says how it went.
+      const stored = isPriceList(answer?.prices) ? answer.prices : (await readPrices()).prices;
+      // The whole table was written, so a row that is not in it was left out.
+      if (draftsChanged(toDrafts(merged.prices), stored)) throw new UnclearAnswer(t);
+      setSaved(stored);
       // What was typed while the save ran stays an unsaved change.
-      if (latest.current === drafts) setDrafts(toDrafts(result.prices));
+      setDrafts(rebaseDrafts(drafts, latest.current, stored));
+      setConflicts([]);
       setShowErrors(false);
       showNotification(t('taproot_usage.pricing.saved'), 'success');
       onSaved();
@@ -173,14 +194,12 @@ export function PricingEditor({ models, onSaved }: Props) {
     showConfirmation(
       resetPricesConfirmation(t, {
         reset: async () => {
-          const result = await taprootApi.resetPrices();
-          if (!isPriceList(result?.prices)) throw new UnclearAnswer(t);
+          const result = await orLost(taprootApi.resetPrices());
+          if (!result || !isPriceList(result.prices)) throw new UnclearAnswer(t);
           return result;
         },
         onReset: (prices) => {
-          setSaved(prices);
-          setDrafts(toDrafts(prices));
-          setShowErrors(false);
+          show(prices);
           showNotification(t('taproot_usage.pricing.reset_shipped_done'), 'success');
           onSaved();
         },
@@ -341,6 +360,19 @@ export function PricingEditor({ models, onSaved }: Props) {
         ) : null}
       </Section>
       <p className={styles.note}>{t('taproot_usage.pricing.openai_note')}</p>
+      {conflicts.length > 0 && (
+        <Callout tone="warning" announce="soon">
+          {t('taproot_settings.changed_by_others', {
+            values: conflicts
+              .map(({ modelPattern, theirs }) =>
+                theirs
+                  ? `${modelPattern}: ${PRICE_FIELDS.map((field) => theirs[field]).join(' / ')}`
+                  : `${modelPattern}: —`
+              )
+              .join('; '),
+          })}
+        </Callout>
+      )}
       <div className={styles.controls}>
         <Button icon={<IconPlus />} onClick={addRow} disabled={!saved}>
           {t('taproot_usage.pricing.add')}
@@ -358,8 +390,7 @@ export function PricingEditor({ models, onSaved }: Props) {
           disabled={!dirty || saving}
           onClick={() => {
             if (!saved) return;
-            setDrafts(toDrafts(saved));
-            setShowErrors(false);
+            show(saved);
           }}
         >
           {t('taproot_usage.pricing.reset')}
