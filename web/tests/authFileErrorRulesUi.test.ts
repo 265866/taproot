@@ -32,8 +32,6 @@ describe('error-rule editor UI', () => {
     expect(html).toContain('Add rule');
     expect(html).toContain('Add condition');
     expect(html).not.toContain('JSON');
-    expect(html).not.toContain('<select');
-    expect(html).toContain('aria-haspopup="listbox"');
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
     for (const label of html.matchAll(/\bfor="([^"]+)"/g)) expect(ids).toContain(label[1]);
@@ -44,17 +42,18 @@ describe('error-rule editor UI', () => {
     const downs = [...html.matchAll(/<button\b[^>]*aria-label="Move rule down"[^>]*>/g)];
     expect(ups).toHaveLength(2);
     expect(downs).toHaveLength(2);
-    expect(ups[0][0]).toContain('disabled=""');
-    expect(ups[1][0]).not.toContain('disabled=""');
-    expect(downs[0][0]).not.toContain('disabled=""');
-    expect(downs[1][0]).toContain('disabled=""');
+    expect(ups[0][0]).toContain('aria-disabled="true"');
+    expect(ups[1][0]).not.toContain('aria-disabled="true"');
+    expect(downs[0][0]).not.toContain('aria-disabled="true"');
+    expect(downs[1][0]).toContain('aria-disabled="true"');
   });
   test('all controls are disabled while saving or disconnected', () => {
     const controls = [
       ...renderRows(rows, true).matchAll(/<(?:input|textarea|select|button)\b[^>]*>/g),
     ];
     expect(controls.length).toBeGreaterThan(10);
-    for (const control of controls) expect(control[0]).toContain('disabled=""');
+    for (const control of controls)
+      expect(control[0]).toMatch(/ (aria-disabled="true"|disabled="")/);
   });
   test('an empty rule list keeps its add action', () => {
     expect(renderRows([])).toContain('No rules.');
@@ -64,8 +63,7 @@ describe('error-rule editor UI', () => {
     const html = renderRows([{ ...rows[0], action: '<unknown>' }]);
     expect(html).toContain('&lt;unknown&gt;');
     expect(html).not.toContain('<unknown>');
-    expect(html).toContain('>&lt;unknown&gt;</span>');
-    expect(html).toContain('aria-label="Action"');
+    expect(html).toContain('>&lt;unknown&gt;</');
   });
   test('the catalog has complete row labels, errors, and actions', () => {
     const section = (en.auth_files as { error_rules: Record<string, unknown> }).error_rules;

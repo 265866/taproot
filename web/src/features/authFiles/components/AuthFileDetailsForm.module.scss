@@ -1,4 +1,4 @@
-/* 凭证详情/编辑抽屉内容区 */
+/* A credential's details and its editable fields, inside Manage's Advanced settings. */
 
 .editor {
   display: flex;
@@ -9,106 +9,50 @@
 .loading {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 24px 0;
-  justify-content: center;
-  font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-table);
 }
 
-.error {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--danger-color);
-  background: var(--bg-error-light);
-  border: 1px solid var(--warning-border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  overflow-wrap: anywhere;
-}
-
-.jsonWrapper {
+.field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .label {
-  font-family: $font-mono;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  font-family: $font-mono;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  padding: 10px 12px;
-
-  &:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px var(--primary-10);
-  }
+  color: var(--pg-text);
+  font-size: var(--pg-fs-table);
+  font-weight: 500;
 }
 
 .secretsHint {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-tertiary);
-}
-
-.textareaInvalid {
-  border-color: var(--danger-color) !important;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
 }
 
 .invalidPreview {
-  margin: 0;
   max-height: 240px;
-  overflow: auto;
-  font-family: $font-mono;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  background: var(--bg-secondary);
-  border: 1px dashed var(--border-hover);
-  border-radius: 10px;
+  margin: 0;
   padding: 10px 12px;
+  overflow: auto;
+  border: 1px dashed var(--pg-line-hover);
+  border-radius: var(--pg-radius-md);
+  color: var(--pg-text-muted);
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-fs-meta);
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
 .settingsLink {
-  color: var(--text-primary);
-  font-weight: 600;
+  color: var(--pg-text);
+  font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: var(--border-hover);
   text-underline-offset: 3px;
-
-  &:hover {
-    text-decoration-color: currentColor;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
 }

@@ -1,35 +1,16 @@
-.results {
-  list-style: none;
-  padding: 0;
-  margin: 16px 0 0;
-}
-
-.result {
+.content {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-color);
-}
+  flex-direction: column;
+  gap: 12px;
 
-.identity {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.success {
-  color: var(--success-color);
-}
-
-.failure {
-  color: var(--error-color);
+  p {
+    margin: 0;
+  }
 }
 
 .error {
-  width: 100%;
-  margin: 0;
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-table);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

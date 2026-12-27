@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Badge, EmptyState } from 'pergola';
 import type { AuthFileModelItem } from '@/features/authFiles/constants';
 import styles from './AuthFileModelsList.module.scss';
 
@@ -19,22 +19,20 @@ export function AuthFileModelsList(props: AuthFileModelsListProps) {
   const { loading, error, models, onCopyText } = props;
 
   if (loading) {
-    return <div className="hint">{t('auth_files.models_loading')}</div>;
+    return <EmptyState look="line" kind="not-loaded" title={t('auth_files.models_loading')} />;
   }
   if (error === 'unsupported') {
     return (
-      <EmptyState
-        title={t('auth_files.models_unsupported')}
-        description={t('auth_files.models_unsupported_desc')}
-      />
+      <EmptyState look="line" kind="not-loaded" title={t('auth_files.models_unsupported')}>
+        {t('auth_files.models_unsupported_desc')}
+      </EmptyState>
     );
   }
   if (models.length === 0) {
     return (
-      <EmptyState
-        title={t('auth_files.models_empty')}
-        description={t('auth_files.models_empty_desc')}
-      />
+      <EmptyState look="line" title={t('auth_files.models_empty')}>
+        {t('auth_files.models_empty_desc')}
+      </EmptyState>
     );
   }
   return (
@@ -51,7 +49,7 @@ export function AuthFileModelsList(props: AuthFileModelsListProps) {
           {model.display_name && model.display_name !== model.id && (
             <span className={styles.modelDisplayName}>{model.display_name}</span>
           )}
-          {model.type && <span className={styles.modelType}>{model.type}</span>}
+          {model.type && <Badge>{model.type}</Badge>}
         </button>
       ))}
     </div>

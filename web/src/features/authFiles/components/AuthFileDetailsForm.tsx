@@ -1,9 +1,7 @@
 import { useCallback, useMemo, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { Input } from '@/components/ui/Input';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Callout, FormField, Spinner, Switch, TextField } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type {
   PrefixProxyEditorField,
@@ -17,6 +15,7 @@ import {
 import { MAX_CREDENTIAL_WEIGHT } from '@/utils/credentialWeight';
 import { AuthFileExcludedModelsField } from './AuthFileExcludedModelsField';
 import { AuthFilePolicyFields } from './AuthFilePolicyFields';
+import { TextArea } from './TextArea';
 import { readCredentialPolicy } from '../credentialPolicy';
 import { maskCredentialSecrets } from '../secretMask';
 import styles from './AuthFileDetailsForm.module.scss';
@@ -99,79 +98,81 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
     return fileInfoText;
   }, [fileInfoText]);
 
+  const disabled = disableControls || editor.saving || !editor.json;
+  /** A line of text that may hold an email. */
+  const textField = (
+    field: 'prefix' | 'proxyUrl' | 'note',
+    name: string,
+    hint?: string,
+    placeholder?: string
+  ) => (
+    <FormField label={t(`auth_files.${name}_label`)} hint={hiddenHint(editor[field], hint)}>
+      <TextField
+        value={shown(editor[field])}
+        readOnly={hides(editor[field])}
+        placeholder={placeholder}
+        disabled={disabled}
+        onValueChange={(value) => onChange(field, value)}
+      />
+    </FormField>
+  );
+  const switchField = (field: 'disableCooling' | 'websockets' | 'usingApi', name: string) => (
+    <Switch
+      label={t(`auth_files.${name}_label`)}
+      description={t(`auth_files.${name}_hint`)}
+      checked={editor[field]}
+      busy={disabled}
+      onChange={(value) => onChange(field, value)}
+    />
+  );
+
   return (
     <div className={styles.editor}>
       {editor.loading ? (
-        <div className={styles.loading}>
-          <LoadingSpinner size={14} />
+        <div className={styles.loading} role="status">
+          <Spinner size={14} />
           <span>{t('auth_files.prefix_proxy_loading')}</span>
         </div>
       ) : (
         <>
-          {editor.error && <div className={styles.error}>{mask(editor.error)}</div>}
-          <div className={styles.jsonWrapper}>
-            <label className={styles.label}>{t('auth_files.prefix_proxy_info_label')}</label>
-            <textarea
-              className={styles.textarea}
-              rows={8}
-              readOnly
-              value={shownRaw(displayInfoText)}
-            />
-          </div>
-          <div className={styles.jsonWrapper}>
-            <label className={styles.label}>
-              {editor.json
-                ? t('auth_files.prefix_proxy_source_label')
-                : t('auth_files.prefix_proxy_invalid_content_label')}
-            </label>
+          {editor.error && <Callout tone="danger">{mask(editor.error)}</Callout>}
+          <FormField label={t('auth_files.prefix_proxy_info_label')}>
+            <TextArea mono rows={8} readOnly value={shownRaw(displayInfoText)} />
+          </FormField>
+          <div className={styles.field}>
             {editor.json ? (
-              <textarea
-                className={styles.textarea}
-                rows={10}
-                readOnly
-                value={shownRaw(previewText)}
-              />
+              <FormField label={t('auth_files.prefix_proxy_source_label')}>
+                <TextArea mono rows={10} readOnly value={shownRaw(previewText)} />
+              </FormField>
             ) : (
-              <pre className={styles.invalidPreview}>{shownRaw(invalidContentPreview)}</pre>
+              <>
+                <span className={styles.label}>
+                  {t('auth_files.prefix_proxy_invalid_content_label')}
+                </span>
+                <pre className={styles.invalidPreview}>{shownRaw(invalidContentPreview)}</pre>
+              </>
             )}
             {!showEmails && (
               <p className={styles.secretsHint}>{t('auth_files.secrets_hidden_hint')}</p>
             )}
           </div>
           {editor.json && (
-            <div className={styles.fields}>
-              <Input
-                label={t('auth_files.prefix_label')}
-                value={shown(editor.prefix)}
-                readOnly={hides(editor.prefix)}
-                hint={hiddenHint(editor.prefix)}
-                disabled={disableControls || editor.saving || !editor.json}
-                onChange={(e) => onChange('prefix', e.target.value)}
-              />
-              <Input
-                label={t('auth_files.proxy_url_label')}
-                value={shown(editor.proxyUrl)}
-                readOnly={hides(editor.proxyUrl)}
-                hint={hiddenHint(editor.proxyUrl)}
-                placeholder={t('auth_files.proxy_url_placeholder')}
-                disabled={disableControls || editor.saving || !editor.json}
-                onChange={(e) => onChange('proxyUrl', e.target.value)}
-              />
-              <Input
+            <>
+              {textField('prefix', 'prefix')}
+              {textField('proxyUrl', 'proxy_url', undefined, t('auth_files.proxy_url_placeholder'))}
+              <FormField
                 label={t('auth_files.priority_label')}
-                value={editor.priority}
-                placeholder={t('auth_files.priority_placeholder')}
                 hint={t('auth_files.priority_hint')}
-                disabled={disableControls || editor.saving || !editor.json}
-                onChange={(e) => onChange('priority', e.target.value)}
-              />
-              <Input
+              >
+                <TextField
+                  value={editor.priority}
+                  placeholder={t('auth_files.priority_placeholder')}
+                  disabled={disabled}
+                  onValueChange={(value) => onChange('priority', value)}
+                />
+              </FormField>
+              <FormField
                 label={t('auth_files.weight_label')}
-                type="number"
-                step="1"
-                max={MAX_CREDENTIAL_WEIGHT}
-                value={editor.weight}
-                placeholder="1"
                 hint={
                   <Trans
                     i18nKey="auth_files.weight_hint"
@@ -187,84 +188,55 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
                   />
                 }
                 error={editor.weightError ?? undefined}
-                disabled={disableControls || editor.saving || !editor.json}
-                onChange={(e) => onChange('weight', e.target.value)}
-              />
-              <div className="form-group">
-                <label>{t('auth_files.disable_cooling_label')}</label>
-                <ToggleSwitch
-                  checked={editor.disableCooling}
-                  onChange={(value) => onChange('disableCooling', value)}
-                  disabled={disableControls || editor.saving || !editor.json}
-                  ariaLabel={t('auth_files.disable_cooling_label')}
+              >
+                <TextField
+                  type="number"
+                  step="1"
+                  max={MAX_CREDENTIAL_WEIGHT}
+                  value={editor.weight}
+                  placeholder="1"
+                  disabled={disabled}
+                  onValueChange={(value) => onChange('weight', value)}
                 />
-                <div className="hint">{t('auth_files.disable_cooling_hint')}</div>
-              </div>
-              {supportsAuthFileWebsockets(editor.providerKey) && (
-                <div className="form-group">
-                  <label>{t('auth_files.websockets_label')}</label>
-                  <ToggleSwitch
-                    checked={editor.websockets}
-                    onChange={(value) => onChange('websockets', value)}
-                    disabled={disableControls || editor.saving || !editor.json}
-                    ariaLabel={t('auth_files.websockets_label')}
-                  />
-                  <div className="hint">{t('auth_files.websockets_hint')}</div>
-                </div>
-              )}
-              {supportsAuthFileUsingApi(editor.providerKey) && (
-                <div className="form-group">
-                  <label>{t('auth_files.using_api_label')}</label>
-                  <ToggleSwitch
-                    checked={editor.usingApi}
-                    onChange={(value) => onChange('usingApi', value)}
-                    disabled={disableControls || editor.saving || !editor.json}
-                    ariaLabel={t('auth_files.using_api_label')}
-                  />
-                  <div className="hint">{t('auth_files.using_api_hint')}</div>
-                </div>
-              )}
+              </FormField>
+              {switchField('disableCooling', 'disable_cooling')}
+              {supportsAuthFileWebsockets(editor.providerKey) &&
+                switchField('websockets', 'websockets')}
+              {supportsAuthFileUsingApi(editor.providerKey) && switchField('usingApi', 'using_api')}
               <AuthFileExcludedModelsField
                 fileName={editor.fileName}
                 provider={editor.providerKey}
                 value={editor.excludedModelsText}
-                disabled={disableControls || editor.saving || !editor.json}
+                disabled={disabled}
                 onChange={(value) => onChange('excludedModelsText', value)}
               />
-              <div className="form-group">
-                <label>{t('auth_files.headers_label')}</label>
-                <textarea
-                  className={`input ${editor.headersError ? styles.textareaInvalid : ''}`}
+              <FormField
+                label={t('auth_files.headers_label')}
+                hint={hiddenHint(editor.headersText, t('auth_files.headers_hint'))}
+                error={editor.headersError ? mask(editor.headersError) : undefined}
+              >
+                <TextArea
+                  mono
+                  rows={4}
                   value={shown(editor.headersText)}
                   readOnly={hides(editor.headersText)}
                   placeholder={t('auth_files.headers_placeholder')}
-                  rows={4}
-                  aria-invalid={Boolean(editor.headersError)}
-                  disabled={disableControls || editor.saving || !editor.json}
-                  onChange={(e) => onChange('headersText', e.target.value)}
+                  disabled={disabled}
+                  onValueChange={(value) => onChange('headersText', value)}
                 />
-                {editor.headersError && (
-                  <div className="error-box">{mask(editor.headersError)}</div>
-                )}
-                <div className="hint">
-                  {hiddenHint(editor.headersText, t('auth_files.headers_hint'))}
-                </div>
-              </div>
+              </FormField>
               <AuthFilePolicyFields
                 draft={editor.policy ?? readCredentialPolicy(editor.json)}
                 disabled={disableControls || editor.saving}
                 onChange={onChange}
               />
-              <Input
-                label={t('auth_files.note_label')}
-                value={shown(editor.note)}
-                readOnly={hides(editor.note)}
-                placeholder={t('auth_files.note_placeholder')}
-                hint={hiddenHint(editor.note, t('auth_files.note_hint'))}
-                disabled={disableControls || editor.saving || !editor.json}
-                onChange={(e) => onChange('note', e.target.value)}
-              />
-            </div>
+              {textField(
+                'note',
+                'note',
+                t('auth_files.note_hint'),
+                t('auth_files.note_placeholder')
+              )}
+            </>
           )}
         </>
       )}

@@ -3,24 +3,19 @@
  * Claude observations remain visible while refreshing or after a failed read.
  */
 
-import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconRefreshCw } from '@/components/ui/icons';
+import { Button, Callout, Card, IconRefresh, Skeleton } from 'pergola';
 import type { ClaudeQuotaState, ResolvedTheme } from '@/types';
 import { resolveQuotaErrorMessage } from '@/utils/quota';
 import { getQuotaDisplayName } from '@/utils/quota/identity';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useNow } from '@/hooks/useNow';
 import { formatElapsed } from '@/utils/quota/relativeTime';
-import {
-  getAuthFileIcon,
-  getThemeSurfaceIconBackground,
-  getTypeLabel,
-  isThemeSurfaceIconProvider,
-} from '@/features/authFiles/constants';
+import { getTypeLabel } from '@/features/authFiles/constants';
 import { bindQuotaClasses } from '../types';
 import { QUOTA_ADAPTERS, type QuotaCardState } from '../providers';
 import { isQuotaRefreshDisabled, type QuotaFileEntry } from '../logic';
+import { ProviderIcon } from '../../components/ProviderIcon';
 import { useClaudeQuotaPanel } from '../../components/claude/useClaudeQuotaPanel';
 import { hasClaudeUsageData } from '../providers/claude/data';
 import bodyStyles from './QuotaBody.module.scss';
@@ -35,23 +30,12 @@ export type QuotaCardProps = {
   resolvedTheme: ResolvedTheme;
   canRefresh: boolean;
   resetting: boolean;
-  /** Initial cascade delay; null disables entrance motion for later mounts. */
-  entranceDelayMs?: number | null;
   onRefresh: () => void;
   onReset: () => void;
 };
 
 export function QuotaCard(props: QuotaCardProps) {
-  const {
-    entry,
-    quota,
-    resolvedTheme,
-    canRefresh,
-    resetting,
-    entranceDelayMs,
-    onRefresh,
-    onReset,
-  } = props;
+  const { entry, quota, resolvedTheme, canRefresh, resetting, onRefresh, onReset } = props;
   const { t, i18n } = useTranslation();
   const now = useNow();
   const adapter = QUOTA_ADAPTERS[entry.type];
@@ -60,13 +44,6 @@ export function QuotaCard(props: QuotaCardProps) {
     entry.type === 'claude' && hasClaudeUsageData(quota as ClaudeQuotaState | undefined);
   const { mask } = useEmailMask();
   const displayName = mask(getQuotaDisplayName(file));
-
-  // Capture the entrance delay only at mount, without a render-time ref read.
-  const [mountEntranceDelayMs] = useState<number | null>(entranceDelayMs ?? null);
-  const entranceStyle =
-    mountEntranceDelayMs === null
-      ? undefined
-      : ({ '--card-delay': `${mountEntranceDelayMs}ms` } as CSSProperties);
 
   const status = quota?.status ?? 'idle';
   const readAge =
@@ -92,7 +69,6 @@ export function QuotaCard(props: QuotaCardProps) {
           file.quotaProvider ?? file['quota_provider'] ?? file.provider ?? file.type ?? 'plugin'
         )
       : entry.type;
-  const iconSrc = getAuthFileIcon(providerType, resolvedTheme);
   const typeLabel = getTypeLabel(t, providerType);
   const errorMessage = resolveQuotaErrorMessage(
     t,
@@ -124,56 +100,70 @@ export function QuotaCard(props: QuotaCardProps) {
     Boolean(adapter.canResetQuota?.(quota));
 
   return (
-    <article
-      className={`${styles.card} ${mountEntranceDelayMs === null ? '' : styles.cardEnter}`}
-      style={entranceStyle}
+    <Card
+      as="article"
+      className={styles.card}
+      icon={
+        <span title={typeLabel}>
+          <ProviderIcon provider={providerType} theme={resolvedTheme} />
+        </span>
+      }
+      title={displayName}
+      footer={
+        status !== 'idle' && (
+          <div className={styles.actions}>
+            {status === 'success' && quota?.readAt !== undefined && (
+              <span className={styles.readAt}>
+                {readAge === null
+                  ? t('taproot_quota.live.read_just_now')
+                  : t('taproot_quota.live.read_at', { relative: readAge })}
+              </span>
+            )}
+            {showReset && (
+              <Button
+                size="sm"
+                icon={<IconRefresh size={13} />}
+                onClick={onReset}
+                busy={resetting}
+                disabled={!canRefresh || loading}
+              >
+                {t('codex_quota.reset_button')}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              icon={<IconRefresh size={13} />}
+              onClick={onRefresh}
+              busy={loading}
+              disabled={isQuotaRefreshDisabled(canRefresh, loading, resetting || claude.busy)}
+              title={t('auth_files.quota_refresh_hint')}
+            >
+              {t('auth_files.quota_refresh_single')}
+            </Button>
+          </div>
+        )
+      }
     >
-      <header className={styles.head}>
-        <span
-          className={styles.iconWrap}
-          title={typeLabel}
-          style={
-            isThemeSurfaceIconProvider(providerType)
-              ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
-              : undefined
-          }
-        >
-          {iconSrc ? (
-            <img src={iconSrc} alt="" className={styles.icon} />
-          ) : (
-            <span className={styles.iconFallback}>{typeLabel.slice(0, 1).toUpperCase()}</span>
-          )}
-        </span>
-        <span className={styles.fileName} title={displayName}>
-          {displayName}
-        </span>
-      </header>
-
       <div className={styles.body}>
         {status === 'idle' ? (
-          <button
-            type="button"
-            className={styles.idleBody}
+          <Button
+            block
+            variant="ghost"
+            icon={<IconRefresh size={15} />}
             onClick={onRefresh}
             disabled={!canRefresh}
           >
-            <IconRefreshCw size={15} aria-hidden="true" className={styles.idleGlyph} />
-            <span className={styles.idleHint}>{t(`${adapter.i18nPrefix}.idle`)}</span>
-          </button>
+            {t(`${adapter.i18nPrefix}.idle`)}
+          </Button>
         ) : loading && !retainedClaudeUsage ? (
-          <div className={styles.skeleton} aria-busy="true">
+          <div aria-busy="true">
             <span className={styles.srOnly}>{t(`${adapter.i18nPrefix}.loading`)}</span>
-            {[0, 1].map((row) => (
-              <div key={row} className={styles.skeletonRow} aria-hidden="true">
-                <span className={styles.skeletonLabel} />
-                <span className={styles.skeletonTrack} />
-              </div>
-            ))}
+            <Skeleton lines={4} />
           </div>
         ) : status === 'error' ? (
-          <div className={styles.errorStrip} role="alert">
+          <Callout tone="danger" look="line">
             {mask(t(`${adapter.i18nPrefix}.load_failed`, { message: errorMessage }))}
-          </div>
+          </Callout>
         ) : quota && !retainedClaudeUsage ? (
           <adapter.Body
             quota={quota}
@@ -183,7 +173,7 @@ export function QuotaCard(props: QuotaCardProps) {
             afterWindows={claudeAfterWindows}
           />
         ) : !retainedClaudeUsage ? (
-          <div className={styles.idleHint}>{t(`${adapter.i18nPrefix}.idle`)}</div>
+          <div className={quotaClasses.quotaMessage}>{t(`${adapter.i18nPrefix}.idle`)}</div>
         ) : null}
         {loading && retainedClaudeUsage && (
           <div role="status" aria-busy="true" className={quotaClasses.quotaMessage}>
@@ -200,40 +190,6 @@ export function QuotaCard(props: QuotaCardProps) {
           />
         )}
       </div>
-
-      {status !== 'idle' && (
-        <footer className={styles.actionRow}>
-          {status === 'success' && quota?.readAt !== undefined && (
-            <span className={styles.readAt}>
-              {readAge === null
-                ? t('taproot_quota.live.read_just_now')
-                : t('taproot_quota.live.read_at', { relative: readAge })}
-            </span>
-          )}
-          {showReset && (
-            <button
-              type="button"
-              className={styles.actionPill}
-              onClick={onReset}
-              disabled={!canRefresh || loading || resetting}
-              title={t('codex_quota.reset_button')}
-            >
-              <IconRefreshCw size={13} className={resetting ? styles.spinning : undefined} />
-              {t('codex_quota.reset_button')}
-            </button>
-          )}
-          <button
-            type="button"
-            className={styles.actionPill}
-            onClick={onRefresh}
-            disabled={isQuotaRefreshDisabled(canRefresh, loading, resetting || claude.busy)}
-            title={t('auth_files.quota_refresh_hint')}
-          >
-            <IconRefreshCw size={13} className={loading ? styles.spinning : undefined} />
-            {t('auth_files.quota_refresh_single')}
-          </button>
-        </footer>
-      )}
-    </article>
+    </Card>
   );
 }

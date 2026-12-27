@@ -1,77 +1,51 @@
-@use '../../../styles/mixins' as *;
-
 /* A credential's models: a mono list, click to copy. */
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   max-height: min(52dvh, 480px);
   overflow-y: auto;
-  padding-right: 2px;
 }
 
 .item {
-  @include button-reset;
-  width: 100%;
-  text-align: left;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--pg-radius-sm);
+  background: none;
+  text-align: left;
   cursor: pointer;
-  transition:
-    background-color $transition-fast,
-    border-color $transition-fast,
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
 
-  &:active {
-    transform: scale(0.99);
+  &:focus-visible {
+    outline: 2px solid var(--pg-focus);
+    outline-offset: -2px;
   }
-}
 
-@media (hover: hover) and (pointer: fine) {
-  .item:hover {
-    background: var(--bg-tertiary);
-    border-color: color-mix(in srgb, var(--border-color) 70%, transparent);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--pg-hover);
+    }
+  }
+
+  @media (pointer: coarse) {
+    min-height: var(--pg-touch);
   }
 }
 
 .modelId {
-  font-family: $font-mono;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-primary);
+  color: var(--pg-text);
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-fs-table);
   overflow-wrap: anywhere;
 }
 
 .modelDisplayName {
-  font-size: 11.5px;
-  color: var(--text-tertiary);
-  @include text-ellipsis;
-}
-
-.modelType {
-  font-family: $font-mono;
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  padding: 1px 6px;
-  border-radius: $radius-full;
-  border: 1px solid var(--border-color);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .item {
-    transition: none;
-  }
-
-  .item:active {
-    transform: none;
-  }
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-meta);
+  overflow-wrap: anywhere;
 }

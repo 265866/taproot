@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconRefreshCw } from '@/components/ui/icons';
+import { Button, IconRefresh, Section } from 'pergola';
 import { WindowCell } from '@/features/taproot-quota/components/LedgerRow';
 import claude from '@/features/taproot-quota/components/claude/ClaudeLimits.module.scss';
 import { useClaudeQuotaPanel } from '@/features/taproot-quota/components/claude/useClaudeQuotaPanel';
@@ -57,34 +57,37 @@ export function ClaudeQuotaSection(props: ClaudeQuotaSectionProps) {
     panel.readAt === null ? null : formatElapsed(panel.readAt, now, i18n.resolvedLanguage);
 
   return (
-    <section className={styles.section} aria-label={title}>
-      <div className={styles.sectionHead}>
-        <h3 className={styles.sectionTitle}>{title}</h3>
-        {panel.readAt !== null && (
-          <span className={styles.stamp}>
-            {readAge === null
-              ? t('taproot_quota.live.read_just_now')
-              : t('taproot_quota.live.read_at', { relative: readAge })}
-          </span>
-        )}
-        <button
-          type="button"
-          className={`${claude.btn} ${claude.ghost}`}
-          disabled={refreshing || refresh.allRunning}
+    <Section
+      title={title}
+      headingLevel={3}
+      frame="none"
+      caption={
+        panel.readAt === null
+          ? undefined
+          : readAge === null
+            ? t('taproot_quota.live.read_just_now')
+            : t('taproot_quota.live.read_at', { relative: readAge })
+      }
+      action={
+        <Button
+          size="sm"
+          icon={<IconRefresh size={14} />}
+          busy={refreshing}
+          disabled={refresh.allRunning}
           onClick={() => void refresh.refreshOne(target)}
         >
-          <IconRefreshCw size={14} className={refreshing ? styles.spin : undefined} />
           {refreshing
             ? t('taproot_quota.ledger.refreshing')
             : t('taproot_quota.ledger.refresh_quota')}
-        </button>
-      </div>
-      <div>
+        </Button>
+      }
+    >
+      <div className={styles.section}>
         {panel.notice}
         {panel.limits ?? <p className={styles.muted}>{t('taproot_quota.ledger.no_windows')}</p>}
         {others.length > 0 && (
           <div
-            className={`${styles.windows} ${styles.otherWindows}`}
+            className={styles.windows}
             style={{ ['--window-count' as string]: Math.min(others.length, 3) }}
           >
             {others.map((column) => (
@@ -104,6 +107,6 @@ export function ClaudeQuotaSection(props: ClaudeQuotaSectionProps) {
         )}
         {panel.resets}
       </div>
-    </section>
+    </Section>
   );
 }

@@ -1,159 +1,26 @@
-@use '../../../styles/mixins' as *;
-
 /* Reset grants and the quota refresh of one account, in the Manage sheet. */
 
-.grants {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px;
-  color: var(--text-secondary);
-}
-
-.grantsLabel {
-  color: var(--text-secondary);
-}
-
-.grantsToggle {
-  @include button-reset;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 4px;
-
-  &:hover .grantsExpiry {
-    color: var(--text-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  svg {
-    align-self: center;
-    color: var(--text-tertiary);
-    transition: transform var(--dur-hover, 120ms) var(--ease-out-strong, ease);
-  }
-}
-
-.chevronOpen {
-  transform: rotate(180deg);
-}
-
-.grantsCount {
-  font-weight: 600;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.grantsExpiry {
-  color: var(--text-tertiary);
-}
-
-.grantList {
+.side {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.grants {
   margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  list-style: none;
-  font-size: var(--fs-meta);
-  color: var(--text-tertiary);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-table);
 
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  strong {
+    color: var(--pg-text);
+    font-weight: 600;
   }
-}
-
-.grantLine {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-
-  > span + span::before {
-    content: '·';
-    margin-right: 6px;
-  }
-}
-
-.grantName {
-  color: var(--text-primary);
-}
-
-.grantEmpty,
-.grantMessage {
-  margin: 0;
-  font-size: var(--fs-meta);
-  color: var(--text-tertiary);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
-.action {
-  @include button-reset;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  transition: color var(--dur-hover, 120ms) var(--ease-out-strong, ease);
-
-  &:hover:not(:disabled) {
-    color: var(--text-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
-  &:disabled {
-    cursor: default;
-    color: var(--text-quaternary);
-  }
-}
-
-.spin {
-  animation: ledger-spin 0.8s linear infinite;
-}
-
-@keyframes ledger-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@include mobile {
-  .action {
-    min-height: 36px;
-  }
-}
-
-@media (pointer: coarse) {
-  .action {
-    min-height: 44px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
-
-  .action,
-  .grantsToggle svg {
-    transition: none;
-  }
+  align-items: flex-start;
+  gap: 8px;
 }
