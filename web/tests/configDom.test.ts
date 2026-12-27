@@ -96,3 +96,57 @@ test('a jump opens the folded group its setting is in, and only that one', async
   const row = container.querySelector('#cfg-field-pluginsEnabled')!;
   expect(row.closest('[data-config-fold]')!.querySelector('[aria-expanded="true"]')).not.toBeNull();
 });
+
+test('a second jump into an open group presses nothing in it', async () => {
+  const entry = findConfigFieldById('pluginsEnabled')!;
+  const changes: unknown[] = [];
+  const rule = {
+    id: 'rule',
+    match: '',
+    applyTo: [],
+    type: 'bearer' as const,
+    tokenEnv: '',
+    usernameEnv: '',
+    passwordEnv: '',
+    headerName: '',
+    headerValueEnv: '',
+    allowInsecure: false,
+  };
+  function Page() {
+    const { jumpToField } = useFieldJump({
+      values: DEFAULT_VISUAL_VALUES,
+      setActiveSection: () => {},
+    });
+    return createElement(
+      'div',
+      null,
+      createElement('button', { id: 'jump', onClick: () => jumpToField(entry) }),
+      createElement(SectionAdvanced, {
+        values: { ...DEFAULT_VISUAL_VALUES, pluginStoreAuth: [rule] },
+        disabled: false,
+        onChange: (patch) => changes.push(patch),
+      })
+    );
+  }
+  const container = await mount(createElement(Page));
+  const search = container.querySelector<HTMLElement>('#jump')!;
+  const jump = () =>
+    act(async () => {
+      search.focus();
+      search.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+  await jump();
+  const picker = container.querySelector('[data-config-fold] [aria-haspopup="listbox"]')!;
+  expect(picker.getAttribute('aria-expanded')).toBe('false');
+  // Caught before the list hears it: a list that opens never settles in happy-dom.
+  let presses = 0;
+  picker.addEventListener('click', (event) => {
+    presses += 1;
+    event.stopImmediatePropagation();
+  });
+  await jump();
+  expect(presses).toBe(0);
+  expect(document.activeElement).toBe(search);
+  expect(changes).toEqual([]);
+});

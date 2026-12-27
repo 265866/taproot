@@ -62,9 +62,10 @@ export function useFieldJump({ values, setActiveSection }: UseFieldJumpArgs) {
       // group (TLS / remote / advanced fields), or a descendant when the anchor wraps the whole
       // group (payload rule groups).
       const fold = el.closest(`[${FOLD_ATTRIBUTE}]`) ?? el.querySelector(`[${FOLD_ATTRIBUTE}]`);
-      const toggle = fold?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
+      // The fold's own button is its first. One further in may belong to a list that is closed.
+      const toggle = fold?.querySelector<HTMLButtonElement>('button[aria-expanded]');
       // Drawn at once, so the scroll below measures the open group.
-      if (toggle?.closest(`[${FOLD_ATTRIBUTE}]`) === fold) flushSync(() => toggle?.click());
+      if (toggle?.getAttribute('aria-expanded') === 'false') flushSync(() => toggle.click());
 
       // Clear any in-flight highlight before starting a new one.
       if (highlightTimerRef.current !== null) {
