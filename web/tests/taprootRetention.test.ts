@@ -201,7 +201,9 @@ describe('writing the recording switch', () => {
 
   test('leaves the config store alone when the write fails', async () => {
     useConfigStore.setState({ config: { requestLog: true } });
-    const put = spyOn(configApi, 'updateRequestLog').mockRejectedValue(new Error('refused'));
+    const put = spyOn(configApi, 'updateRequestLog').mockRejectedValue(
+      Object.assign(new Error('refused'), { status: 500 })
+    );
     try {
       await expect(saveRecording(false, i18n.t)).rejects.toThrow('refused');
       expect(useConfigStore.getState().config?.requestLog).toBe(true);

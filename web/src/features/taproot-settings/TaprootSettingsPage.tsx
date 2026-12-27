@@ -73,6 +73,7 @@ import {
 } from './answers';
 import { SectionCard } from './SectionCard';
 import { UnsavedSections, useDraft, useUnsavedSection, type Draft } from './useDraft';
+import { orLost } from '@/features/authFiles/answers';
 import { useLeftPage } from './useLeftPage';
 import { AlertsSection } from './AlertsSection';
 import styles from './TaprootSettingsPage.module.scss';
@@ -163,9 +164,9 @@ export function TaprootSettingsPage() {
         applySettings(now, update);
         throw new ChangedMeanwhile(t);
       }
-      let saved: TaprootSettings;
+      let saved: TaprootSettings | null;
       try {
-        saved = await taprootApi.putSettings(update);
+        saved = await orLost(taprootApi.putSettings(update));
       } finally {
         // A read that began while this ran may hold the state from before it.
         loads.invalidate();

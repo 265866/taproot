@@ -29,6 +29,7 @@ import {
   useHeaderRefresh,
 } from '@/hooks/useHeaderRefresh';
 import { formatBytes } from '@/features/taproot-logs/model/format';
+import { orLost } from '@/features/authFiles/answers';
 import { UnclearAnswer, isSettings, unreadable } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { ROUTES } from '@/router/routes';
@@ -165,7 +166,7 @@ export function TaprootBackupsPage() {
     loads.invalidate();
     let refused = false;
     try {
-      const entry = await taprootApi.createBackup();
+      const entry = await orLost(taprootApi.createBackup());
       if (typeof entry?.id !== 'string') throw new UnclearAnswer(t);
       showNotification(t('taproot_backups.created', { id: entry.id }), 'success');
     } catch (err: unknown) {
@@ -403,7 +404,9 @@ function RestoreDialog({
     useBackupRuns.setState({ restore: { backup, busy: true, refusal: null } });
     onStart();
     try {
-      const result = await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked });
+      const result = await orLost(
+        taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked })
+      );
       if (!isRestoreResult(result)) throw new UnclearAnswer(t);
       const restarts = result.restart === 'scheduled';
       useBackupRuns.setState(({ ended }) => ({

@@ -10,9 +10,12 @@ export const isOkAnswer = (answer: unknown): boolean => isRecord(answer) && answ
 export const isStatusAnswer = (answer: unknown, disabled: boolean): boolean =>
   isOkAnswer(answer) && (answer as { disabled?: unknown }).disabled === disabled;
 
-/** A server that answered has refused. Without an answer nobody knows, and only a read can say. */
+/**
+ * A server that answered has refused. Without an answer nobody knows, and only a read can say.
+ * `http_error` is what taproot's client calls an answer that is not taproot's own, such as a gateway's.
+ */
 export const isRefusal = (error: unknown): boolean =>
-  isRecord(error) && typeof error.status === 'number';
+  isRecord(error) && typeof error.status === 'number' && error.code !== 'http_error';
 
 /** The answer to a write, or null when it got lost and only a read can say what was done. */
 export const orLost = async <T>(answer: Promise<T>): Promise<T | null> => {

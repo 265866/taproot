@@ -262,43 +262,90 @@ const PRICES: Price[] = ['a-*', 'b-*', 'c-*'].map((modelPattern) => ({
   updatedAt: '2026-01-01T00:00:00Z',
 }));
 
-async function runPrices(seed: number, steps = 24) {
+type Inputs = Record<string, number>;
+const inputsOf = (prices: Price[]): Inputs =>
+  Object.fromEntries(prices.map(({ modelPattern, input }) => [modelPattern, input]));
+
+/** A server that keeps the prices, and that a second person changes too. */
+async function runPrices(seed: number, steps = 30) {
   const { chance, pick } = random(seed);
   const broken = new Set<string>();
   const seen = { saved: 0, unclear: 0, late: 0, others: 0 };
   const rule = (holds: boolean, text: string) => void (holds || broken.add(text));
   const { pending, ask } = queue<{ prices: Price[] }>();
-  const typed = new Map(PRICES.map(({ modelPattern }) => [modelPattern, '1']));
-  let pressed = new Map(typed);
-  let whole = true;
+  let stored = structuredClone(PRICES);
+  /** What the page took for saved: at first, after a save, and after it showed another's change. */
+  let base = inputsOf(PRICES);
+  const typed: Inputs = { ...base };
+  let since = new Set<string>();
+  let pressed: Inputs = { ...base };
+  /** What the save that is running has to send, once its first read is answered. */
+  let wanted: Inputs | null = null;
+  let arrived = false;
+  /** What the last read found. */
+  let looked: Inputs = {};
+  const settle = (inputs: Inputs) => {
+    for (const pattern of Object.keys(typed))
+      if (!since.has(pattern)) typed[pattern] = inputs[pattern];
+  };
   const spies = [
     spyOn(taprootApi, 'accounts').mockResolvedValue({ accounts: [] }),
     spyOn(taprootApi, 'usageSummary').mockResolvedValue({ buckets: [] } as never),
-    spyOn(taprootApi, 'prices').mockImplementation(() => ask('read', { prices: PRICES })),
+    spyOn(taprootApi, 'prices').mockImplementation(() => ask('read', { prices: stored })),
     spyOn(taprootApi, 'putPrices').mockImplementation((prices) => {
-      rule(
-        prices.length === pressed.size &&
-          prices.every((p) => String(p.input) === pressed.get(p.modelPattern)),
-        'prices are not sent as they stood at the press'
-      );
+      rule(wanted !== null, 'prices are sent over a change that was not shown');
+      if (wanted) {
+        rule(
+          Bun.deepEquals(inputsOf(prices), wanted),
+          'prices are not sent as they stood at the press, over the ones of others'
+        );
+      }
       seen.saved += 1;
-      return ask('write', { prices });
+      arrived = chance(0.8);
+      if (arrived) stored = structuredClone(prices);
+      return arrived ? ask('write', { prices }) : ask('write', { prices: [] });
     }),
   ];
   const page = await mount(createElement(TaprootUsagePage), '/usage?tab=pricing', (text) => {
-    if (text === 'Prices saved') rule(whole, 'an answer that left something out was a success');
+    if (!text.startsWith('Prices saved')) return;
+    // Somebody else may have made the same change, and then the table is as it was wanted.
+    rule(arrived || Bun.deepEquals(looked, wanted), 'a save that did not arrive was a success');
+    base = { ...wanted! };
+    settle(base);
   });
+  let isSaving = false;
   const release = async (good = false) => {
     const next = pending.shift();
     if (!next) return;
-    const outcome = good ? 'whole' : pick(['whole', 'whole', 'row', 'part', 'lost']);
-    whole = outcome === 'whole';
-    if (!whole) seen.unclear += 1;
+    const isLost = next.kind === 'write' && !arrived;
+    const outcomes =
+      next.kind === 'write'
+        ? ['whole', 'whole', 'row', 'part', 'lost']
+        : ['whole', 'whole', 'whole', 'part', 'lost'];
+    const outcome = isLost ? 'lost' : good ? 'whole' : pick(outcomes);
+    if (outcome !== 'whole') seen.unclear += 1;
     if (outcome === 'row') next.body.prices.splice(pick([0, 1, 2]), 1);
     if (outcome === 'part') {
       if (chance(0.3)) delete (next.body as Partial<typeof next.body>).prices;
       else
         delete (pick(next.body.prices) as Partial<Price>)[pick(['input', 'modelPattern'] as const)];
+    }
+    if (next.kind === 'read' && outcome === 'whole') looked = inputsOf(next.body.prices);
+    if (isSaving && next.kind === 'read' && wanted === null && outcome === 'whole') {
+      const now = inputsOf(next.body.prices);
+      const patterns = Object.keys(now);
+      const mine = (pattern: string) => pressed[pattern] !== base[pattern];
+      const merged = Object.fromEntries(
+        patterns.map((pattern) => [pattern, mine(pattern) ? pressed[pattern] : now[pattern]])
+      );
+      const isConflict = patterns.some(
+        (pattern) =>
+          mine(pattern) && now[pattern] !== base[pattern] && now[pattern] !== pressed[pattern]
+      );
+      if (isConflict) {
+        base = now;
+        settle(merged);
+      } else wanted = merged;
     }
     await act(async () => {
       if (outcome === 'lost') next.fail();
@@ -309,27 +356,39 @@ async function runPrices(seed: number, steps = 24) {
   await release(true);
   const input = (pattern: string) =>
     page.container.querySelector<HTMLInputElement>(`input[aria-label="${pattern} Input"]`);
-  const save = () =>
-    [...page.container.querySelectorAll('button')].find((b) => /^Sav/.test(b.textContent!));
+  const button = () =>
+    [...page.container.querySelectorAll('button')].find((b) => /^Sav/.test(b.textContent!))!;
   for (let i = 0; i < steps && input('a-*'); i += 1) {
-    const step = pick(['type', 'type', 'save', 'release', 'release']);
+    const step = pick(['type', 'type', 'save', 'release', 'release', 'release', 'other']);
     if (step === 'type') {
-      const pattern = pick([...typed.keys()]);
-      const value = pick(['1', '2', '3', '4']);
+      const pattern = pick(Object.keys(typed));
+      const value = pick([1, 2, 3, 4]);
+      // The same text again is no edit to a browser either.
+      if (input(pattern)!.value === String(value)) continue;
       if (pending.length > 0) seen.late += 1;
-      if (!input(pattern)) break;
-      await type(input(pattern)!, value);
-      typed.set(pattern, value);
+      await type(input(pattern)!, String(value));
+      typed[pattern] = value;
+      since.add(pattern);
+    }
+    if (step === 'other') {
+      const pattern = pick(Object.keys(typed));
+      const value = pick([1, 2, 3, 4]);
+      stored = stored.map((p) => (p.modelPattern === pattern ? { ...p, input: value } : p));
+      seen.others += 1;
     }
     if (step === 'save' && pending.length === 0) {
-      pressed = new Map(typed);
-      await act(async () => save()!.click());
+      pressed = { ...typed };
+      since = new Set();
+      wanted = null;
+      isSaving = true;
+      await act(async () => button().click());
     }
     if (step === 'release') await release();
+    if (pending.length === 0) isSaving = false;
   }
-  await release(true);
-  for (const [pattern, value] of typed) {
-    rule(input(pattern)?.value === value, 'a typed price is gone');
+  for (let i = 0; i < 4; i += 1) await release(true);
+  for (const [pattern, value] of Object.entries(typed)) {
+    rule(input(pattern)?.value === String(value), 'a typed price is gone, or an old one stays');
   }
   page.leave();
   spies.forEach((spy) => spy.mockRestore());

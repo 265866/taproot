@@ -101,7 +101,9 @@ test('a restore that fails after the page was left says so on return, for its ow
   await press(byName('Restore')[0]);
   expect(spy).toHaveBeenCalledTimes(1);
   first.leave();
-  await act(async () => waiting[0].reject(new Error('database is locked')));
+  await act(async () =>
+    waiting[0].reject(new TaprootApiError(500, 'internal', 'database is locked'))
+  );
   await mount();
   const dialog = document.querySelector('[role="dialog"]')!;
   expect(dialog.textContent).toContain(ID);
@@ -153,7 +155,9 @@ test('a restore names its backup, and one that fails later leaves no older succe
   expect(status()).toContain(ID);
   await askAndType(OTHER);
   await press(byName('Restore')[0]);
-  await act(async () => waiting[1].reject(new Error('database is locked')));
+  await act(async () =>
+    waiting[1].reject(new TaprootApiError(500, 'internal', 'database is locked'))
+  );
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain(OTHER);
   await press(byName('Cancel')[0]);
   expect(status()).toBeNull();
@@ -228,7 +232,9 @@ test('a refusal that comes while the page slides out is there on return, and in 
   await askAndType();
   await press(byName('Restore')[0]);
   await first.show(layer('exiting'));
-  await act(async () => waiting[0].reject(new Error('database is locked')));
+  await act(async () =>
+    waiting[0].reject(new TaprootApiError(500, 'internal', 'database is locked'))
+  );
   expect(notices).toEqual([[`${ID}: Restore failed: database is locked`, 'error']]);
   first.leave();
   const second = await mount();

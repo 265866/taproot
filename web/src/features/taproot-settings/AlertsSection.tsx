@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Callout, FormField, StatusLabel, Switch, TextField, type Tone } from 'pergola';
 import { useFocusOnArrival } from '@/hooks/useFocusOnArrival';
+import { orLost } from '@/features/authFiles/answers';
 import { taprootApi, type TaprootSettingsUpdate } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
@@ -105,7 +106,7 @@ export function AlertsSection({
 
   const sendTest = () =>
     void run('test', async () => {
-      const answer = await taprootApi.testAlert();
+      const answer = await orLost(taprootApi.testAlert());
       if (answer?.sent !== true) throw new UnclearAnswer(t);
       showNotification(t('taproot_settings.alerts.test_sent'), 'success');
     });

@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { orLost } from '@/features/authFiles/answers';
 import { configApi } from '@/services/api/config';
 import type { TaprootSettings, TaprootSettingsUpdate } from '@/services/api/taproot';
 import { useConfigStore } from '@/stores';
@@ -100,7 +101,7 @@ export function isAsShown(
 
 /** Writes request-log to config.yaml, and throws unless the server says that it did. */
 export async function writeRecording(enabled: boolean, t: TFunction): Promise<void> {
-  const answer: unknown = await configApi.updateRequestLog(enabled);
+  const answer: unknown = await orLost(configApi.updateRequestLog(enabled));
   if ((answer as { status?: unknown } | null | undefined)?.status === 'ok') return;
   // It may be written, so the switch shows what config.yaml has now.
   await useConfigStore

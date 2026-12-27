@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { orLost } from '@/features/authFiles/answers';
 import { UnclearAnswer } from '@/features/taproot-settings/answers';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { usePageConfirmation } from '@/hooks/usePageConfirmation';
@@ -191,8 +192,8 @@ export function useLogStream({ active, isFollowing, onFollow }: LogStreamOptions
         setError('');
         let clearFailed = false;
         try {
-          const answer: unknown = await logsApi.clearLogs();
-          if ((answer as { success?: unknown } | undefined)?.success !== true) {
+          const answer: unknown = await orLost(logsApi.clearLogs());
+          if ((answer as { success?: unknown } | null | undefined)?.success !== true) {
             throw new UnclearAnswer(t);
           }
           if (!requests.logs.isCurrent(request)) return;
