@@ -317,6 +317,57 @@ describe('a fix in Needs you', () => {
   });
 });
 
+test('Retry works in each section whose first read failed by itself', async () => {
+  const empty = { data: null, error: null };
+  const pool = {
+    data: normalizePools({ pools: [{ provider: 'claude', totalAccounts: 1 }] }),
+    error: null,
+  };
+  let retries = 0;
+  const view = (failed: Record<string, unknown>) =>
+    createElement(DashboardView, {
+      timeWindow: '24h',
+      setWindow: () => {},
+      reads: {
+        status: empty,
+        pools: pool,
+        summary: empty,
+        failures: empty,
+        anyRequest: { data: true, error: null },
+        access: empty,
+        updatedAt: null,
+        checkedAt: NOW,
+        ...failed,
+      } as never,
+      attention: empty,
+      loggingToFile: true,
+      railBeside: true,
+      baseUrl: 'http://server',
+      hint: null,
+      onRetry: () => void retries++,
+      onChanged: () => {},
+    });
+  for (const [read, sections] of [
+    ['pools', 1],
+    ['failures', 1],
+    ['summary', 3],
+  ] as const) {
+    const page = mount();
+    page.render(view({ [read]: { data: null, error: 'database is locked' } }));
+    const buttons = [...page.container.querySelectorAll('button')].filter(
+      (el) => el.textContent === i18n.t('console.retry')
+    );
+    expect(buttons).toHaveLength(sections);
+    retries = 0;
+    for (const retry of buttons) {
+      expect(retry.getAttribute('aria-busy')).toBeNull();
+      await click(retry);
+    }
+    expect(retries).toBe(sections);
+    page.unmount();
+  }
+});
+
 describe("the rail's reserved heights", () => {
   const KEY = 'taproot.dashboard.rail-heights';
   const loadingReads = {
