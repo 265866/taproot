@@ -1,0 +1,124 @@
+/** Drives the Backups page in a DOM (happy-dom), with the server's answers held back by the test. */
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
+
+GlobalRegistrator.register({ url: 'http://localhost/' });
+
+const { act, createElement } = await import('react');
+const { createRoot } = await import('react-dom/client');
+await import('@/i18n');
+const { taprootApi } = await import('@/services/api/taproot');
+const { TaprootBackupsPage } = await import('@/features/taproot-backups/TaprootBackupsPage');
+const { useBackupRuns } = await import('@/features/taproot-backups/backupRuns');
+const { withApp } = await import('./helpers/withApp');
+
+const ID = '20260115T183000Z-manual';
+const backup = { id: ID, createdAt: '2026-01-15T18:30:00Z', bytes: 9, reason: 'manual', files: 2 };
+const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+const cleanups: Array<() => void> = [];
+const idle = useBackupRuns.getState();
+beforeAll(() => {
+  actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
+});
+afterEach(() => {
+  cleanups.splice(0).forEach((cleanup) => cleanup());
+  useBackupRuns.setState(idle, true);
+});
+afterAll(() => {
+  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
+  GlobalRegistrator.unregister();
+});
+
+/** Replaces one API call. Each call waits until the test answers it. */
+function held(name: 'createBackup' | 'restoreBackup') {
+  const waiting: Array<{ resolve: (value: unknown) => void; reject: (error: Error) => void }> = [];
+  const spy = spyOn(taprootApi, name as 'createBackup').mockImplementation(
+    () => new Promise((resolve, reject) => waiting.push({ resolve, reject } as never)) as never
+  );
+  cleanups.push(() => spy.mockRestore());
+  return { spy, waiting };
+}
+
+async function mount() {
+  const spies = [
+    spyOn(taprootApi, 'backups').mockResolvedValue({ backups: [backup] } as never),
+    spyOn(taprootApi, 'settings').mockRejectedValue(new Error('not read')),
+  ];
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(withApp(createElement(TaprootBackupsPage))));
+  const leave = () => {
+    act(() => root.unmount());
+    container.remove();
+  };
+  cleanups.push(() => {
+    if (container.isConnected) leave();
+    spies.forEach((spy) => spy.mockRestore());
+  });
+  return { leave };
+}
+
+const byName = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button')].filter(
+    (button) => (button.getAttribute('aria-label') ?? button.textContent) === name
+  );
+const press = (button: HTMLButtonElement) => act(async () => button.click());
+const askAndType = async () => {
+  await press(byName(`Restore backup ${ID}`)[0]);
+  const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, ID);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
+test('a backup that still runs when the page is left is not started twice', async () => {
+  const { spy, waiting } = held('createBackup');
+  const first = await mount();
+  await press(byName('Back up now')[0]);
+  first.leave();
+  await mount();
+  await press(byName('Back up now')[0]);
+  expect(spy).toHaveBeenCalledTimes(1);
+  await act(async () => waiting[0].resolve(backup));
+  await press(byName('Back up now')[0]);
+  expect(spy).toHaveBeenCalledTimes(2);
+});
+
+test('a restore that fails after the page was left says so on return, for its own backup', async () => {
+  const { spy, waiting } = held('restoreBackup');
+  const first = await mount();
+  await askAndType();
+  await press(byName('Restore')[0]);
+  await press(byName('Restore')[0]);
+  expect(spy).toHaveBeenCalledTimes(1);
+  first.leave();
+  await act(async () => waiting[0].reject(new Error('database is locked')));
+  await mount();
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain(ID);
+  expect(dialog.querySelector('[role="alert"]')!.textContent).toBe(
+    'Restore failed: database is locked'
+  );
+});
+
+test('an answer that does not say what happened is not a success', async () => {
+  const { waiting } = held('restoreBackup');
+  await mount();
+  await askAndType();
+  await press(byName('Restore')[0]);
+  await act(async () => waiting[0].resolve({}));
+  expect(document.body.textContent).not.toContain('Backup restored');
+  expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
+    'did not say what changed'
+  );
+});
+
+test('leaving the page closes a question that was not answered', async () => {
+  const first = await mount();
+  await askAndType();
+  first.leave();
+  await mount();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});

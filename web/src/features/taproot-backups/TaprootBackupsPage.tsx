@@ -1,10 +1,25 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Modal } from '@/components/ui/Modal';
-import { IconDownload, IconPlus } from '@/components/ui/icons';
+import {
+  Badge,
+  Button,
+  Callout,
+  CodeText,
+  DataTable,
+  Dialog,
+  EmptyState,
+  IconDownload,
+  IconPlus,
+  Link,
+  LinkButton,
+  Page,
+  Section,
+  StatTile,
+  StatTiles,
+  TextField,
+  type TableColumn,
+} from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import {
   REFRESH_CANCELLED,
@@ -13,8 +28,10 @@ import {
   useHeaderRefresh,
 } from '@/hooks/useHeaderRefresh';
 import { formatBytes } from '@/features/taproot-logs/model/format';
+import { UnclearAnswer } from '@/features/taproot-settings/answers';
 import { ROUTES } from '@/router/routes';
 import {
+  TaprootApiError,
   taprootApi,
   type Backup,
   type RestoreResult,
@@ -23,6 +40,7 @@ import {
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
 import { createLoadSequence } from '@/utils/loadSequence';
+import { useBackupRuns, type RestoreRun } from './backupRuns';
 import {
   RESTART_PROBE_MS,
   confirmationMatches,
@@ -33,24 +51,39 @@ import {
   startRestartWatch,
   stepRestartWatch,
   summarizeBackups,
+  type RestartProbe,
   type RestartWatch,
-  type RestoreRefusal,
 } from './model/backups';
 import { formatCreatedAt, serverZoneLabel } from './model/schedule';
 import { NextBackup } from './NextBackup';
 import styles from './TaprootBackupsPage.module.scss';
 
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
+
+const backupKey = (backup: Backup) => backup.id;
+
+const stepWatch = (probe: RestartProbe) =>
+  useBackupRuns.setState(({ watch }) => ({ watch: watch && stepRestartWatch(watch, probe) }));
+
+const askRestore = (backup: Backup) =>
+  useBackupRuns.setState(({ restore }) =>
+    restore?.busy ? {} : { restore: { backup, busy: false, refusal: null } }
+  );
+
+/** Closes the question, unless its restore is running. */
+const dropRestore = () =>
+  useBackupRuns.setState(({ restore }) => (restore?.busy ? {} : { restore: null }));
+
 export function TaprootBackupsPage() {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
+  const frame = usePageFrame();
   const showNotification = useNotificationStore((state) => state.showNotification);
   const [backups, setBackups] = useState<Backup[] | null>(null);
   const [error, setError] = useState('');
   const [settings, setSettings] = useState<TaprootSettings | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [restoreTarget, setRestoreTarget] = useState<Backup | null>(null);
-  const [restored, setRestored] = useState<RestoreResult | null>(null);
-  const [watch, setWatch] = useState<RestartWatch | null>(null);
+  const { creating, restore, restored, watch, ended } = useBackupRuns();
   const [loads] = useState(createLoadSequence);
 
   const load = useCallback(async () => {
@@ -73,8 +106,9 @@ export function TaprootBackupsPage() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, ended]);
   useHeaderRefresh(load);
+  useEffect(() => dropRestore, []);
 
   // After a restore that restarts the server, probe until it answers again.
   useEffect(() => {
@@ -83,239 +117,263 @@ export function TaprootBackupsPage() {
       taprootApi
         .backups()
         .then(() => {
-          setWatch((current) => current && stepRestartWatch(current, 'ok'));
+          stepWatch('ok');
           // The restore may have replaced taproot.yaml and with it the schedule.
           void load();
         })
-        .catch((err: unknown) =>
-          setWatch((current) => current && stepRestartWatch(current, restartProbeFailure(err)))
-        );
+        .catch((err: unknown) => stepWatch(restartProbeFailure(err)));
     }, RESTART_PROBE_MS);
     return () => window.clearTimeout(timer);
   }, [watch, load]);
 
   const create = async () => {
-    setCreating(true);
+    if (useBackupRuns.getState().creating) return;
+    useBackupRuns.setState({ creating: true });
     loads.invalidate();
+    let refused = false;
     try {
       const entry = await taprootApi.createBackup();
+      if (typeof entry?.id !== 'string') throw new UnclearAnswer(t);
       showNotification(t('taproot_backups.created', { id: entry.id }), 'success');
-      await load();
     } catch (err: unknown) {
       showNotification(
         t('taproot_backups.create_failed', { message: getErrorMessage(err) }),
         'error'
       );
+      refused = err instanceof TaprootApiError;
     } finally {
-      setCreating(false);
+      // Without a refusal the backup may be there.
+      useBackupRuns.setState(({ ended }) => ({
+        creating: false,
+        ended: refused ? ended : ended + 1,
+      }));
     }
   };
 
-  const onRestored = (result: RestoreResult) => {
-    setRestoreTarget(null);
-    setRestored(result);
-    if (result.restart === 'scheduled') setWatch(startRestartWatch());
-    else void load();
-  };
+  const columns = useMemo(
+    (): TableColumn<Backup>[] => [
+      {
+        id: 'created',
+        header: t('taproot_backups.columns.created'),
+        width: '3fr',
+        wrap: true,
+        card: { line: 1 },
+        cell: (backup) => (
+          <span className={styles.created}>
+            <span>{formatCreatedAt(backup.createdAt)}</span>
+            <CodeText muted>{backup.id}</CodeText>
+          </span>
+        ),
+      },
+      {
+        id: 'reason',
+        header: t('taproot_backups.columns.reason'),
+        width: '116px',
+        card: { line: 2 },
+        cell: (backup) => (
+          <Badge
+            outline={backup.reason === 'scheduled'}
+            tone={backup.reason === 'pre-restore' ? 'warning' : undefined}
+          >
+            {t(`taproot_backups.reason.${backup.reason}`)}
+          </Badge>
+        ),
+      },
+      {
+        id: 'size',
+        header: t('taproot_backups.columns.size'),
+        kind: 'number',
+        width: '96px',
+        card: { line: 3, label: true },
+        cell: (backup) => formatBytes(backup.bytes),
+      },
+      {
+        id: 'files',
+        header: t('taproot_backups.columns.files'),
+        kind: 'number',
+        width: '64px',
+        card: { line: 3, side: 'end', label: true },
+        cell: (backup) => backup.files,
+      },
+      {
+        id: 'actions',
+        header: '',
+        name: t('taproot_backups.columns.actions'),
+        kind: 'actions',
+        width: '204px',
+        card: { line: 4, side: 'full' },
+        cell: (backup) => (
+          <>
+            <LinkButton
+              size="sm"
+              icon={<IconDownload size={14} />}
+              href={taprootApi.backupDownloadUrl(backup.id)}
+              download
+              aria-label={t('taproot_backups.download_label', { id: backup.id })}
+            >
+              {t('taproot_backups.download')}
+            </LinkButton>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => askRestore(backup)}
+              aria-label={t('taproot_backups.restore_label', { id: backup.id })}
+            >
+              {t('taproot_backups.restore')}
+            </Button>
+          </>
+        ),
+      },
+    ],
+    [t]
+  );
 
   const totals = summarizeBackups(backups ?? []);
+  const loading = backups === null && !error;
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>{t('taproot_backups.title')}</h1>
-          <p className={styles.description}>{t('taproot_backups.description')}</p>
-        </div>
-        <Button onClick={() => void create()} loading={creating}>
-          <span className={styles.buttonContent}>
-            <IconPlus size={16} />
-            {t('taproot_backups.create')}
-          </span>
-        </Button>
-      </header>
-
-      <section className={styles.summary} aria-label={t('taproot_backups.summary_label')}>
-        <div className={styles.figure}>
-          <span className={styles.label}>{t('taproot_backups.count')}</span>
-          <span className="numeral-lg">{backups ? totals.count : '—'}</span>
-          <span className={styles.sub}>{backups ? formatBytes(totals.bytes) : ''}</span>
-        </div>
-        <div className={styles.figure}>
-          <span className={styles.label}>{t('taproot_backups.latest')}</span>
-          <span className={`numeral-lg ${styles.latest}`}>
-            {totals.newest ? formatCreatedAt(totals.newest.createdAt) : '—'}
-          </span>
-          <span className={styles.sub}>
-            {totals.newest ? t(`taproot_backups.reason.${totals.newest.reason}`) : ''}
-          </span>
-        </div>
-        <div className={styles.figure}>
-          <span className={styles.label}>{t('taproot_backups.schedule')}</span>
-          <span className={`numeral-lg ${styles.latest}`}>
-            {!settings
-              ? '—'
+    <Page
+      {...frame}
+      heading={t('taproot_backups.title')}
+      meta={t('taproot_backups.description')}
+      actions={[
+        {
+          id: 'create',
+          label: t('taproot_backups.create'),
+          icon: <IconPlus />,
+          primary: true,
+          busy: creating,
+          onSelect: () => void create(),
+        },
+      ]}
+    >
+      <StatTiles label={t('taproot_backups.summary_label')} columns={3}>
+        <StatTile
+          loading={loading}
+          label={t('taproot_backups.count')}
+          value={backups ? totals.count : null}
+          note={backups ? formatBytes(totals.bytes) : null}
+        />
+        <StatTile
+          loading={loading}
+          label={t('taproot_backups.latest')}
+          value={totals.newest ? formatCreatedAt(totals.newest.createdAt) : null}
+          note={totals.newest ? t(`taproot_backups.reason.${totals.newest.reason}`) : null}
+        />
+        <StatTile
+          label={t('taproot_backups.schedule')}
+          value={
+            !settings
+              ? null
               : settings.backups.dailyAt === 'off'
                 ? t('taproot_backups.schedule_off')
-                : t('taproot_backups.schedule_daily', { time: settings.backups.dailyAt })}
-          </span>
-          <span className={styles.sub}>
-            {settings &&
-              t('taproot_backups.keep', {
-                count: settings.backups.keep,
-                zone: serverZoneLabel(settings.info),
-              })}{' '}
-            <Link to={ROUTES.settings}>{t('taproot_backups.change_schedule')}</Link>
-          </span>
-          {settings?.backups.nextRunAt && (
-            <NextBackup nextRunAt={settings.backups.nextRunAt} zone={settings.info} />
-          )}
-        </div>
-      </section>
+                : t('taproot_backups.schedule_daily', { time: settings.backups.dailyAt })
+          }
+          note={
+            <span className={styles.schedule}>
+              <span>
+                {settings &&
+                  t('taproot_backups.keep', {
+                    count: settings.backups.keep,
+                    zone: serverZoneLabel(settings.info),
+                  })}{' '}
+                <Link className={styles.link} href={ROUTES.settings}>
+                  {t('taproot_backups.change_schedule')}
+                </Link>
+              </span>
+              {settings?.backups.nextRunAt && (
+                <NextBackup nextRunAt={settings.backups.nextRunAt} zone={settings.info} />
+              )}
+            </span>
+          }
+        />
+      </StatTiles>
 
       {restored && (
-        <RestoreBanner result={restored} watch={watch} onDismiss={() => setRestored(null)} />
+        <RestoreBanner
+          result={restored}
+          watch={watch}
+          onDismiss={() => useBackupRuns.setState({ restored: null })}
+        />
       )}
       {error && (
-        <div className="error-box" role="alert">
+        <Callout tone="danger">
           {mask(t('taproot_backups.load_failed', { message: error }))}
-        </div>
+        </Callout>
       )}
 
-      {backups === null && !error ? (
-        <div className={styles.loading} role="status">
+      {loading ? (
+        <span className="visually-hidden" role="status">
           {t('taproot_backups.loading')}
-        </div>
-      ) : backups && backups.length === 0 ? (
-        <EmptyState
-          title={t('taproot_backups.empty_title')}
-          description={t('taproot_backups.empty_description')}
-        />
-      ) : backups ? (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">{t('taproot_backups.columns.created')}</th>
-                <th scope="col">{t('taproot_backups.columns.reason')}</th>
-                <th scope="col" className={styles.num}>
-                  {t('taproot_backups.columns.size')}
-                </th>
-                <th scope="col" className={styles.num}>
-                  {t('taproot_backups.columns.files')}
-                </th>
-                <th scope="col" className={styles.actionsHead}>
-                  <span className={styles.srOnly}>{t('taproot_backups.columns.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {backups.map((backup) => (
-                <tr key={backup.id}>
-                  <td>
-                    <div className={styles.created}>{formatCreatedAt(backup.createdAt)}</div>
-                    <code className={styles.id}>{backup.id}</code>
-                  </td>
-                  <td>
-                    <span className={`${styles.reason} ${styles[`reason_${backup.reason}`] ?? ''}`}>
-                      {t(`taproot_backups.reason.${backup.reason}`)}
-                    </span>
-                  </td>
-                  <td className={styles.num} data-label={t('taproot_backups.columns.size')}>
-                    {formatBytes(backup.bytes)}
-                  </td>
-                  <td className={styles.num} data-label={t('taproot_backups.columns.files')}>
-                    {backup.files}
-                  </td>
-                  <td className={styles.actions}>
-                    <a
-                      className="btn btn-secondary btn-sm"
-                      href={taprootApi.backupDownloadUrl(backup.id)}
-                      download
-                      aria-label={t('taproot_backups.download_label', { id: backup.id })}
-                    >
-                      <span className={styles.buttonContent}>
-                        <IconDownload size={14} />
-                        {t('taproot_backups.download')}
-                      </span>
-                    </a>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setRestoreTarget(backup)}
-                      aria-label={t('taproot_backups.restore_label', { id: backup.id })}
-                    >
-                      {t('taproot_backups.restore')}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </span>
+      ) : null}
+      {backups && backups.length === 0 ? (
+        <EmptyState title={t('taproot_backups.empty_title')}>
+          {t('taproot_backups.empty_description')}
+        </EmptyState>
+      ) : backups || loading ? (
+        <Section aria-label={t('taproot_backups.title')}>
+          <DataTable
+            label={t('taproot_backups.title')}
+            columns={columns}
+            rows={backups ?? []}
+            rowKey={backupKey}
+            presorted
+            cardsBelow={640}
+            loading={loading}
+          />
+        </Section>
       ) : null}
 
-      {restoreTarget && (
-        <RestoreDialog
-          backup={restoreTarget}
-          onStart={loads.invalidate}
-          onClose={() => setRestoreTarget(null)}
-          onRestored={onRestored}
-          onFailed={() => void load()}
-        />
+      {restore && (
+        <RestoreDialog key={restore.backup.id} run={restore} onStart={loads.invalidate} />
       )}
-    </div>
+    </Page>
   );
 }
 
 function RestoreDialog({
-  backup,
+  run: { backup, busy, refusal },
   onStart,
-  onClose,
-  onRestored,
-  onFailed,
 }: {
-  backup: Backup;
+  run: RestoreRun;
   /** A restore writes a pre-restore backup, so list reads already in flight are stale. */
   onStart: () => void;
-  onClose: () => void;
-  onRestored: (result: RestoreResult) => void;
-  /** A restore can fail after it saved the pre-restore backup, so the list may have changed. */
-  onFailed: () => void;
 }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const inputId = useId();
   const [typed, setTyped] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<RestoreRefusal | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const refusalRef = useRef<HTMLDivElement>(null);
   const ready = confirmationMatches(typed, backup.id);
 
-  // Modal focuses its first control on a zero-delay timer; land on the id field after it.
-  useEffect(() => {
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 50);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  // The restore button was disabled while busy, which drops focus to the page body.
   useEffect(() => {
     if (refusal) refusalRef.current?.focus();
   }, [refusal]);
 
   const lockoutAsked = refusal?.kind === 'would_lock_out';
   const restore = async () => {
-    if (!ready || busy) return;
-    setBusy(true);
-    setRefusal(null);
+    if (!ready || useBackupRuns.getState().restore?.busy !== false) return;
+    useBackupRuns.setState({ restore: { backup, busy: true, refusal: null } });
     onStart();
     try {
-      onRestored(await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked }));
+      const restored = await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked });
+      if (restored?.restored !== true) throw new UnclearAnswer(t);
+      useBackupRuns.setState(({ ended }) => ({
+        restore: null,
+        restored,
+        // The list is read again once the server is back.
+        ...(restored.restart === 'scheduled'
+          ? { watch: startRestartWatch() }
+          : { watch: null, ended: ended + 1 }),
+      }));
     } catch (err: unknown) {
-      setRefusal(restoreRefusal(err));
-      setBusy(false);
-      onFailed();
+      // A restore can fail after it saved the pre-restore backup, so the list may have changed.
+      useBackupRuns.setState(({ ended }) => ({
+        restore: { backup, busy: false, refusal: restoreRefusal(err) },
+        ended: ended + 1,
+      }));
     }
   };
 
@@ -328,18 +386,18 @@ function RestoreDialog({
   else if (refusal) refusalText = t('taproot_backups.restore_failed', { message: refusal.message });
 
   return (
-    <Modal
+    <Dialog
       open
-      onClose={busy ? () => undefined : onClose}
-      closeDisabled={busy}
+      onClose={dropRestore}
+      busy={busy}
       title={t('taproot_backups.restore_title')}
-      width={560}
+      initialFocus={inputRef}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onClick={dropRestore} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button variant="danger" onClick={() => void restore()} disabled={!ready} loading={busy}>
+          <Button variant="danger" onClick={() => void restore()} disabled={!ready} busy={busy}>
             {t(lockoutAsked ? 'taproot_backups.restore_anyway' : 'taproot_backups.restore_confirm')}
           </Button>
         </>
@@ -352,47 +410,39 @@ function RestoreDialog({
           void restore();
         }}
       >
-        <p className={styles.dialogLead}>
-          {t('taproot_backups.restore_lead', {
-            when: formatCreatedAt(backup.createdAt),
-          })}
-        </p>
+        <p>{t('taproot_backups.restore_lead', { when: formatCreatedAt(backup.createdAt) })}</p>
         <ol className={styles.steps}>
           <li>{t('taproot_backups.restore_step_pre')}</li>
           <li>{t('taproot_backups.restore_step_files')}</li>
           <li>{t('taproot_backups.restore_step_db')}</li>
           <li>{t('taproot_backups.restore_step_restart')}</li>
         </ol>
-        <label htmlFor={inputId} className={styles.confirmLabel}>
-          {t('taproot_backups.restore_type')} <code>{backup.id}</code>
+        <label htmlFor={inputId} className={styles.confirm}>
+          {t('taproot_backups.restore_type')} <CodeText selectAll>{backup.id}</CodeText>
         </label>
-        <input
+        <TextField
           ref={inputRef}
           id={inputId}
-          className="input"
+          mono
           value={typed}
-          onChange={(event) => {
-            setTyped(event.target.value);
+          onValueChange={(value) => {
+            setTyped(value);
             // "Restore anyway" answers the refusal for this backup only while the id still matches.
-            if (lockoutAsked) setRefusal(null);
+            if (lockoutAsked) {
+              useBackupRuns.setState({ restore: { backup, busy: false, refusal: null } });
+            }
           }}
           autoComplete="off"
-          spellCheck={false}
           disabled={busy}
-          aria-invalid={typed !== '' && !ready}
+          invalid={typed !== '' && !ready}
         />
         {refusalText && (
-          <div
-            ref={refusalRef}
-            tabIndex={-1}
-            className={`error-box ${styles.dialogError}`}
-            role="alert"
-          >
+          <Callout ref={refusalRef} tone="danger">
             {mask(refusalText)}
-          </div>
+          </Callout>
         )}
       </form>
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -417,25 +467,19 @@ function RestoreBanner({
             message: watch?.refusal?.message ?? '',
           })
         : t(`taproot_backups.restart_${phase}`);
+  const needsYou = result.restart === 'manual' || phase === 'locked_out' || phase === 'gave_up';
   return (
-    <div className={styles.banner} role="status">
-      <div>
-        <strong>{t('taproot_backups.restored')}</strong>
-        <p>{mask(result.message)}</p>
-        <p>
-          {t('taproot_backups.pre_restore_saved')} <code>{result.preRestoreBackupId}</code>
-        </p>
-        <p
-          className={
-            result.restart === 'manual' || phase === 'locked_out' ? styles.bannerAction : ''
-          }
-        >
-          {mask(restartText)}
-        </p>
-      </div>
-      <Button size="sm" variant="ghost" onClick={onDismiss}>
-        {t('common.close')}
-      </Button>
-    </div>
+    <Callout
+      tone={needsYou ? 'warning' : 'ok'}
+      announce="soon"
+      title={t('taproot_backups.restored')}
+      onDismiss={onDismiss}
+    >
+      <p>{mask(result.message)}</p>
+      <p>
+        {t('taproot_backups.pre_restore_saved')} <CodeText>{result.preRestoreBackupId}</CodeText>
+      </p>
+      <p>{mask(restartText)}</p>
+    </Callout>
   );
 }
