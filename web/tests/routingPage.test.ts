@@ -19,10 +19,8 @@ import type { AuthFileItem } from '../src/types/authFile';
 
 test('language changes do not trigger board reloads or reset the draft', () => {
   const source = readFileSync('src/features/routing/RoutingPage.tsx', 'utf8');
-  const load = source.slice(
-    source.indexOf('  const load = useCallback'),
-    source.indexOf('  useEffect(() => {')
-  );
+  const start = source.indexOf('  const load = useCallback');
+  const load = source.slice(start, source.indexOf('  useEffect(() => {', start));
   expect(load).toContain('[connected, fetchConfig, loadModels]');
   expect(load).not.toContain("t('common.unknown_error')");
   expect(source).toContain("message: error || t('common.unknown_error')");

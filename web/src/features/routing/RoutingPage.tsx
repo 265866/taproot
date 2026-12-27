@@ -3,7 +3,7 @@
  *
  * Every move, weight and setting is a local draft until it is saved as one plan. Saving writes
  * credentials one by one, then the configuration once, and always reloads the board afterwards
- * so it shows what actually landed, including after a partial failure.
+ * so it shows what actually landed. Whatever did not land stays in the draft.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -34,12 +34,14 @@ import { getErrorMessage } from '@/utils/helpers';
 import { createSharedClock } from '@/utils/time/sharedClock';
 import {
   assignPriorities,
+  boardAfterWrites,
   RoutingPriorityError,
   buildRoutingPlan,
   collectModelOptions,
   draftFromBoard,
   moveMember,
   neededCredentialModels,
+  rebaseDraft,
   resolveRoute,
   stepMember,
 } from './logic';
@@ -97,6 +99,14 @@ export function RoutingPage() {
   const [moveAnnouncement, setMoveAnnouncement] = useState('');
   const requestRef = useRef(0);
   const catalogRef = useRef<RoutingModelCatalog>(EMPTY_CATALOG);
+  // What a board that arrives now has to be merged with: the page stays editable while it loads.
+  const current = useRef<{ board: RoutingBoard | null; draft: RoutingDraft | null }>({
+    board: null,
+    draft: null,
+  });
+  useEffect(() => {
+    current.current = { board, draft };
+  }, [board, draft]);
 
   const connected = connectionStatus === 'connected';
 
@@ -121,8 +131,9 @@ export function RoutingPage() {
     });
   }, []);
 
+  /** Reads the board. The draft's changes are carried over unless they are to be discarded. */
   const load = useCallback(
-    async (refetchModels = false): Promise<HeaderRefreshOutcome> => {
+    async (refetchModels = false, discardDraft = false): Promise<HeaderRefreshOutcome> => {
       const requestId = ++requestRef.current;
       const isCurrent = () => requestId === requestRef.current;
       if (!connected) {
@@ -138,8 +149,10 @@ export function RoutingPage() {
         ]);
         if (!isCurrent()) return REFRESH_CANCELLED;
         const next = buildRoutingBoard(config.raw ?? {}, files);
+        const { board: before, draft: edited } = current.current;
+        const keepsDraft = before && edited && !discardDraft;
         setBoard(next);
-        setDraft(draftFromBoard(next));
+        setDraft(keepsDraft ? rebaseDraft(before, edited, next) : draftFromBoard(next));
         loadModels(next, requestId, refetchModels);
         return REFRESH_OK;
       } catch (err) {
@@ -154,7 +167,8 @@ export function RoutingPage() {
   );
 
   useEffect(() => {
-    void load();
+    // A new connection is a new backend, which the old one's draft says nothing about.
+    void load(false, true);
     return () => {
       // Late responses from this mount must not land on a later one.
       requestRef.current += 1;
@@ -183,7 +197,7 @@ export function RoutingPage() {
         confirmText: t('routing.refresh'),
         cancelText: t('routing.unsaved_cancel'),
         variant: 'danger',
-        onConfirm: async () => resolve(await load(true)),
+        onConfirm: async () => resolve(await load(true, true)),
         onCancel: () => resolve(REFRESH_CANCELLED),
       });
     });
@@ -191,7 +205,7 @@ export function RoutingPage() {
 
   useHeaderRefresh(refresh);
 
-  const { allowNextNavigation } = useUnsavedChangesGuard({
+  useUnsavedChangesGuard({
     shouldBlock: dirty,
     dialog: {
       title: t('routing.unsaved_title'),
@@ -317,13 +331,13 @@ export function RoutingPage() {
     setSaving(true);
     try {
       const result = await routingApi.applyPlan(board, plan);
+      setBoard(boardAfterWrites(board, plan, result.applied));
       reportResult(result);
     } catch (err) {
       showNotification(getErrorMessage(err, t('common.unknown_error')), 'error');
     } finally {
       setSaving(false);
       setReviewOpen(false);
-      allowNextNavigation();
       await load();
     }
   };

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   assignPriorities,
+  boardAfterWrites,
   RoutingPriorityError,
   buildRoutingPlan,
   canStepMember,
@@ -9,6 +10,7 @@ import {
   moveMember,
   neededCredentialModels,
   parseCount,
+  rebaseDraft,
   resolveRoute,
   stepMember,
   tiersFromMembers,
@@ -384,5 +386,73 @@ describe('routing count fields', () => {
     for (const text of ['', '-1', '1.5', 'abc', '1e3', '99999999999999999999']) {
       expect(parseCount(text)).toBeNull();
     }
+  });
+});
+
+describe('carrying a draft over to a board that was read again', () => {
+  const files = (...over: Array<Partial<AuthFileItem>>): AuthFileItem[] =>
+    [
+      { name: 'a.json', type: 'codex', priority: 20, weight: 1 },
+      { name: 'b.json', type: 'codex', priority: 10, weight: 1 },
+      { name: 'c.json', type: 'codex', priority: 0, weight: 1 },
+      { name: 'd.json', type: 'codex', priority: 10, weight: 1 },
+    ].map((file, index) => ({ ...file, ...over[index] }));
+  const read = (items: AuthFileItem[], routing: Record<string, unknown> = RAW.routing) =>
+    buildRoutingBoard({ routing }, items);
+  const board = read(files());
+
+  test('keeps the changes and takes everything else from the server', () => {
+    const draft = draftFromBoard(board);
+    draft.tiers = moveMember(draft.tiers, 'cred:a.json', { kind: 'tier', tierId: 'p10' });
+    draft.weights['cred:b.json'] = [7];
+    draft.settings = { ...draft.settings, requestRetry: 9 };
+    const next = read(files({}, {}, { weight: 4, priority: -5 }), {
+      ...RAW.routing,
+      strategy: 'fill-first',
+    });
+    const plan = buildRoutingPlan(next, rebaseDraft(board, draft, next));
+    expect(plan.priorities).toEqual({ 'cred:a.json': 10 });
+    expect(plan.weights).toEqual({ 'cred:b.json': [7] });
+    expect(plan.settings).toEqual({ requestRetry: 9 });
+  });
+
+  test('has nothing left of what was written meanwhile', () => {
+    const draft = draftFromBoard(board);
+    draft.tiers = moveMember(draft.tiers, 'cred:a.json', { kind: 'tier', tierId: 'p10' });
+    draft.weights['cred:a.json'] = [7];
+    draft.settings = { ...draft.settings, requestRetry: 9 };
+    const plan = buildRoutingPlan(board, draft);
+    const saved = boardAfterWrites(board, plan, ['cred:a.json', 'settings']);
+    expect(buildRoutingPlan(saved, draft).changes).toEqual([]);
+    const half = boardAfterWrites(board, plan, ['cred:a.json']);
+    expect(buildRoutingPlan(half, draft).changes.map(({ kind }) => kind)).toEqual(['setting']);
+    expect(
+      buildRoutingPlan(half, rebaseDraft(half, draft, half)).changes.map(({ kind }) => kind)
+    ).toEqual(['setting']);
+  });
+
+  test('forgets a credential that is gone', () => {
+    const draft = draftFromBoard(board);
+    draft.tiers = moveMember(draft.tiers, 'cred:a.json', { kind: 'gap', index: 3 });
+    const next = read(files().slice(1));
+    const rebased = rebaseDraft(board, draft, next);
+    expect(buildRoutingPlan(next, rebased).changes).toEqual([]);
+  });
+
+  test('fits the moves between locked priorities that came closer', () => {
+    const runtime = (name: string, priority: number): AuthFileItem => ({
+      name,
+      type: 'gemini',
+      runtimeOnly: true,
+      priority,
+    });
+    const before = read([...files(), runtime('r1', 7), runtime('r2', 3)]);
+    const draft = draftFromBoard(before);
+    const below = draft.tiers.findIndex((tier) => tier.memberKeys.includes('cred:r2'));
+    draft.tiers = moveMember(draft.tiers, 'cred:a.json', { kind: 'gap', index: below });
+    expect(buildRoutingPlan(before, draft).priorities).toEqual({ 'cred:a.json': 5 });
+    const next = read([...files(), runtime('r1', 6), runtime('r2', 5)]);
+    const rebased = rebaseDraft(before, draft, next);
+    expect(buildRoutingPlan(next, rebased).priorities).toEqual({ 'cred:a.json': 5 });
   });
 });
