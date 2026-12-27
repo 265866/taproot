@@ -104,10 +104,7 @@ test('a failed save keeps the edit, says why, and can be sent again', async () =
   expect(page.keep().value).toBe('9');
   expect(page.unsaved()).toBe(true);
   await page.submit();
-  expect(page.sent).toEqual([
-    { backups: { dailyAt: '00:00', keep: 9 } },
-    { backups: { dailyAt: '00:00', keep: 9 } },
-  ]);
+  expect(page.sent).toEqual([{ backups: { keep: 9 } }, { backups: { keep: 9 } }]);
   await page.answer({ dailyAt: '00:00', keep: 9 });
   expect(page.unsaved()).toBe(false);
 });
@@ -130,6 +127,34 @@ test('what is typed while a save runs stays an unsaved edit', async () => {
   await page.answer({ dailyAt: '00:00', keep: 9 });
   expect(page.keep().value).toBe('7');
   expect(page.unsaved()).toBe(true);
+});
+
+test('going back to the old value while a save runs is an edit too', async () => {
+  const page = await mount({ dailyAt: '00:00', keep: 14 });
+  await page.type('9');
+  await page.submit();
+  await page.type('14');
+  await page.answer({ dailyAt: '00:00', keep: 9 });
+  expect(page.keep().value).toBe('14');
+  expect(page.unsaved()).toBe(true);
+  await page.submit();
+  expect(page.sent).toEqual([{ backups: { keep: 9 } }, { backups: { keep: 14 } }]);
+});
+
+test('says when somebody else changed what was edited here, and what they saved', async () => {
+  const page = await mount({ dailyAt: '00:00', keep: 14 });
+  const warning = () => page.container.querySelector('.pg-callout')?.textContent ?? '';
+  await page.type('9');
+  // Another field of theirs is no question, and is not written over.
+  await page.refresh({ dailyAt: '03:30', keep: 14 });
+  expect(warning()).toBe('');
+  await page.refresh({ dailyAt: '03:30', keep: 20 });
+  expect(warning()).toContain('Keep the newest: 20');
+  expect(warning()).not.toContain('03:30');
+  await page.submit();
+  expect(page.sent).toEqual([{ backups: { keep: 9 } }]);
+  await page.answer({ dailyAt: '03:30', keep: 9 });
+  expect(warning()).toBe('');
 });
 
 test('a time typed for a schedule that is off again is no unsaved change', async () => {
