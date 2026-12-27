@@ -282,3 +282,21 @@ test('the list comes also when a backup was refused before the list was here', a
   await act(async () => lists.forEach((answer) => answer({ backups: [backup] })));
   expect(byName(`Restore backup ${ID}`)).toHaveLength(1);
 });
+
+test('a list or a result without its fields is said to be unreadable', async () => {
+  const { waiting } = held('restoreBackup');
+  const first = await mount();
+  await askAndType();
+  await press(byName('Restore')[0]);
+  await act(async () => waiting[0].resolve({ restored: true }));
+  expect(status()).toBeNull();
+  expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
+    'did not say what changed'
+  );
+  await press(byName('Cancel')[0]);
+  first.leave();
+  await mount(undefined, async () => ({ backups: [{}] }));
+  expect(document.body.textContent).toContain('The answer could not be read.');
+  await mount(undefined, async () => ({}));
+  expect(document.body.textContent).toContain('The answer could not be read.');
+});

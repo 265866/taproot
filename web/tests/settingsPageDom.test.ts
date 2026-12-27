@@ -12,6 +12,7 @@ await import('@/i18n');
 const { taprootApi } = await import('@/services/api/taproot');
 const { configApi } = await import('@/services/api/config');
 const { TaprootSettingsPage } = await import('@/features/taproot-settings/TaprootSettingsPage');
+const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
 const { createApp } = await import('./helpers/withAppRouter');
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -183,4 +184,43 @@ test('a webhook somebody else replaced is not replaced unseen', async () => {
   await page.save('Alerts');
   expect(page.sent).toEqual([{ alerts: { discordWebhook: webhook } }]);
   expect(field().value).toBe('');
+});
+
+test('an answer that leaves out what the page draws is no success, and the page stays', async () => {
+  const page = await mount();
+  page.answers.push((saved) => ({ ...saved, ingest: { restartRequired: true } }));
+  await page.type(page.poll(), '72m');
+  await page.save('Quota polling');
+  expect(page.alert('Quota polling')).toContain('did not say what changed');
+  expect(page.container.textContent).not.toContain('Quota polling saved');
+  expect(page.poll().value).toBe('72m');
+});
+
+test('recording and the test alert are done only when the server says so', async () => {
+  const page = await mount();
+  const write = spyOn(configApi, 'updateRequestLog').mockResolvedValue({});
+  const alert = spyOn(taprootApi, 'testAlert').mockResolvedValue({} as never);
+  cleanups.push(() => alert.mockRestore());
+  const recording = () =>
+    page
+      .card('Request logs')
+      .querySelector<HTMLElement>('[role="switch"][aria-label="Record requests"]')!;
+  await act(async () => recording().click());
+  await page.save('Request logs');
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(page.alert('Request logs')).toContain('did not say what changed');
+  await act(async () =>
+    [...page.card('Alerts').querySelectorAll('button')]
+      .find((b) => b.textContent === 'Send test')!
+      .click()
+  );
+  expect(page.alert('Alerts')).toContain('did not say what changed');
+});
+
+test('settings that cannot be read say so instead of breaking the page', async () => {
+  const page = await mount();
+  spyOn(taprootApi, 'settings').mockResolvedValue({ requestLogs: {} } as never);
+  await act(async () => void (await triggerHeaderRefresh()));
+  expect(page.container.textContent).toContain('The answer could not be read.');
+  expect(page.keep().value).toBe('14');
 });

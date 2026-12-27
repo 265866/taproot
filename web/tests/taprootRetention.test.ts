@@ -187,10 +187,10 @@ describe('writing the recording switch', () => {
     const order: string[] = [];
     const put = spyOn(configApi, 'updateRequestLog').mockImplementation(async (enabled) => {
       order.push(`api ${enabled} store ${useConfigStore.getState().config?.requestLog}`);
-      return {};
+      return { status: 'ok' };
     });
     try {
-      await saveRecording(false);
+      await saveRecording(false, i18n.t);
       expect(put).toHaveBeenCalledWith(false);
       expect(order).toEqual(['api false store true']);
       expect(useConfigStore.getState().config?.requestLog).toBe(false);
@@ -203,7 +203,7 @@ describe('writing the recording switch', () => {
     useConfigStore.setState({ config: { requestLog: true } });
     const put = spyOn(configApi, 'updateRequestLog').mockRejectedValue(new Error('refused'));
     try {
-      await expect(saveRecording(false)).rejects.toThrow('refused');
+      await expect(saveRecording(false, i18n.t)).rejects.toThrow('refused');
       expect(useConfigStore.getState().config?.requestLog).toBe(true);
     } finally {
       put.mockRestore();

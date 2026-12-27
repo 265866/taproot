@@ -33,12 +33,46 @@ export class ChangedMeanwhile extends Error {
 const isRecord = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Whether an answer has the sections the Settings page draws. */
+/** A read whose answer is not what was asked for. */
+export const unreadable = (t: TFunction) =>
+  new Error(t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' }));
+
+type Kind = 'string' | 'number' | 'boolean';
+
+/** Whether a value is a record whose fields have these types. */
+export function hasFields(value: unknown, fields: Record<string, Kind>): boolean {
+  if (!isRecord(value)) return false;
+  const record = value as Record<string, unknown>;
+  return Object.entries(fields).every(
+    ([name, kind]) =>
+      typeof record[name] === kind && (kind !== 'number' || Number.isFinite(record[name]))
+  );
+}
+
+/** Whether an answer has everything the Settings page draws. */
 export function isSettings(answer: unknown): answer is TaprootSettings {
-  const settings = answer as Partial<TaprootSettings> | null;
+  if (!isRecord(answer)) return false;
+  const { requestLogs, backups, ingest, alerts, info } = answer as Partial<TaprootSettings>;
   return (
-    isRecord(settings) &&
-    [settings?.requestLogs, settings?.backups, settings?.ingest, settings?.info].every(isRecord)
+    hasFields(requestLogs, { maxDays: 'number', maxBytes: 'number', keepUnrouted404: 'boolean' }) &&
+    Array.isArray(requestLogs?.excludePaths) &&
+    hasFields(backups, { dailyAt: 'string', keep: 'number' }) &&
+    hasFields(ingest, {
+      pollInterval: 'string',
+      activePollInterval: 'string',
+      restartRequired: 'boolean',
+    }) &&
+    // An older server has no alerts.
+    (alerts === undefined ||
+      alerts === null ||
+      hasFields(alerts, {
+        enabled: 'boolean',
+        webhookSet: 'boolean',
+        webhookHint: 'string',
+        webhookInvalid: 'boolean',
+        active: 'boolean',
+      })) &&
+    hasFields(info, { version: 'string', dataDir: 'string', configPath: 'string' })
   );
 }
 

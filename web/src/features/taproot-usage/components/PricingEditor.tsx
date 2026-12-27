@@ -15,7 +15,8 @@ import {
   TextField,
   type TableColumn,
 } from 'pergola';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
+import { UnclearAnswer, unreadable } from '@/features/taproot-settings/answers';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useNotificationStore } from '@/stores';
 import { taprootApi, type Price } from '@/services/api/taproot';
@@ -24,6 +25,7 @@ import {
   PRICE_FIELDS,
   draftsChanged,
   draftsToPrices,
+  isPriceList,
   matchPrice,
   toDrafts,
   validateDrafts,
@@ -76,8 +78,12 @@ const coverageKey = (row: CoverageRow) => row.model;
 export function PricingEditor({ models, onSaved }: Props) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((s) => s.showNotification);
-  const showConfirmation = useNotificationStore((s) => s.showConfirmation);
-  const query = useTaprootQuery('prices', () => taprootApi.prices());
+  const showConfirmation = usePageConfirmation();
+  const query = useTaprootQuery('prices', async () => {
+    const answer = await taprootApi.prices();
+    if (!isPriceList(answer?.prices)) throw unreadable(t);
+    return answer;
+  });
   const [saved, setSaved] = useState<Price[] | null>(null);
   const [drafts, setDrafts] = useState<PriceDraft[]>([]);
   const latest = useRef(drafts);
@@ -141,7 +147,7 @@ export function PricingEditor({ models, onSaved }: Props) {
     setSaving(true);
     try {
       const result = await taprootApi.putPrices(draftsToPrices(drafts));
-      if (!Array.isArray(result?.prices)) throw new UnclearAnswer(t);
+      if (!isPriceList(result?.prices)) throw new UnclearAnswer(t);
       setSaved(result.prices);
       // What was typed while the save ran stays an unsaved change.
       if (latest.current === drafts) setDrafts(toDrafts(result.prices));
@@ -165,7 +171,7 @@ export function PricingEditor({ models, onSaved }: Props) {
       resetPricesConfirmation(t, {
         reset: async () => {
           const result = await taprootApi.resetPrices();
-          if (!Array.isArray(result?.prices)) throw new UnclearAnswer(t);
+          if (!isPriceList(result?.prices)) throw new UnclearAnswer(t);
           return result;
         },
         onReset: (prices) => {

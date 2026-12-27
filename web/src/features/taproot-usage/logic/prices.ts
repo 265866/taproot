@@ -9,6 +9,18 @@ export const PRICE_FIELDS = [
 ] as const;
 export type PriceField = (typeof PRICE_FIELDS)[number];
 
+/** Whether an answer's prices can be edited: the save writes the whole table from them. */
+export function isPriceList(value: unknown): value is Price[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row: Partial<Price> | null) =>
+        typeof row?.modelPattern === 'string' &&
+        PRICE_FIELDS.every((field) => Number.isFinite(row[field]))
+    )
+  );
+}
+
 /** One editable row. Numbers stay strings while typing so `1.` and `` are representable. */
 export interface PriceDraft {
   /** Client-only row identity; patterns can be renamed. */

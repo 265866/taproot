@@ -34,12 +34,15 @@ import {
   type TableColumn,
   type TableGroup,
   type TableRowState,
+  type TextFieldProps,
 } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { readAccessFocus } from '@/router/deepLinks';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
+import { UnclearAnswer, hasFields } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
-import { useEmailMask } from '@/hooks/useEmailMask';
+import { MaskedValueChip } from '@/components/common/MaskedValueChip';
+import { useMaskableField } from '@/features/taproot-logs/hooks/useMaskableField';
+import { useEmailMask, useHidesValue } from '@/hooks/useEmailMask';
 import {
   REFRESH_CANCELLED,
   REFRESH_OK,
@@ -206,7 +209,14 @@ export function TaprootAccessPage() {
   const put = async (access: NonNullable<TaprootSettingsUpdate['access']>) => {
     const saved = await taprootApi.putSettings({ access });
     const lists = saved?.access;
-    if (!Array.isArray(lists?.devices) || !Array.isArray(lists.addresses)) {
+    if (
+      !Array.isArray(lists?.devices) ||
+      !lists.devices.every((d) =>
+        hasFields(d, { id: 'string', proxy: 'boolean', admin: 'boolean' })
+      ) ||
+      !Array.isArray(lists.addresses) ||
+      !lists.addresses.every((a) => hasFields(a, { cidr: 'string', note: 'string' }))
+    ) {
       throw new UnclearAnswer(t);
     }
     return lists;
@@ -356,16 +366,7 @@ export function TaprootAccessPage() {
     <Page
       {...frame}
       heading={t('taproot_access.title')}
-      headerEnd={
-        data ? (
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            label={t('taproot_access.search_label')}
-            placeholder={t('taproot_access.search_placeholder')}
-          />
-        ) : undefined
-      }
+      headerEnd={data ? <DeviceSearch query={query} onChange={setQuery} /> : undefined}
     >
       {loadError && (
         <Callout tone="danger">
@@ -402,6 +403,83 @@ export function TaprootAccessPage() {
         />
       )}
     </Page>
+  );
+}
+
+/** The page's search, which gives way to its masked text while emails are hidden. */
+function DeviceSearch({ query, onChange }: { query: string; onChange: (query: string) => void }) {
+  const { t } = useTranslation();
+  const field = useMaskableField(query);
+  const input = useRef<HTMLInputElement>(null);
+  const label = t('taproot_access.search_label');
+  const { masked, autoFocus } = field;
+  useEffect(() => {
+    if (!masked && autoFocus) input.current?.focus();
+  }, [masked, autoFocus]);
+  if (masked) {
+    return (
+      <MaskedValueChip
+        value={query}
+        label={label}
+        onClear={field.clearToInput(() => onChange(''))}
+      />
+    );
+  }
+  return (
+    <div {...field.fieldProps}>
+      <SearchField
+        ref={input}
+        value={query}
+        onChange={onChange}
+        label={label}
+        placeholder={t('taproot_access.search_placeholder')}
+      />
+    </div>
+  );
+}
+
+/**
+ * A field that may hold an email. While emails are hidden it shows it masked and cannot be edited,
+ * except while it is being typed.
+ */
+function MaskedTextField({
+  value,
+  onValueChange,
+  onBlur,
+  'aria-describedby': describedBy,
+  ...props
+}: Omit<TextFieldProps, 'value' | 'onValueChange'> & {
+  value: string;
+  onValueChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  const hintId = useId();
+  const [typing, setTyping] = useState(false);
+  const hidden = useHidesValue(value) && !typing;
+  return (
+    <>
+      <TextField
+        {...props}
+        value={hidden ? mask(value) : value}
+        readOnly={hidden}
+        aria-describedby={hidden ? hintId : describedBy}
+        onValueChange={(next) => {
+          if (hidden) return;
+          setTyping(true);
+          onValueChange(next);
+        }}
+        onBlur={(event) => {
+          setTyping(false);
+          onBlur?.(event);
+        }}
+      />
+      {hidden && (
+        <span id={hintId} className={styles.note}>
+          {t('common.email_hidden_field')}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -481,7 +559,7 @@ export function AccessView({
     unfolded || searching || layout.folded.some((d) => openQuestions(d, draft).length > 0);
   const nothingMatches =
     searching && layout.sections.length === 0 && layout.folded.length === 0 && !layout.removed;
-  const noMatch = nothingMatches ? t('taproot_access.no_match', { query: query.trim() }) : '';
+  const noMatch = nothingMatches ? mask(t('taproot_access.no_match', { query: query.trim() })) : '';
   const columns = useAccessColumns(setDraft, data.addresses);
 
   const deviceRow = (device: AccessDevice): AccessRow => ({
@@ -798,7 +876,7 @@ function RequestRow({
       detail={
         <MetaRow>
           {facts.map((fact) => (
-            <span key={fact}>{fact}</span>
+            <span key={fact}>{mask(fact)}</span>
           ))}
         </MetaRow>
       }
@@ -839,7 +917,7 @@ function RequestRow({
             onSubmit={(event) => void submit(event)}
           >
             <span className={styles.field}>
-              <TextField
+              <MaskedTextField
                 ref={fieldRef}
                 size="sm"
                 value={form.name}
@@ -955,7 +1033,7 @@ function DeviceCell({ row, setDraft }: { row: DeviceRow; setDraft: SetDraft }) {
   const { mask } = useEmailMask();
   const { device, label } = row;
   const name = mask(nameText(deviceName({ ...device, label }), t));
-  const title = nameTitle({ ...device, label });
+  const title = mask(nameTitle({ ...device, label }));
   const badges = (
     <>
       {row.own && <Badge outline>{t('taproot_access.this_device')}</Badge>}
@@ -1201,7 +1279,7 @@ function useAccessColumns(setDraft: SetDraft, saved: AddressGrant[]): TableColum
           return (
             <span className={styles.name}>
               {row.address.cidr}
-              {row.address.note && <span className={styles.note}>{row.address.note}</span>}
+              {row.address.note && <span className={styles.note}>{mask(row.address.note)}</span>}
             </span>
           );
         },
@@ -1355,7 +1433,7 @@ function NameEditor({
   if (value !== null) {
     return (
       <span className={styles.edit}>
-        <TextField
+        <MaskedTextField
           ref={field}
           size="sm"
           value={value}
@@ -1365,7 +1443,7 @@ function NameEditor({
           }}
           onKeyDown={onKeyDown}
           onBlur={() => commit(false)}
-          placeholder={tailscaleName}
+          placeholder={mask(tailscaleName)}
           aria-label={t('taproot_access.name_for', { name })}
           invalid={error !== ''}
           aria-describedby={error ? errorId : undefined}
@@ -1459,7 +1537,7 @@ function AddAddress({
         />
       </span>
       <span className={styles.field}>
-        <TextField
+        <MaskedTextField
           size="sm"
           value={note}
           onValueChange={setNote}

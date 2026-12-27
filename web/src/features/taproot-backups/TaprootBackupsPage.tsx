@@ -29,7 +29,7 @@ import {
   useHeaderRefresh,
 } from '@/hooks/useHeaderRefresh';
 import { formatBytes } from '@/features/taproot-logs/model/format';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
+import { UnclearAnswer, isSettings, unreadable } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { ROUTES } from '@/router/routes';
 import {
@@ -45,6 +45,8 @@ import { useBackupRuns, type RestoreDone, type RestoreRun } from './backupRuns';
 import {
   RESTART_PROBE_MS,
   confirmationMatches,
+  isBackupList,
+  isRestoreResult,
   isRestartWatchFinished,
   lockedOutKey,
   restartProbeFailure,
@@ -107,16 +109,21 @@ export function TaprootBackupsPage() {
     ]);
     if (!isCurrent()) return REFRESH_CANCELLED;
     // The schedule line is informational; the list still works without it.
-    if (schedule.status === 'fulfilled') setSettings(schedule.value);
+    if (schedule.status === 'fulfilled' && isSettings(schedule.value)) setSettings(schedule.value);
     if (list.status === 'rejected') {
       setError(getErrorMessage(list.reason));
       return refreshFailed(list.reason);
+    }
+    if (!isBackupList(list.value?.backups)) {
+      const error = unreadable(t);
+      setError(error.message);
+      return refreshFailed(error);
     }
     listed.current = true;
     setBackups(list.value.backups);
     setError('');
     return REFRESH_OK;
-  }, [loads]);
+  }, [loads, t]);
 
   useEffect(() => {
     void load();
@@ -400,7 +407,7 @@ function RestoreDialog({
     onStart();
     try {
       const result = await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked });
-      if (result?.restored !== true) throw new UnclearAnswer(t);
+      if (!isRestoreResult(result)) throw new UnclearAnswer(t);
       const restarts = result.restart === 'scheduled';
       useBackupRuns.setState(({ ended }) => ({
         restore: null,

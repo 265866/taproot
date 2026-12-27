@@ -6,7 +6,7 @@ import { taprootApi, type TaprootSettingsUpdate } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
 import { alertsForm, alertsUpdate, type AlertsSettings } from './model/alertsForm';
-import { ChangedMeanwhile } from './answers';
+import { ChangedMeanwhile, UnclearAnswer } from './answers';
 import { SectionCard } from './SectionCard';
 import { useDraft, useUnsavedSection } from './useDraft';
 import { useLeftPage } from './useLeftPage';
@@ -105,7 +105,8 @@ export function AlertsSection({
 
   const sendTest = () =>
     void run('test', async () => {
-      await taprootApi.testAlert();
+      const answer = await taprootApi.testAlert();
+      if (answer?.sent !== true) throw new UnclearAnswer(t);
       showNotification(t('taproot_settings.alerts.test_sent'), 'success');
     });
 

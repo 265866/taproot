@@ -312,3 +312,56 @@ test('an answer without the grant, or without what it did, is no success', async
   expect(text()).not.toContain('Request denied');
   expect(text()).not.toContain('Access allowed');
 });
+
+test('emails in names, notes and the search stay hidden, and are sent as they are', async () => {
+  const EMAIL = 'dana@example.com';
+  const server = serve({
+    ...twoRequests,
+    requests: [{ ...danaRequest, name: `Laptop of ${EMAIL}`, client: EMAIL }],
+    addresses: [{ cidr: '192.0.2.20/32', note: `For ${EMAIL}` }],
+    devices: data.devices.map((d) => (d.id === 'nBOBCNTRL' ? { ...d, label: EMAIL } : d)),
+  });
+  const { container } = await mount();
+  const shows = () =>
+    [container.innerHTML, ...[...container.querySelectorAll('input')].map(({ value }) => value)]
+      .join(' ')
+      .includes(EMAIL);
+  const field = (label: string) =>
+    container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const type = (input: HTMLInputElement, value: string) =>
+    act(async () => {
+      const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+      set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  expect(shows()).toBe(false);
+  await act(async () =>
+    [...container.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-label')?.startsWith('Allow Laptop'))!
+      .click()
+  );
+  expect(field('Name').readOnly).toBe(true);
+  expect(
+    document.getElementById(field('Name').getAttribute('aria-describedby')!)!.textContent
+  ).toBe('This value holds an email. Turn on Show emails in the sidebar to edit it.');
+  await act(async () =>
+    [...container.querySelectorAll('button')]
+      .find((b) => b.getAttribute('aria-label')?.startsWith('Rename d'))!
+      .click()
+  );
+  expect(shows()).toBe(false);
+  await act(async () => field('Name').closest('form')!.requestSubmit());
+  expect(server.sent[0].device?.label).toBe(`Laptop of ${EMAIL}`);
+  // What is typed can be read while it is typed, and no longer.
+  const search = field('Search devices');
+  await act(async () => search.focus());
+  await type(search, 'nobody@example.com');
+  expect(field('Search devices').value).toBe('nobody@example.com');
+  expect(container.querySelector('.visually-hidden[role="status"]')!.textContent).toMatch(
+    /^No device matches “n.*•••/
+  );
+  await act(async () => search.blur());
+  expect(field('Search devices')).toBeNull();
+  await press('Clear Search devices');
+  expect(document.activeElement).toBe(field('Search devices'));
+});

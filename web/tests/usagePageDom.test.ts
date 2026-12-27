@@ -55,8 +55,10 @@ const price = {
 
 const other = { ...price, modelPattern: 'claude-haiku-*' };
 
-async function mount(path: string) {
-  const prices = spyOn(taprootApi, 'prices').mockResolvedValue({ prices: [price, other] });
+async function mount(
+  path: string,
+  prices = spyOn(taprootApi, 'prices').mockResolvedValue({ prices: [price, other] })
+) {
   const spies = [
     prices,
     spyOn(taprootApi, 'accounts').mockResolvedValue({ accounts: [] }),
@@ -150,4 +152,24 @@ test('a phone gets the menu of views and the options, a desktop the tabs', async
   expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5);
   expect(container.querySelector('[role="tabpanel"]')!.getAttribute('aria-label')).toBe('Pricing');
   expect(labels().filter((label) => label.startsWith('Options'))).toHaveLength(0);
+});
+
+test('prices without their fields are neither edited nor taken for saved', async () => {
+  width(false);
+  const { container, prices } = await mount('/usage?tab=pricing');
+  const puts = spyOn(taprootApi, 'putPrices').mockResolvedValue({ prices: [{}] } as never);
+  cleanups.push(() => puts.mockRestore());
+  await type(field('claude-opus-* Input'), '3.25');
+  await act(async () =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === 'Save prices')!.click()
+  );
+  expect(puts).toHaveBeenCalledTimes(1);
+  expect(document.body.textContent).toContain('did not say what changed');
+  expect(field('claude-opus-* Input').value).toBe('3.25');
+  cleanups.splice(0).forEach((cleanup) => cleanup());
+  prices.mockRestore();
+  const read = spyOn(taprootApi, 'prices').mockResolvedValue({ prices: [{}] } as never);
+  const second = await mount('/usage?tab=pricing', read);
+  expect(second.container.textContent).toContain('The answer could not be read.');
+  read.mockRestore();
 });

@@ -62,7 +62,7 @@ import {
   type RetentionForm,
   type Validation,
 } from './model/settingsForm';
-import { ChangedMeanwhile, UnclearAnswer, isAsShown, isSettings } from './answers';
+import { ChangedMeanwhile, UnclearAnswer, isAsShown, isSettings, unreadable } from './answers';
 import { SectionCard } from './SectionCard';
 import { UnsavedSections, useDraft, useUnsavedSection, type Draft } from './useDraft';
 import { useLeftPage } from './useLeftPage';
@@ -114,9 +114,7 @@ export function TaprootSettingsPage() {
       ]);
       if (!isCurrent()) return REFRESH_CANCELLED;
       if (!isSettings(next)) {
-        throw new Error(
-          t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' })
-        );
+        throw unreadable(t);
       }
       change(next);
       setMe(who);
@@ -153,9 +151,7 @@ export function TaprootSettingsPage() {
       loads.invalidate();
       const now = await taprootApi.settings();
       if (!isSettings(now)) {
-        throw new Error(
-          t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' })
-        );
+        throw unreadable(t);
       }
       if (latest.current && !isAsShown(now, latest.current, update)) {
         applySettings(now, update);
@@ -227,7 +223,7 @@ export function TaprootSettingsPage() {
               diskBytes={diskBytes}
               putSettings={putSettings}
               applySettings={applySettings}
-              saveRecording={saveRecording}
+              saveRecording={(enabled) => saveRecording(enabled, t)}
             />
             <BackupsSection settings={settings.backups} zone={settings.info} save={save} />
             <IngestSection settings={settings.ingest} save={save} />
