@@ -41,16 +41,6 @@
   }
 }
 
-/** Text for screen readers only. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* A button that looks like a link is as tall as its text in Pergola. A finger gets 44px, and nothing moves. */
 @media (pointer: coarse) {
   .pg-button[data-variant='link'] {

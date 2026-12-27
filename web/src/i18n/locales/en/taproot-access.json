@@ -108,6 +108,9 @@
     "address_apply": "Add it again",
     "address_drop": "Leave it out",
     "gone_loses": "Loses {{permissions}} when you save",
-    "stale": "It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them."
+    "stale": "It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them.",
+    "held_one": "1 of your changes waits until it can be read.",
+    "held_other": "{{count}} of your changes wait until it can be read.",
+    "turned_off_too": "Somebody else turned off {{permission}} meanwhile. It is still off."
   }
 }

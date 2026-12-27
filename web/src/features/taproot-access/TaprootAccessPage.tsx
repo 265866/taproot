@@ -112,9 +112,6 @@ import {
 } from './model/accessState';
 import styles from './TaprootAccessPage.module.scss';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 type Translate = ReturnType<typeof useTranslation>['t'];
 type SetDraft = (update: (draft: AccessDraft) => AccessDraft) => void;
 
@@ -195,10 +192,7 @@ export function TaprootAccessPage() {
     },
   });
 
-  const staleReason = t('taproot_access.stale', {
-    defaultValue:
-      'It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them.',
-  });
+  const staleReason = t('taproot_access.stale');
 
   /** Sends an access section. The answer has to carry the lists it stored, and their version. */
   const put = async (access: NonNullable<TaprootSettingsUpdate['access']>) => {
@@ -233,10 +227,7 @@ export function TaprootAccessPage() {
       if (failure !== 'refused') await reload();
       fail(
         failure === 'outdated'
-          ? t('taproot_access.errors.access_changed_decide', {
-              defaultValue:
-                'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
-            })
+          ? t('taproot_access.errors.access_changed_decide')
           : getErrorMessage(err)
       );
     }
@@ -313,7 +304,7 @@ export function TaprootAccessPage() {
       )}
       {loading && (
         <>
-          <span className="visually-hidden" role="status">
+          <span className="pg-sr-only" role="status">
             {t('taproot_access.loading')}
           </span>
           <Section aria-label={t('taproot_access.title')} loading />
@@ -447,7 +438,6 @@ export function AccessView({
     const loses = [proxy && t('taproot_access.proxy'), admin && t('taproot_access.admin')];
     if (proxy || admin) {
       return t('taproot_access.gone_loses', {
-        defaultValue: 'Loses {{permissions}} when you save',
         permissions: loses.filter(Boolean).join(', '),
       });
     }
@@ -533,8 +523,6 @@ export function AccessView({
           {mask(t('taproot_access.tailnet_error', { message: data.tailnetError }))}
           {held > 0 &&
             ` ${t('taproot_access.held', {
-              defaultValue_one: '1 of your changes waits until it can be read.',
-              defaultValue_other: '{{count}} of your changes wait until it can be read.',
               count: held,
             })}`}
         </Callout>
@@ -559,16 +547,12 @@ export function AccessView({
         </Section>
       )}
 
-      <span className="visually-hidden" role="status">
+      <span className="pg-sr-only" role="status">
         {noMatch}
       </span>
       {questions > 0 && (
         <Callout tone="warning" announce="soon">
           {t('taproot_access.questions', {
-            defaultValue_one:
-              '1 of your changes waits for you, because the device changed on the server after you made it. Decide in its row. Saving leaves it out until then.',
-            defaultValue_other:
-              '{{count}} of your changes wait for you, because the devices changed on the server after you made them. Decide in their rows. Saving leaves them out until then.',
             count: questions,
           })}
         </Callout>
@@ -847,7 +831,7 @@ const LOCK_NOTES: Record<NonNullable<SwitchLock>, string> = {
 const lockedBy = (lock: SwitchLock, t: Translate) =>
   lock && {
     lockedReason: t(`taproot_access.${LOCK_NOTES[lock]}`),
-    description: <span className="visually-hidden">{t(`taproot_access.lock_reason.${lock}`)}</span>,
+    description: <span className="pg-sr-only">{t(`taproot_access.lock_reason.${lock}`)}</span>,
   };
 
 const OS_NAMES: Record<string, string> = {
@@ -955,12 +939,11 @@ function DeviceQuestion({
     return (
       <Question
         text={t('taproot_access.label_changed', {
-          defaultValue: 'Somebody else renamed it to “{{now}}” after you typed “{{mine}}”.',
           now,
           mine,
         })}
-        yes={t('taproot_access.label_apply', { defaultValue: 'Rename to “{{mine}}”', mine })}
-        no={t('taproot_access.label_drop', { defaultValue: 'Keep “{{now}}”', now })}
+        yes={t('taproot_access.label_apply', { mine })}
+        no={t('taproot_access.label_drop', { now })}
         name={name}
         onYes={answer(true)}
         onNo={answer(false)}
@@ -975,28 +958,22 @@ function DeviceQuestion({
   const text =
     edit?.asks === 'unclear'
       ? t('taproot_access.grant_unsure', {
-          defaultValue: 'The last save had no clear answer. {{permission}} is off now.',
           ...values,
         })
       : !others
         ? t('taproot_access.turned_off_too', {
-            defaultValue: 'Somebody else turned off {{permission}} meanwhile. It is still off.',
             ...values,
           })
         : t(device[other] ? 'taproot_access.other_turned_on' : 'taproot_access.other_turned_off', {
-            defaultValue: device[other]
-              ? 'Somebody else turned on {{other}} after you turned on {{permission}}. {{permission}} is still off.'
-              : 'Somebody else turned off {{other}} after you turned on {{permission}}. {{permission}} is still off.',
             ...values,
           });
   return (
     <Question
       text={text}
       yes={t('taproot_access.grant_apply', {
-        defaultValue: 'Turn on {{permission}}',
         ...values,
       })}
-      no={t('taproot_access.grant_drop', { defaultValue: 'Leave it off' })}
+      no={t('taproot_access.grant_drop')}
       name={name}
       about={t(`taproot_access.${field}_label`, { name })}
       onYes={answer(true)}
@@ -1015,12 +992,9 @@ function AddressQuestion({
   const { t } = useTranslation();
   return (
     <Question
-      text={t('taproot_access.address_unsure', {
-        defaultValue:
-          'Something changed while this address was being saved. It is not on the list now.',
-      })}
-      yes={t('taproot_access.address_apply', { defaultValue: 'Add it again' })}
-      no={t('taproot_access.address_drop', { defaultValue: 'Leave it out' })}
+      text={t('taproot_access.address_unsure')}
+      yes={t('taproot_access.address_apply')}
+      no={t('taproot_access.address_drop')}
       name={address.cidr}
       onYes={() => toggle(address, true)}
       onNo={() => toggle(address, false)}
