@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Callout,
   EmptyState,
   ErrorState,
   IconArrowLeft,
@@ -25,6 +26,7 @@ import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/router/routes';
 import { useAuthStore, useNotificationStore } from '@/stores';
+import { writeExclusions } from '@/features/authFiles/writeRules';
 import { authFilesApi } from '@/services/api';
 import { buildOAuthProviderOptions, normalizeProviderKey } from '@/features/authFiles/constants';
 import {
@@ -70,6 +72,8 @@ export function AuthFilesOAuthExcludedEditPage() {
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<'unsupported' | null>(null);
   const [saving, setSaving] = useState(false);
+  /** What somebody else has saved for a provider since this page read it. */
+  const [changed, setChanged] = useState<{ provider: string; now: string[] } | null>(null);
 
   useEffect(() => {
     setProvider(providerFromParams);
@@ -106,6 +110,7 @@ export function AuthFilesOAuthExcludedEditPage() {
     () => getStringSetSignature(effectiveRules),
     [effectiveRules]
   );
+  const theirs = changed?.provider === resolvedProviderKey ? changed.now : null;
   const contentDirty = baselineModelsSignature !== effectiveRulesSignature;
   const candidates = useMemo(
     () => modelsList.map((model) => ({ id: model.id, displayName: model.display_name })),
@@ -322,13 +327,20 @@ export function AuthFilesOAuthExcludedEditPage() {
       return;
     }
 
-    const models = effectiveRules;
     setSaving(true);
     try {
-      if (models.length) {
-        await authFilesApi.saveOauthExcludedModels(normalizedProvider, models);
-      } else if (isEditing) {
-        await authFilesApi.deleteOauthExcludedEntry(normalizedProvider);
+      const outcome = await writeExclusions(
+        normalizedProvider,
+        theirs ?? excluded[normalizedProvider] ?? [],
+        effectiveRules
+      );
+      if (outcome.status === 'changed') {
+        setChanged({ provider: normalizedProvider, now: outcome.now });
+        showNotification(t('taproot_settings.changed_meanwhile'), 'warning');
+        return;
+      }
+      if (outcome.status === 'unconfirmed') {
+        throw new Error(t('auth_files.save_unconfirmed'));
       }
       showNotification(t('oauth_excluded.save_success'), 'success');
       leaveAfterSave(handleBack);
@@ -339,7 +351,7 @@ export function AuthFilesOAuthExcludedEditPage() {
       setSaving(false);
       notifyOAuthRulesChanged();
     }
-  }, [effectiveRules, handleBack, isEditing, leaveAfterSave, provider, showNotification, t]);
+  }, [effectiveRules, excluded, handleBack, leaveAfterSave, provider, showNotification, t, theirs]);
 
   const canSave =
     !disableControls &&
@@ -407,6 +419,12 @@ export function AuthFilesOAuthExcludedEditPage() {
               disabled={disableControls || saving}
               translationPrefix="oauth_excluded"
             />
+
+            {theirs && (
+              <Callout tone="warning" announce="soon">
+                {t('taproot_settings.changed_by_others', { values: theirs.join(', ') || '—' })}
+              </Callout>
+            )}
 
             <Section
               title={<span id={MODELS_LABEL_ID}>{t('oauth_excluded.models_label')}</span>}

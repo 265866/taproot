@@ -12,6 +12,14 @@ import type { AuthFileItem, OAuthModelAliasEntry } from '@/types';
 import { MaskedTrans } from '@/features/authFiles/components/MaskedTrans';
 import type { AuthFileModelItem, OAuthConfigLoadError } from '@/features/authFiles/constants';
 import { normalizeProviderKey } from '@/features/authFiles/constants';
+import { isRefusal } from '@/features/authFiles/answers';
+import { useNotSent } from '@/features/authFiles/hooks/useAccountCheck';
+import {
+  aliasesKey,
+  writeAliases,
+  writeExclusions,
+  type RuleOutcome,
+} from '@/features/authFiles/writeRules';
 import {
   ModelAliasConflictError,
   linkModelAlias,
@@ -54,6 +62,7 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
   const { viewMode, files } = options;
   const { t } = useTranslation();
   const { showNotification, showConfirmation } = useNotificationStore();
+  const { notifyChanged } = useNotSent();
 
   const [excluded, setExcluded] = useState<Record<string, string[]>>({});
   const [excludedError, setExcludedError] = useState<OAuthConfigLoadError>('loading');
@@ -212,6 +221,16 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
     showNotification(t('notification.refresh_failed'), 'error');
   }, [showNotification, t]);
 
+  /** How deleting a provider's rules went. The page shows what is there now. */
+  const showDeleted = useCallback(
+    (status: RuleOutcome<unknown>['status'], name: string, successKey: string) => {
+      if (status === 'saved') showNotification(t(successKey), 'success');
+      else if (status === 'changed') notifyChanged(name);
+      else showNotification(t('auth_files.unconfirmed'), 'warning');
+    },
+    [notifyChanged, showNotification, t]
+  );
+
   const deleteExcluded = useCallback(
     (provider: string) => {
       const providerLabel = provider.trim() || provider;
@@ -231,34 +250,17 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
             return;
           }
           try {
-            await authFilesApi.deleteOauthExcludedEntry(providerKey);
+            const outcome = await writeExclusions(providerKey, excluded[providerKey] ?? [], []);
             await loadExcluded();
-            showNotification(t('oauth_excluded.delete_success'), 'success');
+            showDeleted(outcome.status, providerLabel, 'oauth_excluded.delete_success');
           } catch (err: unknown) {
-            try {
-              const current = await authFilesApi.getOauthExcludedModels();
-              const next: Record<string, string[]> = {};
-              Object.entries(current).forEach(([key, models]) => {
-                if (normalizeProviderKey(key) === providerKey) return;
-                next[key] = models;
-              });
-              await authFilesApi.replaceOauthExcludedModels(next);
-              await loadExcluded();
-              showNotification(t('oauth_excluded.delete_success'), 'success');
-            } catch (fallbackErr: unknown) {
-              const errorMessage =
-                fallbackErr instanceof Error
-                  ? fallbackErr.message
-                  : err instanceof Error
-                    ? err.message
-                    : '';
-              showNotification(`${t('oauth_excluded.delete_failed')}: ${errorMessage}`, 'error');
-            }
+            const errorMessage = err instanceof Error ? err.message : '';
+            showNotification(`${t('oauth_excluded.delete_failed')}: ${errorMessage}`, 'error');
           }
         },
       });
     },
-    [loadExcluded, showConfirmation, showLoadRequired, showNotification, t]
+    [excluded, loadExcluded, showConfirmation, showDeleted, showLoadRequired, showNotification, t]
   );
 
   const deleteModelAlias = useCallback(
@@ -274,9 +276,10 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
             return;
           }
           try {
-            await authFilesApi.deleteOauthModelAlias(provider);
+            const providerKey = normalizeProviderKey(provider);
+            const outcome = await writeAliases(providerKey, modelAlias[providerKey] ?? [], []);
             await loadModelAlias();
-            showNotification(t('oauth_model_alias.delete_success'), 'success');
+            showDeleted(outcome.status, provider, 'oauth_model_alias.delete_success');
           } catch (err: unknown) {
             const errorMessage = err instanceof Error ? err.message : '';
             showNotification(`${t('oauth_model_alias.delete_failed')}: ${errorMessage}`, 'error');
@@ -284,7 +287,15 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
         },
       });
     },
-    [loadModelAlias, showConfirmation, showLoadRequired, showNotification, t]
+    [
+      loadModelAlias,
+      modelAlias,
+      showConfirmation,
+      showDeleted,
+      showLoadRequired,
+      showNotification,
+      t,
+    ]
   );
 
   const showAliasWriteError = useCallback(
@@ -302,6 +313,26 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
     [showNotification, t]
   );
 
+  /** Changes the aliases as the server has them. Resolves to whether they are there, or null when nothing was to do. */
+  const mutateAliases = useCallback(
+    async (
+      provider: string,
+      mutate: (current: OAuthModelAliasEntry[]) => OAuthModelAliasEntry[] | null
+    ): Promise<boolean | null> => {
+      let wanted: OAuthModelAliasEntry[] | null = null;
+      try {
+        await authFilesApi.updateOauthModelAlias(provider, (current) => (wanted = mutate(current)));
+      } catch (error: unknown) {
+        // The change itself is impossible, or the server refused it.
+        if (wanted === null || isRefusal(error)) throw error;
+      }
+      if (wanted === null) return null;
+      const after = await authFilesApi.getOauthModelAlias().catch(() => null);
+      return after !== null && aliasesKey(after[provider] ?? []) === aliasesKey(wanted);
+    },
+    []
+  );
+
   // Every diagram edit is a mutation applied to the server's copy inside the write queue, so
   // two quick edits, or an edit from another tab, are not overwritten by a stale snapshot.
   const writeProviderAliases = useCallback(
@@ -310,16 +341,16 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
       mutate: (current: OAuthModelAliasEntry[]) => OAuthModelAliasEntry[] | null
     ) => {
       try {
-        if (await authFilesApi.updateOauthModelAlias(provider, mutate)) {
-          showNotification(t('oauth_model_alias.save_success'), 'success');
-        }
+        const isThere = await mutateAliases(provider, mutate);
+        if (isThere) showNotification(t('oauth_model_alias.save_success'), 'success');
+        else if (isThere === false) showNotification(t('auth_files.unconfirmed'), 'warning');
       } catch (err: unknown) {
         showAliasWriteError(err, provider, 'oauth_model_alias.save_failed');
       } finally {
         await loadModelAlias();
       }
     },
-    [loadModelAlias, showAliasWriteError, showNotification, t]
+    [loadModelAlias, mutateAliases, showAliasWriteError, showNotification, t]
   );
 
   const writeAliasAcrossProviders = useCallback(
@@ -336,18 +367,22 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
       if (providers.length === 0) return;
 
       const results = await Promise.allSettled(
-        providers.map((provider) => authFilesApi.updateOauthModelAlias(provider, mutate))
+        providers.map((provider) => mutateAliases(provider, mutate))
       );
       await loadModelAlias();
       const failureIndex = results.findIndex((result) => result.status === 'rejected');
       if (failureIndex >= 0) {
         const failure = results[failureIndex] as PromiseRejectedResult;
         showAliasWriteError(failure.reason, providers[failureIndex], messages.failed);
+      } else if (
+        results.some((result) => result.status === 'fulfilled' && result.value === false)
+      ) {
+        showNotification(t('auth_files.unconfirmed'), 'warning');
       } else {
         showNotification(t(messages.success), 'success');
       }
     },
-    [loadModelAlias, modelAlias, showAliasWriteError, showNotification, t]
+    [loadModelAlias, modelAlias, mutateAliases, showAliasWriteError, showNotification, t]
   );
 
   const handleMappingUpdate = useCallback(
