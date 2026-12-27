@@ -95,10 +95,12 @@ function serve(start: AccessDevices) {
   };
   /** Runs once, right after the next read of the lists. */
   let afterRead: (() => void) | null = null;
+  let slowRead: Promise<void> | null = null;
   const read = async () => {
     const answer = structuredClone(lists);
     afterRead?.();
     afterRead = null;
+    await slowRead;
     return answer;
   };
   const spies = [
@@ -124,6 +126,11 @@ function serve(start: AccessDevices) {
     afterNextRead: (run: () => void) => (afterRead = run),
     loseNext: () => (lost = true),
     spoilNextAnswer: (run: NonNullable<typeof spoil>) => (spoil = run),
+    holdReads: () => {
+      let release = () => {};
+      slowRead = new Promise((resolve) => (release = resolve));
+      return () => settled(() => release());
+    },
     holdAnswers: () => {
       let release = () => {};
       hold = new Promise((resolve) => (release = resolve));
@@ -493,4 +500,33 @@ test('an email in the search is not read out', async () => {
   });
   expect(container.textContent).toContain('No device matches');
   expect(container.textContent).not.toContain('nobody@example.com');
+});
+
+test('a save with Forget sends what was unsaved as it was pressed, and later edits wait', async () => {
+  const server = serve(data);
+  await mount();
+  await press('Forget old-laptop');
+  await press('Proxy for bob-laptop');
+  const answer = server.holdReads();
+  await press('Save');
+  // The page looks whether the laptop is still gone, and meanwhile somebody goes on.
+  await press('Admin for alice-work-laptop');
+  await press('Proxy for ci-runner');
+  expect(server.sent).toEqual([]);
+  await answer();
+  expect(server.sent).toHaveLength(1);
+  expect(server.sent[0].devices?.map(({ id }) => id).sort()).toEqual([
+    'nALIMBPCNTRL',
+    'nCICNTRL',
+    'nDESKCNTRL',
+  ]);
+  expect(server.has('nWORKCNTRL')).toEqual({ proxy: false, admin: false });
+  expect(server.has('nCICNTRL').proxy).toBe(true);
+  // They are unsaved, and in sight.
+  expect(isOn('Admin for alice-work-laptop')).toBe(true);
+  expect(isOn('Proxy for ci-runner')).toBe(false);
+  expect(document.body.textContent).toContain('2 unsaved changes');
+  await press('Save');
+  expect(server.has('nWORKCNTRL')).toEqual({ proxy: false, admin: true });
+  expect(server.has('nCICNTRL').proxy).toBe(false);
 });

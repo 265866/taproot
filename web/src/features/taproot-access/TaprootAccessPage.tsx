@@ -150,7 +150,6 @@ export function TaprootAccessPage() {
     latest.current = next(latest.current);
     setLoaded(latest.current);
   }, []);
-  const [checking, setChecking] = useState(false);
   const [me, setMe] = useState<TaprootMe | null>(null);
   const [query, setQuery] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -238,25 +237,27 @@ export function TaprootAccessPage() {
     return data;
   };
 
-  /** Why the devices to forget cannot be forgotten now, or an empty text. */
-  const forgetProblem = async (): Promise<string> => {
-    const before = latest.current;
-    if (!before || before.draft.forget.length === 0) return '';
+  /** Looks whether devices are still gone, right before they are forgotten in the lists `version`. */
+  const checkGone = async (forget: readonly string[], version: string) => {
     const data = await readAgain();
-    const gone = new Set(data.devices.filter((d) => !d.onTailnet).map((d) => d.id));
     if (data.tailnetError) {
-      return t('taproot_access.errors.forget_unknown', {
-        defaultValue:
-          'The tailnet cannot be read, so a device to forget may still be on it. Nothing was saved.',
-      });
+      throw new NotSent(
+        t('taproot_access.errors.forget_unknown', {
+          defaultValue:
+            'The tailnet cannot be read, so a device to forget may still be on it. Nothing was saved.',
+        })
+      );
     }
-    if (!before.draft.forget.every((id) => gone.has(id))) {
-      return t('taproot_access.errors.forget_back', {
-        defaultValue:
-          'A device to forget is no longer among the removed ones, so nothing was saved. Check the list and save again.',
-      });
+    const gone = new Set(data.devices.filter((d) => !d.onTailnet).map((d) => d.id));
+    if (!forget.every((id) => gone.has(id))) {
+      throw new NotSent(
+        t('taproot_access.errors.forget_back', {
+          defaultValue:
+            'A device to forget is no longer among the removed ones, so nothing was saved. Check the list and save again.',
+        })
+      );
     }
-    return data.version === before.data.version ? '' : outdated;
+    if (data.version !== version) throw new NotSent(outdated);
   };
 
   const outdated = t('taproot_access.errors.access_changed_decide', {
@@ -264,29 +265,30 @@ export function TaprootAccessPage() {
       'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
   });
   const save = async () => {
-    if (checking || latest.current?.sent || latest.current?.stale) return;
-    setChecking(true);
-    setSaveError('');
-    const problem = await forgetProblem().catch(getErrorMessage);
-    setChecking(false);
-    const loaded = latest.current;
-    if (problem || !loaded) {
-      setSaveError(problem);
-      if (left.current) showNotification(problem, 'error');
-      return;
-    }
-    const result = accessUpdate(loaded.data, loaded.draft, me);
+    // What is saved is what is unsaved now, over the lists as they are now. It is sent like that or
+    // not at all, and an edit made from here on waits for the next save.
+    const pressed = latest.current;
+    if (!pressed || pressed.sent || pressed.stale) return;
+    const result = accessUpdate(pressed.data, pressed.draft, me);
     if (!result.ok) {
       setSaveError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
       return;
     }
-    change((current) => current && duringSave(current));
+    change(() => duringSave(pressed));
+    setSaveError('');
     loadSeq.current++;
     const fail = (message: string) => {
       setSaveError(message);
       if (left.current) showNotification(message, 'error');
     };
     try {
+      const { forget } = pressed.draft;
+      if (forget.length > 0) {
+        await checkGone(forget, pressed.data.version);
+        // An Allow beside it may have ended without a clear answer.
+        if (latest.current?.stale) throw new NotSent(staleReason);
+        loadSeq.current++;
+      }
       const saved = await put(result.update);
       change((current) => current && afterSave(current, saved, result.update.version));
       showNotification(t('taproot_access.saved'), 'success');
@@ -425,7 +427,7 @@ export function TaprootAccessPage() {
           setDraft={setDraft}
           query={query}
           now={now}
-          saving={checking || loaded.sent !== null}
+          saving={loaded.sent !== null}
           blocked={loaded.stale ? staleReason : undefined}
           sending={sending}
           saveError={saveError}
