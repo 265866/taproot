@@ -160,6 +160,9 @@
   .payloadRuleParamRow,
   .payloadRuleRawParamRow {
     grid-template-columns: minmax(0, 1fr);
-    justify-items: stretch;
+
+    > button {
+      justify-self: start;
+    }
   }
 }

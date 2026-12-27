@@ -248,6 +248,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
     if (condition.valueType === 'boolean') {
       return (
         <Select
+          width="full"
           value={
             condition.value.toLowerCase() === 'true' || condition.value.toLowerCase() === 'false'
               ? condition.value.toLowerCase()
@@ -315,6 +316,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
     if (param.valueType === 'boolean') {
       return (
         <Select
+          width="full"
           value={
             param.value.toLowerCase() === 'true' || param.value.toLowerCase() === 'false'
               ? param.value.toLowerCase()
@@ -391,6 +393,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                     {protocolFirst ? (
                       <>
                         <Select
+                          width="full"
                           value={model.protocol ?? ''}
                           options={protocolOptions}
                           disabled={disabled}
@@ -423,6 +426,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                           disabled={disabled}
                         />
                         <Select
+                          width="full"
                           value={model.protocol ?? ''}
                           options={protocolOptions}
                           disabled={disabled}
@@ -461,6 +465,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                           label={t('config_management.visual.payload_rules.from_protocol')}
                         >
                           <Select
+                            width="full"
                             value={model.fromProtocol ?? ''}
                             options={fromProtocolOptions}
                             disabled={disabled}
@@ -558,6 +563,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                                     disabled={disabled}
                                   />
                                   <Select
+                                    width="full"
                                     value={condition.valueType}
                                     options={payloadValueTypeOptions}
                                     disabled={disabled}
@@ -696,6 +702,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                     />
                     {rawJsonValues ? null : (
                       <Select
+                        width="full"
                         value={param.valueType}
                         options={payloadValueTypeOptions}
                         disabled={disabled}

@@ -61,7 +61,10 @@ function AliasNameModal({
           value={value}
           onValueChange={onChange}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onSubmit();
+            if (event.key !== 'Enter') return;
+            // The dialog closes at once and focus goes back to a button, which this key would press.
+            event.preventDefault();
+            onSubmit();
           }}
           placeholder={placeholder}
         />

@@ -81,6 +81,7 @@ export const PayloadFilterRulesEditor = memo(function PayloadFilterRulesEditor({
                   disabled={disabled}
                 />
                 <Select
+                  width="full"
                   value={model.protocol ?? ''}
                   options={protocolOptions}
                   disabled={disabled}

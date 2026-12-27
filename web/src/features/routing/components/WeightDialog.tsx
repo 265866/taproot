@@ -79,7 +79,10 @@ export function WeightDialog({
                 )
               }
               onKeyDown={(event) => {
-                if (event.key === 'Enter') apply();
+                if (event.key !== 'Enter') return;
+                // The dialog closes at once and focus goes back to a button, which this key would press.
+                event.preventDefault();
+                apply();
               }}
             />
           </FormField>
