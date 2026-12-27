@@ -1,5 +1,6 @@
-import type { PluginListEntry, PluginStoreEntry, PluginStoreInstallResult } from '@/types';
+import type { PluginListEntry, PluginStoreEntry } from '@/types';
 import { isOfficialPlugin } from './pluginResources';
+import { comparePluginVersions, isSamePluginVersion } from './pluginVersion';
 
 /** Whether the store's button for this entry updates an installed plugin. */
 export const isStoreUpdate = (entry: PluginStoreEntry): boolean =>
@@ -10,19 +11,25 @@ export const isStoreOffer = (entry: PluginStoreEntry): boolean =>
   (!entry.installed || entry.updateAvailable) && (!entry.authRequired || entry.authConfigured);
 
 /**
- * Whether the store still says what the questions before an install or update named: which plugin,
- * from where, in which version, and whether it is trusted.
+ * Whether the store still makes exactly the offer that the questions before an install or update
+ * named: which plugin, from where, in which version, trusted or not, over which installed version,
+ * and with which sign-in.
  */
 export const isSameStoreOffer = (asked: PluginStoreEntry, now: PluginStoreEntry): boolean =>
+  isStoreOffer(now) &&
   asked.id === now.id &&
   asked.name === now.name &&
   asked.sourceId === now.sourceId &&
   asked.sourceUrl === now.sourceUrl &&
   asked.sourceName === now.sourceName &&
   asked.repository === now.repository &&
-  asked.version === now.version &&
-  isOfficialPlugin(asked) === isOfficialPlugin(now) &&
-  isStoreUpdate(asked) === isStoreUpdate(now);
+  asked.installType === now.installType &&
+  asked.authRequired === now.authRequired &&
+  asked.authConfigured === now.authConfigured &&
+  asked.installed === now.installed &&
+  isSamePluginVersion(asked.version, now.version) &&
+  isSamePluginVersion(asked.installedVersion, now.installedVersion) &&
+  isOfficialPlugin(asked) === isOfficialPlugin(now);
 
 /** Whether an installed plugin is still the one a question named. */
 export const isSamePlugin = (asked: PluginListEntry, now: PluginListEntry): boolean =>
@@ -33,34 +40,16 @@ export const isSamePlugin = (asked: PluginListEntry, now: PluginListEntry): bool
   asked.metadata?.version === now.metadata?.version &&
   asked.metadata?.githubRepository === now.metadata?.githubRepository;
 
-const normalizePluginVersion = (version: string) => version.trim().replace(/^v/i, '');
-export const pluginVersionMatches = (left: string, right: string): boolean =>
-  normalizePluginVersion(left) === normalizePluginVersion(right);
-
 /**
- * Whether the store now reports what an install or update should have brought. An installed plugin
- * was there before an update too, so an update also needs a new version that leaves none to offer.
+ * Whether the store shows the version that was wanted: the picked one, or for an update at least the
+ * one it named. The store lists an installed plugin before an update too, so that alone says nothing.
  */
-export const isInstalledVersion = (
+export const hasWantedVersion = (
   now: PluginStoreEntry,
-  {
-    asked,
-    isUpdate,
-    version,
-    result,
-  }: {
-    asked: PluginStoreEntry;
-    isUpdate: boolean;
-    /** The version that was picked, or empty for the latest. */
-    version: string;
-    result: Pick<PluginStoreInstallResult, 'version'>;
-  }
+  asked: PluginStoreEntry,
+  pickedVersion: string
 ): boolean => {
-  if (version) return pluginVersionMatches(now.installedVersion, version);
-  if (!isUpdate) return true;
-  return (
-    !now.updateAvailable &&
-    !pluginVersionMatches(now.installedVersion, asked.installedVersion) &&
-    pluginVersionMatches(now.installedVersion, result.version || asked.version)
-  );
+  if (pickedVersion) return isSamePluginVersion(now.installedVersion, pickedVersion);
+  if (!isStoreUpdate(asked)) return true;
+  return (comparePluginVersions(now.installedVersion, asked.version) ?? -1) >= 0;
 };

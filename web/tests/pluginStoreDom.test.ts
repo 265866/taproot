@@ -11,6 +11,7 @@ await import('@/i18n');
 const { apiClient } = await import('@/services/api/client');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { PluginStorePage } = await import('@/features/plugins/PluginStorePage');
+const { usePluginOperationStore } = await import('@/features/plugins/pluginOperations');
 const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
 const { useAuthStore } = await import('@/stores');
 const { withApp } = await import('./helpers/withApp');
@@ -56,8 +57,8 @@ beforeEach(() => {
   store = [entry(), stranger];
   nextReads = [];
   sent = [];
-  apiClient.get = (async () =>
-    (await nextReads.shift()?.()) ?? {
+  apiClient.get = (async (url: string) =>
+    (url.includes('/store') ? await nextReads.shift()?.() : null) ?? {
       plugins_enabled: true,
       plugins: structuredClone(store),
     }) as never;
@@ -84,6 +85,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => clearToasts());
   cleanups.splice(0).forEach((cleanup) => cleanup());
+  usePluginOperationStore.setState({ running: [], missed: [] });
   Object.assign(apiClient, real);
 });
 afterAll(() => {
@@ -94,6 +96,8 @@ afterAll(() => {
 });
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+/** The page beside the app's notices, which stay when the page is left. */
+let show: (page: boolean) => Promise<void>;
 const open = async () => {
   const container = document.createElement('div');
   document.body.append(container);
@@ -102,15 +106,23 @@ const open = async () => {
     act(() => root.unmount());
     container.remove();
   });
-  await act(async () =>
-    root.render(
-      withApp(
-        createElement('div', null, createElement(PluginStorePage), createElement(AppNotices)),
-        '/plugin-store'
+  show = async (page) => {
+    await act(async () =>
+      root.render(
+        withApp(
+          createElement(
+            'div',
+            null,
+            page ? createElement(PluginStorePage, { key: 'page' }) : null,
+            createElement(AppNotices, { key: 'notices' })
+          ),
+          '/plugin-store'
+        )
       )
-    )
-  );
-  await settle();
+    );
+    await settle();
+  };
+  await show(true);
   return container;
 };
 const asked = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')];
@@ -267,7 +279,7 @@ describe('an update', () => {
   const update = async (page: Element) => {
     await press(buttonIn(card(page, 'Usage Export'), 'Update'));
     await press(await answerAll('example/usage-export', 'Update'));
-    for (let i = 0; i < 40 && asked().length > 0; i++) await settle();
+    for (let i = 0; i < 80 && asked().length > 0; i++) await settle();
   };
 
   test('that brought the new version says so', async () => {
@@ -276,6 +288,69 @@ describe('an update', () => {
     await update(page);
     expect(sent).toHaveLength(1);
     expect(document.body.textContent).toContain('Plugin updated');
+  });
+
+  test('that shows the new version and then the old one again is not reported as done', async () => {
+    store = [old];
+    const page = await open();
+    skipWaits();
+    apiClient.post = (async (url: string) => {
+      sent.push(url);
+      const answer = (plugin: Entry) => async () => ({ plugins_enabled: true, plugins: [plugin] });
+      nextReads = [
+        answer({ ...old, installed_version: '1.3.0', update_available: false, registered: false }),
+        answer(old),
+      ];
+      return { status: 'installed', id: 'export', version: '1.3.0' };
+    }) as never;
+    await update(page);
+    expect(document.body.textContent).not.toContain('Plugin updated');
+    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+  });
+
+  test('that reports its new version in fewer digits is done', async () => {
+    store = [old];
+    const page = await open();
+    const reads = apiClient.get;
+    let count = 0;
+    apiClient.post = (async (url: string) => {
+      sent.push(url);
+      store = [{ ...old, installed_version: 'v1.3', update_available: false }];
+      apiClient.get = (async (path: string) => {
+        if (path.includes('/store')) count += 1;
+        return reads(path);
+      }) as never;
+      return { status: 'installed', id: 'export', version: '1.3.0' };
+    }) as never;
+    await update(page);
+    expect(document.body.textContent).toContain('Plugin updated');
+    expect(count).toBe(1);
+  });
+
+  test('without an answer that the list does not show is unconfirmed at once', async () => {
+    store = [old];
+    const page = await open();
+    apiClient.post = (async (url: string) => {
+      sent.push(url);
+      throw new Error('Network Error');
+    }) as never;
+    await press(buttonIn(card(page, 'Usage Export'), 'Update'));
+    await press(await answerAll('example/usage-export', 'Update'));
+    expect(asked()).toHaveLength(0);
+    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+  });
+
+  test('without an answer is judged by the list', async () => {
+    store = [old];
+    const page = await open();
+    apiClient.post = (async (url: string) => {
+      sent.push(url);
+      store = [{ ...old, installed_version: '1.3.0', update_available: false }];
+      throw new Error('Network Error');
+    }) as never;
+    await update(page);
+    expect(document.body.textContent).toContain('Plugin updated');
+    expect(document.body.textContent).not.toContain('Network Error');
   });
 
   test('that left the old version is not reported as done', async () => {
@@ -290,8 +365,103 @@ describe('an update', () => {
     expect(sent).toHaveLength(1);
     expect(asked()).toHaveLength(0);
     expect(document.body.textContent).not.toContain('Plugin updated');
-    expect(document.body.textContent).toContain('the local status has not refreshed yet');
+    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+    expect(document.body.textContent).not.toContain('files were updated');
     expect(buttonIn(card(page, 'Usage Export'), 'Update')).toBeDefined();
+  });
+});
+
+describe('the last read before an install', () => {
+  const lastRead: Array<[string, Partial<Entry>]> = [
+    ['installed meanwhile', { installed: true, installed_version: '1.3.0' }],
+    ['installed meanwhile in a newer version', { installed: true, installed_version: '2.0.0' }],
+    ['locked behind a sign-in', { auth_required: true, auth_configured: false }],
+  ];
+  test.each(lastRead)('sends nothing for a plugin that is %s', async (_, change) => {
+    const page = await open();
+    await press(buttonIn(card(page, 'Model Notes'), 'Install'));
+    store = [entry(change), stranger];
+    await press(buttonIn(question(), 'Install'));
+    expect(sent).toEqual([]);
+    expect(asked()).toHaveLength(0);
+    expect(document.body.textContent).toContain('no longer offers Model Notes');
+    // The card shows that read, so its button is gone or says why it is off.
+    const button = [...card(page, 'Model Notes').querySelectorAll('button')].find(
+      ({ textContent }) => textContent === 'Install'
+    );
+    if (change.installed) expect(button?.textContent).toBeUndefined();
+    else expect(isOff(button!)).toBe(true);
+  });
+
+  test('asks again when the offer now needs a sign-in that exists', async () => {
+    const page = await open();
+    await press(buttonIn(card(page, 'Model Notes'), 'Install'));
+    store = [entry({ auth_required: true, auth_configured: true }), stranger];
+    await press(buttonIn(question(), 'Install'));
+    expect(sent).toEqual([]);
+    expect(question().textContent).toContain('so nothing was sent');
+  });
+
+  test('asks again when an update would go over another installed version', async () => {
+    const installed = { installed: true, configured: true, update_available: true };
+    store = [entry({ ...installed, installed_version: '1.0.0' })];
+    const page = await open();
+    await press(buttonIn(card(page, 'Model Notes'), 'Update'));
+    store = [entry({ ...installed, installed_version: '1.2.9' })];
+    await press(buttonIn(question(), 'Update'));
+    expect(sent).toEqual([]);
+    expect(question().textContent).toContain('so nothing was sent');
+  });
+});
+
+describe('an install whose page is left', () => {
+  const hold = () => {
+    const read = Promise.withResolvers<Answer>();
+    nextReads = [() => read.promise];
+    return () => act(async () => read.resolve({ plugins_enabled: true, plugins: store }));
+  };
+
+  test('before it is sent is withdrawn, and can be asked for again once', async () => {
+    const page = await open();
+    await press(buttonIn(card(page, 'Model Notes'), 'Install'));
+    const release = hold();
+    await press(buttonIn(question(), 'Install'));
+    await show(false);
+    expect(document.body.textContent).toContain('nothing was sent, because you left the page');
+    await show(true);
+    await press(buttonIn(card(page, 'Model Notes'), 'Install'));
+    await release();
+    await settle();
+    expect(sent).toEqual([]);
+    await press(buttonIn(question(), 'Install'));
+    expect(sent).toHaveLength(1);
+  });
+
+  test('after it is sent goes on, blocks another one, and says on return how it ended', async () => {
+    const page = await open();
+    const post = apiClient.post;
+    const answer = Promise.withResolvers<void>();
+    apiClient.post = (async (url: string) => {
+      await answer.promise;
+      return post(url);
+    }) as never;
+    await press(buttonIn(card(page, 'Model Notes'), 'Install'));
+    await press(buttonIn(question(), 'Install'));
+    await show(false);
+    await show(true);
+    expect(card(page, 'Model Notes').querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(isOff(buttonIn(card(page, 'Usage Export'), 'Install'))).toBe(true);
+    await show(false);
+    await act(async () => answer.resolve());
+    await settle();
+    act(() => clearToasts());
+    await show(true);
+    expect(sent).toHaveLength(1);
+    expect(page.textContent).toContain('Model Notes: Plugin installed');
+    // It is told once.
+    await show(false);
+    await show(true);
+    expect(page.textContent).not.toContain('Plugin installed');
   });
 });
 
