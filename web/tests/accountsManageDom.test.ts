@@ -78,6 +78,19 @@ describe('settings that somebody else has changed since Manage read them', () =>
     ]);
   });
 
+  test('to an explicit off are shown, because without a value the general setting counts', async () => {
+    await advanced(OLD);
+    await press(field(/^Disable exponential cooldown/));
+    store({ ...OLD, disable_cooling: false });
+    await press(button('Save'));
+    expect(server.writes()).toEqual([]);
+    expect(shown()).toContain('Saving replaces what they saved: disable_cooling: false');
+    await press(button('Save'));
+    expect(server.writes().map(({ body }) => body)).toEqual([
+      { name: CLAUDE.name, disable_cooling: true },
+    ]);
+  });
+
   test('to the same value are no reason to ask, and neither are other fields', async () => {
     await advanced(OLD);
     await type(field(/^Priority/), '7');

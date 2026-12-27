@@ -502,7 +502,6 @@ const isCleared = (value: unknown, field: string): boolean =>
   value === undefined ||
   value === null ||
   value === '' ||
-  value === false ||
   (value === 0 && field === 'priority') ||
   (Array.isArray(value) && value.length === 0);
 
