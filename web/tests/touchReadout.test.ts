@@ -4,6 +4,7 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -13,10 +14,7 @@ const { useTouchReadout, TOUCH_READOUT_HOLD_MS } = await import('@/hooks/useTouc
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 
-afterAll(async () => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  await GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 let hides = 0;
 

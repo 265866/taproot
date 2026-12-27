@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Callout,
   EmptyState,
   ErrorState,
   IconArrowLeft,
@@ -15,12 +16,14 @@ import {
   Spinner,
 } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
+import { notifyOAuthRulesChanged } from '@/features/authFiles/authFilesEvents';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
 import { OAuthAliasMappingRow } from '@/features/authFiles/components/OAuthAliasMappingRow';
 import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/router/routes';
 import { useAuthStore, useNotificationStore } from '@/stores';
+import { writeAliases } from '@/features/authFiles/writeRules';
 import { authFilesApi } from '@/services/api';
 import { buildOAuthProviderOptions, normalizeProviderKey } from '@/features/authFiles/constants';
 import {
@@ -92,6 +95,10 @@ export function AuthFilesOAuthModelAliasEditPage() {
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<'unsupported' | null>(null);
   const [saving, setSaving] = useState(false);
+  /** What somebody else has saved for a provider since this page read it. */
+  const [changed, setChanged] = useState<{ provider: string; now: OAuthModelAliasEntry[] } | null>(
+    null
+  );
   const [showIncomplete, setShowIncomplete] = useState(false);
 
   useEffect(() => {
@@ -124,6 +131,7 @@ export function AuthFilesOAuthModelAliasEditPage() {
     [modelAlias, resolvedProviderKey]
   );
   const mappingsSignature = useMemo(() => getModelAliasDraftSignature(mappings), [mappings]);
+  const theirs = changed?.provider === resolvedProviderKey ? changed.now : null;
   const contentDirty = baselineMappingsSignature !== mappingsSignature;
   const isDirty = isOAuthEditorDirty(
     initialProviderKey,
@@ -140,7 +148,7 @@ export function AuthFilesOAuthModelAliasEditPage() {
     }),
     [t]
   );
-  const { allowNextNavigation, allowNavigationTo } = useUnsavedChangesGuard({
+  const { leaveAfterSave, allowNavigationTo } = useUnsavedChangesGuard({
     shouldBlock: isDirty,
     dialog: unsavedChangesDialog,
   });
@@ -389,21 +397,25 @@ export function AuthFilesOAuthModelAliasEditPage() {
 
     setSaving(true);
     try {
-      if (normalized.length) {
-        await authFilesApi.saveOauthModelAlias(channel, normalized);
-      } else if (isEditing) {
-        await authFilesApi.deleteOauthModelAlias(channel);
+      const outcome = await writeAliases(channel, theirs ?? modelAlias[channel] ?? [], normalized);
+      if (outcome.status === 'changed') {
+        setChanged({ provider: channel, now: outcome.now });
+        showNotification(t('taproot_settings.changed_meanwhile'), 'warning');
+        return;
+      }
+      if (outcome.status === 'unconfirmed') {
+        throw new Error(t('auth_files.save_unconfirmed'));
       }
       showNotification(t('oauth_model_alias.save_success'), 'success');
-      allowNextNavigation();
-      handleBack();
+      leaveAfterSave(handleBack);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : '';
       showNotification(`${t('oauth_model_alias.save_failed')}: ${errorMessage}`, 'error');
     } finally {
       setSaving(false);
+      notifyOAuthRulesChanged();
     }
-  }, [allowNextNavigation, handleBack, isEditing, mappings, provider, showNotification, t]);
+  }, [handleBack, leaveAfterSave, mappings, modelAlias, provider, showNotification, t, theirs]);
 
   const canSave =
     !disableControls &&
@@ -471,6 +483,14 @@ export function AuthFilesOAuthModelAliasEditPage() {
               disabled={disableControls || saving}
               translationPrefix="oauth_model_alias"
             />
+
+            {theirs && (
+              <Callout tone="warning" announce="soon">
+                {t('taproot_settings.changed_by_others', {
+                  values: theirs.map(({ name, alias }) => `${name} → ${alias}`).join(', ') || '—',
+                })}
+              </Callout>
+            )}
 
             <Section
               title={t('oauth_model_alias.alias_label')}

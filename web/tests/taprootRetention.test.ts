@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { RetentionSection } from '@/features/taproot-settings/TaprootSettingsPage';
-import { saveRecording } from '@/features/taproot-settings/recording';
+import { saveRecording } from '@/features/taproot-settings/answers';
 import {
   retentionForm,
   retentionUpdate,
@@ -187,10 +187,10 @@ describe('writing the recording switch', () => {
     const order: string[] = [];
     const put = spyOn(configApi, 'updateRequestLog').mockImplementation(async (enabled) => {
       order.push(`api ${enabled} store ${useConfigStore.getState().config?.requestLog}`);
-      return {};
+      return { status: 'ok' };
     });
     try {
-      await saveRecording(false);
+      await saveRecording(false, i18n.t);
       expect(put).toHaveBeenCalledWith(false);
       expect(order).toEqual(['api false store true']);
       expect(useConfigStore.getState().config?.requestLog).toBe(false);
@@ -201,9 +201,11 @@ describe('writing the recording switch', () => {
 
   test('leaves the config store alone when the write fails', async () => {
     useConfigStore.setState({ config: { requestLog: true } });
-    const put = spyOn(configApi, 'updateRequestLog').mockRejectedValue(new Error('refused'));
+    const put = spyOn(configApi, 'updateRequestLog').mockRejectedValue(
+      Object.assign(new Error('refused'), { status: 500 })
+    );
     try {
-      await expect(saveRecording(false)).rejects.toThrow('refused');
+      await expect(saveRecording(false, i18n.t)).rejects.toThrow('refused');
       expect(useConfigStore.getState().config?.requestLog).toBe(true);
     } finally {
       put.mockRestore();

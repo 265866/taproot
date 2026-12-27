@@ -1,6 +1,7 @@
 /** Drives the Config page's search and its jump to a folded setting in a DOM (happy-dom). */
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -11,6 +12,9 @@ const { DEFAULT_VISUAL_VALUES } = await import('@/types/visualConfig');
 const { ConfigSearch } = await import('@/features/config/components/ConfigSearch');
 const { SectionAdvanced } = await import('@/features/config/components/sections/SectionAdvanced');
 const { useFieldJump } = await import('@/features/config/hooks/useFieldJump');
+const { useConfigDocument } = await import('@/features/config/hooks/useConfigDocument');
+const { configFileApi } = await import('@/services/api/configFile');
+const { useNotificationStore } = await import('@/stores');
 const { findConfigFieldById } = await import('@/features/config/searchIndex');
 const { withApp } = await import('./helpers/withApp');
 
@@ -20,10 +24,7 @@ beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const mount = async (element: ReturnType<typeof createElement>) => {
   const container = document.createElement('div');
@@ -149,4 +150,47 @@ test('a second jump into an open group presses nothing in it', async () => {
   expect(presses).toBe(0);
   expect(document.activeElement).toBe(search);
   expect(changes).toEqual([]);
+});
+
+test('a save of the source without an answer is not called failed, and a refusal still is', async () => {
+  const { fetchConfigSnapshot, saveConfigYaml } = configFileApi;
+  const { showNotification } = useNotificationStore.getState();
+  const said: string[] = [];
+  useNotificationStore.setState({ showNotification: (text) => void said.push(text) });
+  let answer: Error = new Error('Network Error');
+  configFileApi.fetchConfigSnapshot = async () => ({ yaml: 'debug: false\n', etag: null });
+  configFileApi.saveConfigYaml = async () => {
+    throw answer;
+  };
+
+  let page!: ReturnType<typeof useConfigDocument>;
+  const ok = () => ({ ok: true }) as const;
+  function Page() {
+    page = useConfigDocument({
+      mode: 'source',
+      visualDirty: false,
+      visualParseError: null,
+      loadVisualValuesFromYaml: ok,
+      rebaseVisualValuesFromYaml: ok,
+      applyVisualChangesToYaml: (yaml) => yaml,
+    });
+    return null;
+  }
+  await mount(createElement(Page));
+  cleanups.push(() => {
+    Object.assign(configFileApi, { fetchConfigSnapshot, saveConfigYaml });
+    useNotificationStore.setState({ showNotification });
+  });
+  await act(async () => void (await page.loadConfig()));
+  await act(async () => page.handleChange('debug: true\n'));
+  await act(async () => page.handleSave());
+  await act(async () => page.handleConfirmSave());
+  expect(said).toEqual([expect.stringContaining('did not confirm')]);
+  expect(page.content).toBe('debug: true\n');
+  expect(page.sourceDirty).toBe(true);
+
+  answer = Object.assign(new Error('read-only file'), { status: 500 });
+  said.length = 0;
+  await act(async () => page.handleConfirmSave());
+  expect(said).toEqual([expect.stringContaining('read-only file')]);
 });

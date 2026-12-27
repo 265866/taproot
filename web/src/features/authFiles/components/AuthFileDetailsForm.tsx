@@ -18,6 +18,7 @@ import { AuthFilePolicyFields } from './AuthFilePolicyFields';
 import { TextArea } from '@/components/TextArea';
 import { errorWithHint } from './fieldError';
 import { readCredentialPolicy } from '../credentialPolicy';
+import { useMaskedField } from '../hooks/useMaskedField';
 import { maskCredentialSecrets } from '../secretMask';
 import styles from './AuthFileDetailsForm.module.scss';
 
@@ -40,21 +41,22 @@ export type AuthFileDetailsFormProps = {
   /** The credential JSON with the edits applied, shown as the source preview. */
   updatedText: string;
   onChange: (field: PrefixProxyEditorField, value: PrefixProxyEditorFieldValue) => void;
-  /** Asked before the routing settings link leaves the page; false keeps the user here. */
-  confirmLeave: () => boolean | Promise<boolean>;
 };
+
+const textOf = (value: unknown): string =>
+  value === undefined || value === ''
+    ? '—'
+    : typeof value === 'string'
+      ? value
+      : JSON.stringify(value);
 
 /** A credential's raw details and its editable fields: prefix, proxy, routing, and policy. */
 export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   const { t } = useTranslation();
   const { mask, showEmails } = useEmailMask();
   const navigate = useNavigate();
-  const { disableControls, editor, updatedText, onChange, confirmLeave } = props;
-  // A field holding an email shows it masked and read-only until emails are shown.
-  const hides = (value: string) => !showEmails && mask(value) !== value;
-  const shown = (value: string) => (hides(value) ? mask(value) : value);
-  const hiddenHint = (value: string, hint?: string) =>
-    hides(value) ? t('common.email_hidden_field') : hint;
+  const { disableControls, editor, updatedText, onChange } = props;
+  const { shown, hint: hiddenHint } = useMaskedField();
   // The raw credential holds its access and refresh tokens. Privacy mode is for screen sharing,
   // so it hides them along with the emails.
   const shownRaw = (text: string) => (showEmails ? text : maskCredentialSecrets(mask(text)));
@@ -62,13 +64,10 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   const handleSettingsLinkClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       event.preventDefault();
-      if (editor.saving) return;
-
-      void Promise.resolve(confirmLeave()).then((ok) => {
-        if (ok) void navigate('/config?field=routingStrategy');
-      });
+      // The page asks before it is left with a draft.
+      if (!editor.saving) void navigate('/config?field=routingStrategy');
     },
-    [confirmLeave, editor.saving, navigate]
+    [editor.saving, navigate]
   );
 
   const formatJsonText = (text: string) => {
@@ -109,8 +108,7 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   ) => (
     <FormField label={t(`auth_files.${name}_label`)} hint={hiddenHint(editor[field], hint)}>
       <TextField
-        value={shown(editor[field])}
-        readOnly={hides(editor[field])}
+        {...shown(editor[field])}
         placeholder={placeholder}
         disabled={disabled}
         onValueChange={(value) => onChange(field, value)}
@@ -152,6 +150,15 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
       ) : (
         <>
           {editor.error && <Callout tone="danger">{mask(editor.error)}</Callout>}
+          {editor.theirs && (
+            <Callout tone="warning" announce="soon">
+              {t('taproot_settings.changed_by_others', {
+                values: Object.entries(editor.theirs)
+                  .map(([field, value]) => `${field}: ${textOf(value)}`)
+                  .join('; '),
+              })}
+            </Callout>
+          )}
           <FormField label={t('auth_files.prefix_proxy_info_label')}>
             <TextArea mono rows={8} readOnly value={shownRaw(displayInfoText)} />
           </FormField>
@@ -221,8 +228,7 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
                 <TextArea
                   mono
                   rows={4}
-                  value={shown(editor.headersText)}
-                  readOnly={hides(editor.headersText)}
+                  {...shown(editor.headersText)}
                   placeholder={t('auth_files.headers_placeholder')}
                   disabled={disabled}
                   onValueChange={(value) => onChange('headersText', value)}

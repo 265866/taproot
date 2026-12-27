@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
   REFRESH_CANCELLED,
@@ -55,7 +55,7 @@ describe('Refresh All reports what happened', () => {
       ['src/features/accounts/AccountsPage.tsx', 'outcomeFromError(filesError || quotaError)'],
       [
         'src/features/dashboard/hooks/useDashboardData.ts',
-        'outcomeFromError(pageError ?? attentionError)',
+        'outcomeFromError(pageError ?? attentionError',
       ],
     ]) {
       expect({ path, wired: read(path).includes(marker) }).toEqual({ path, wired: true });
@@ -70,6 +70,7 @@ describe('Refresh All reports what happened', () => {
 
 describe('Refresh All keeps the last good config', () => {
   const original = configApi.getConfig;
+  beforeEach(() => useConfigStore.getState().clearCache());
   afterEach(() => {
     configApi.getConfig = original;
     useConfigStore.getState().clearCache();

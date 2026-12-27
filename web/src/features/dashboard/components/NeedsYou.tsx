@@ -24,6 +24,7 @@ import { useReservedHeight } from '../hooks/useReservedHeight';
 import { itemAction, itemCategoryKey, shortLabelKey } from '../model/attentionActions';
 import {
   AccountGoneError,
+  AccountReplacedError,
   UnclearAnswerError,
   backupNow,
   enableAccount,
@@ -85,15 +86,19 @@ export function NeedsYou({
       onChanged();
       return message;
     } catch (failure: unknown) {
-      const message =
-        failure instanceof AccountGoneError
-          ? t('dashboard.needs.enable_gone')
-          : failure instanceof UnclearAnswerError
+      const isGone = failure instanceof AccountGoneError;
+      const isReplaced = failure instanceof AccountReplacedError;
+      const isUnclear = failure instanceof UnclearAnswerError;
+      const message = isGone
+        ? t('dashboard.needs.enable_gone')
+        : isReplaced
+          ? t('dashboard.needs.enable_replaced')
+          : isUnclear
             ? t('dashboard.needs.unclear')
             : getErrorMessage(failure, t('dashboard.needs.action_failed'));
       if (!here.current) showNotification(`${item.title}: ${message}`, 'error');
-      // It may have worked all the same, so the list reads again.
-      if (failure instanceof UnclearAnswerError) onChanged();
+      // It may have worked all the same, or the item is out of date, so the list reads again.
+      if (isUnclear || isReplaced) onChanged();
       return Promise.reject(new Error(message));
     }
   };
@@ -112,7 +117,7 @@ export function NeedsYou({
         return {
           ...words,
           run: fix(item, async () => {
-            await enableAccount(action.authIndex);
+            await enableAccount({ title: item.title, authIndex: action.authIndex });
             return t('dashboard.needs.enable_done');
           }),
         };

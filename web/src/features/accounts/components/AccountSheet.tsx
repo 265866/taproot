@@ -42,7 +42,7 @@ import {
 } from '@/features/taproot-quota/model/ledger';
 import type { QuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import { useNotificationStore } from '@/stores';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import type { AuthFileItem } from '@/types';
 import { formatFileSize } from '@/utils/format';
 import type { StatusBarData } from '@/utils/recentRequests';
@@ -69,6 +69,11 @@ export interface AccountSheetProps {
   account: QuotaAccount | null;
   file: AuthFileItem | undefined;
   liveEntry: QuotaFileEntry | undefined;
+  /**
+   * The account has gone, or another one has its place, and only its unsaved settings are left. They
+   * can be read and copied, and nothing can be sent.
+   */
+  orphaned: boolean;
   now: number;
   disableControls: boolean;
   statusData: StatusBarData | null;
@@ -90,8 +95,9 @@ export function AccountSheet(props: AccountSheetProps) {
     account,
     file,
     liveEntry,
+    orphaned,
     now,
-    disableControls,
+    disableControls: disabled,
     statusData,
     refresh,
     actions,
@@ -101,8 +107,9 @@ export function AccountSheet(props: AccountSheetProps) {
     onClose,
   } = props;
   const { t, i18n } = useTranslation();
+  const disableControls = disabled || orphaned;
   const { mask, showEmails } = useEmailMask();
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
 
   const editorState = editor.prefixProxyEditor;
   const editing = Boolean(file && editorState?.fileName === file.name);
@@ -139,6 +146,15 @@ export function AccountSheet(props: AccountSheetProps) {
     models.closeModels();
     onClose();
   }, [editor, models, onClose]);
+
+  /** Deleting it loses a draft too, so that is asked first. */
+  const deleteAccount = async (target: AuthFileItem) => {
+    if (dirty) {
+      if (!(await confirmDiscard())) return;
+      editor.closePrefixProxyEditor();
+    }
+    actions.handleDelete(target);
+  };
 
   const handleCancel = () => {
     void Promise.resolve(confirmDiscard()).then((ok) => {
@@ -220,6 +236,11 @@ export function AccountSheet(props: AccountSheetProps) {
       footer={footer}
     >
       <div className={styles.body}>
+        {orphaned && (
+          <Callout tone="warning" announce="now">
+            {t('accounts.sheet.orphaned')}
+          </Callout>
+        )}
         <div className={styles.overview}>
           {file && !runtimeOnly ? (
             <Switch
@@ -274,7 +295,7 @@ export function AccountSheet(props: AccountSheetProps) {
           )}
         </div>
 
-        {account.provider === 'claude' && file ? (
+        {orphaned ? null : account.provider === 'claude' && file ? (
           <ClaudeQuotaSection
             title={t('accounts.sheet.quota')}
             account={account}
@@ -407,7 +428,7 @@ export function AccountSheet(props: AccountSheetProps) {
               <Button
                 variant="danger"
                 icon={<IconTrash size={14} />}
-                onClick={() => actions.handleDelete(file.name)}
+                onClick={() => void deleteAccount(file)}
                 busy={actions.deleting === file.name}
                 disabled={disableControls || manualRefreshing}
               >
@@ -436,7 +457,6 @@ export function AccountSheet(props: AccountSheetProps) {
                 editor={editorState}
                 updatedText={editor.prefixProxyUpdatedText}
                 onChange={editor.handlePrefixProxyChange}
-                confirmLeave={confirmDiscard}
               />
             ) : (
               <Button

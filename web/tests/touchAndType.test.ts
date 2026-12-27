@@ -60,8 +60,14 @@ describe('44 px on a touch screen', () => {
     }
   });
 
-  test('a button that looks like a link answers in 44 px too', () => {
+  test("a button that looks like a link and the sidebar's name answer in 44 px too", () => {
     const app = compileStyles('styles/app.scss');
+    expect(valueOf(declared(app, '.pg-brand', COARSE), 'position')).toBe('relative');
+    expect(valueOf(declared(app, '.pg-brand::after', COARSE), 'inset')).toBe(
+      'calc(50% - 22px) min(0px, 50% - 22px)'
+    );
+    // A mouse has the link that Pergola draws.
+    expect(declared(app, '.pg-brand')).toBe('');
     expect(valueOf(declared(app, '.pg-button[data-variant=link]::after', COARSE), 'inset')).toBe(
       'calc(50% - 22px) 0'
     );

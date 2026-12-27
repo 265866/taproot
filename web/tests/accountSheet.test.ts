@@ -10,6 +10,7 @@ import type { QuotaFileEntry } from '@/features/taproot-quota/live/logic';
 import type { QuotaAccount } from '@/features/taproot-quota/model/fromApi';
 import type { QuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
 import type { AuthFileItem } from '@/types/authFile';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -43,10 +44,9 @@ afterEach(() => {
   unmount();
   usePrivacyStore.setState({ showEmails: false });
 });
-afterAll(() => {
+afterAll(async () => {
   for (const read of reads) read.mockRestore();
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
+  await leaveDom();
 });
 
 const editorState = (file: AuthFileItem): PrefixProxyEditorState => ({
@@ -131,6 +131,7 @@ const renderSheet = async (
           account,
           file,
           liveEntry: overrides.liveEntry,
+          orphaned: false,
           now: NOW,
           disableControls: false,
           statusData: null,

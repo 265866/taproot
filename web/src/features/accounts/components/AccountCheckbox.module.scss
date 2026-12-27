@@ -2,6 +2,11 @@
   position: relative;
   display: inline-flex;
   cursor: pointer;
+
+  &:has(.input:disabled) {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }
 
 .input {
@@ -22,7 +27,7 @@
   border-radius: var(--pg-radius-md);
   color: var(--pg-on-accent);
 
-  .root:hover & {
+  .input:enabled:hover + & {
     border-color: var(--pg-input-border-hover);
   }
 

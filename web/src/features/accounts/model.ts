@@ -54,6 +54,21 @@ function accountFromFile(key: string, file: AuthFileItem): QuotaAccount {
   };
 }
 
+/**
+ * Whether taproot's account is the one the file holds. The index they share comes from the file's
+ * name and type, and taproot learns of a new account in it only with its next sweep.
+ */
+function isAccountOfFile(account: QuotaAccount, file: AuthFileItem): boolean {
+  const [email, label] = [textOf(file.email).toLowerCase(), textOf(file.label)];
+  const sameLabel = !label || account.label.trim() === label;
+  return (
+    normalizeProviderKey(account.provider) === fileProviderKey(file) &&
+    sameLabel &&
+    // A file can leave out the email that taproot found elsewhere in the same credential.
+    (account.email.trim().toLowerCase() === email || (!email && label !== ''))
+  );
+}
+
 const byDefaultOrder = (a: QuotaAccount, b: QuotaAccount) =>
   Number(a.disabled) - Number(b.disabled) ||
   (a.label || a.authIndex).localeCompare(b.label || b.authIndex);
@@ -62,7 +77,8 @@ const byDefaultOrder = (a: QuotaAccount, b: QuotaAccount) =>
  * Every account, grouped by provider. Each credential file is an account, even before taproot
  * lists it. Once the file list has loaded it is the authority on which accounts exist and which
  * are enabled: taproot keeps a deleted credential until its next account sweep, and its enabled
- * flag lags the switch by the same sweep.
+ * flag lags the switch by the same sweep. A file that holds another account than taproot knows shows
+ * that account, without the quota and the usage of the one before it.
  */
 export function mergeAccountGroups(
   groups: ProviderGroup[],
@@ -78,6 +94,14 @@ export function mergeAccountGroups(
     for (const account of group.accounts) {
       const file = fileByKey.get(account.authIndex);
       if (!file && filesLoaded) continue;
+      // An account that taproot has only seen in traffic has no name yet; its file gives it one.
+      if (file && !account.email && !account.label) {
+        const { label, email } = accountFromFile(account.authIndex, file);
+        listed.add(account.authIndex);
+        accounts.push({ ...account, label, email, disabled: file.disabled === true });
+        continue;
+      }
+      if (file && !isAccountOfFile(account, file)) continue;
       listed.add(account.authIndex);
       accounts.push(file ? { ...account, disabled: file.disabled === true } : account);
     }

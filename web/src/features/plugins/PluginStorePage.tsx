@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -29,14 +29,13 @@ import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginStoreApi } from '@/services/api';
-import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
+import { useAuthStore, useNotificationStore } from '@/stores';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import type { PluginStoreEntry, PluginStoreResponse } from '@/types';
 import {
   buildRepositoryURL,
   isDefaultPluginStoreSource,
   isOfficialPlugin,
-  notifyPluginResourcesChanged,
   resolvePluginAssetURL,
 } from './pluginResources';
 import { PluginInstallGateModal } from './components/PluginInstallGateModal';
@@ -48,7 +47,16 @@ import {
   supportsPluginVersionSelection,
   type PluginReleaseVersion,
 } from './pluginReleaseVersions';
-import { isPollAbort, waitForPluginStoreState } from './pluginPolling';
+import { MissedResults } from './components/MissedResults';
+import { isStoreOffer, isStoreUpdate } from './pluginIdentity';
+import {
+  getStoreEntryKey,
+  getStoreEntryTitle,
+  installPlugin,
+  usePluginOperations,
+} from './pluginOperations';
+import { isSamePluginVersion } from './pluginVersion';
+import { createReadOrder } from './readOrder';
 import styles from './PluginStorePage.module.scss';
 
 type StoreStatusFilter = 'all' | 'installed' | 'notInstalled' | 'updates';
@@ -68,16 +76,11 @@ const getErrorDetailMessage = (error: unknown): string => {
   return typeof message === 'string' ? message.trim() : '';
 };
 
-const getStoreEntryTitle = (entry: PluginStoreEntry) => entry.name || entry.id;
-const getStoreEntryKey = (entry: PluginStoreEntry) => entry.storeId || entry.id;
-const normalizePluginVersion = (version: string) => version.trim().replace(/^v/i, '');
 const formatPluginVersion = (version: string) => {
   const trimmed = version.trim();
   if (!trimmed) return '';
   return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
 };
-const pluginVersionMatches = (left: string, right: string) =>
-  normalizePluginVersion(left) === normalizePluginVersion(right);
 const formatInstallType = (installType: string) =>
   installType
     .trim()
@@ -100,6 +103,8 @@ const formatReleaseDate = (value: string, locale: string) => {
 interface PluginInstallOptionsModalProps {
   entry: PluginStoreEntry | null;
   isUpdate: boolean;
+  /** The store changed since the last question, so this one is asked anew. */
+  changed: boolean;
   version: string;
   installing: boolean;
   onVersionChange: (version: string) => void;
@@ -110,6 +115,7 @@ interface PluginInstallOptionsModalProps {
 function PluginInstallOptionsModal({
   entry,
   isUpdate,
+  changed,
   version,
   installing,
   onVersionChange,
@@ -251,7 +257,7 @@ function PluginInstallOptionsModal({
   const currentVersionSelected =
     Boolean(requestedVersion) &&
     Boolean(entry.installedVersion) &&
-    pluginVersionMatches(entry.installedVersion, requestedVersion);
+    isSamePluginVersion(entry.installedVersion, requestedVersion);
   const confirmDisabled =
     (supportsVersionSelection && versionMode === 'release' && !requestedVersion) ||
     (supportsVersionSelection && versionMode === 'manual' && !isValidManualReleaseTag(version)) ||
@@ -328,6 +334,7 @@ function PluginInstallOptionsModal({
       }
     >
       <div className={styles.versions}>
+        {changed ? <Callout tone="warning">{t('plugin_store.changed_ask_again')}</Callout> : null}
         <span className={styles.versionsLabel} id="plugin-store-install-version-mode">
           {t('plugin_store.install_version_label')}
         </span>
@@ -434,7 +441,6 @@ export function PluginStorePage() {
   const frame = usePageFrame();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const apiBase = useAuthStore((state) => state.apiBase);
-  const clearConfigCache = useConfigStore((state) => state.clearCache);
   const showNotification = useNotificationStore((state) => state.showNotification);
 
   const [data, setData] = useState<PluginStoreResponse | null>(null);
@@ -442,16 +448,8 @@ export function PluginStorePage() {
   const [error, setError] = useState<StoreLoadError | null>(null);
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<StoreStatusFilter>('all');
-  const [installingKey, setInstallingKey] = useState('');
   const [restartRequiredKeys, setRestartRequiredKeys] = useState<string[]>([]);
-  const pollAbort = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    pollAbort.current = controller;
-    return () => controller.abort();
-  }, []);
-
+  const [reads] = useState(createReadOrder);
   // Multi-step install gauntlet, shown only for non-official (third-party) plugins.
   const [gateOpen, setGateOpen] = useState(false);
   const [gateEntry, setGateEntry] = useState<PluginStoreEntry | null>(null);
@@ -461,6 +459,8 @@ export function PluginStorePage() {
   const [installOptionsEntry, setInstallOptionsEntry] = useState<PluginStoreEntry | null>(null);
   const [installOptionsIsUpdate, setInstallOptionsIsUpdate] = useState(false);
   const [installVersion, setInstallVersion] = useState('');
+  /** How often this question had to be asked anew because the store had changed. */
+  const [askedAgain, setAskedAgain] = useState(0);
 
   const connected = connectionStatus === 'connected';
 
@@ -472,11 +472,15 @@ export function PluginStorePage() {
       return refreshFailed(message);
     }
 
+    const read = reads.send();
     setLoading(true);
     setError(null);
     try {
       const store = await pluginStoreApi.list();
-      setData(store);
+      if (reads.show(read)) {
+        setData(store);
+        setError(null);
+      }
       return REFRESH_OK;
     } catch (err: unknown) {
       const status = getErrorStatus(err);
@@ -497,12 +501,12 @@ export function PluginStorePage() {
           message: getErrorMessage(err, t('plugin_store.load_failed')),
         };
       }
-      setError(next);
+      if (reads.isNewest(read)) setError(next);
       return refreshFailed(next.message);
     } finally {
-      setLoading(false);
+      if (reads.isNewest(read)) setLoading(false);
     }
-  }, [connected, t]);
+  }, [connected, reads, t]);
 
   useHeaderRefresh(loadStore, connected);
 
@@ -570,109 +574,66 @@ export function PluginStorePage() {
 
   const hasActiveFilters = Boolean(filter.trim()) || statusFilter !== 'all';
 
-  const runInstall = useCallback(
-    async (entry: PluginStoreEntry, isUpdate: boolean, requestedVersion = '') => {
-      const entryKey = getStoreEntryKey(entry);
-      const failedKey = isUpdate ? 'plugin_store.update_failed' : 'plugin_store.install_failed';
-      const version = requestedVersion.trim();
-      setInstallingKey(entryKey);
-      try {
-        const result = await pluginStoreApi.install(entry.id, {
-          sourceId: entry.sourceId || undefined,
-          version: version || undefined,
-        });
-        clearConfigCache();
-        const sourceId = result.sourceId || entry.sourceId;
-        const installedState = await waitForPluginStoreState(
-          entry.id,
-          sourceId,
-          (plugin) =>
-            plugin.installed &&
-            plugin.configured &&
-            (!version || pluginVersionMatches(plugin.installedVersion, version)),
-          undefined,
-          undefined,
-          pollAbort.current?.signal
-        );
-        setData(installedState.response);
-        if (
-          installedState.timedOut ||
-          !installedState.plugin?.installed ||
-          !installedState.plugin.configured
-        ) {
-          showNotification(t('plugin_store.status_pending'), 'warning');
-          return;
-        }
-
-        if (result.restartRequired) {
-          setRestartRequiredKeys((current) =>
-            current.includes(entryKey) ? current : [...current, entryKey]
-          );
-          showNotification(
-            isUpdate ? t('plugin_store.update_success') : t('plugin_store.install_success'),
-            'success'
-          );
-          showNotification(t('plugin_store.restart_required_notice'), 'warning');
-          return;
-        }
-
-        if (!installedState.response.pluginsEnabled) {
-          showNotification(
-            isUpdate ? t('plugin_store.update_success') : t('plugin_store.install_success'),
-            'success'
-          );
-          showNotification(t('plugin_store.global_disabled_hint'), 'warning');
-          return;
-        }
-
-        if (installedState.plugin.enabled) {
-          const registeredState = await waitForPluginStoreState(
-            entry.id,
-            sourceId,
-            (plugin) => plugin.registered && plugin.effectiveEnabled,
-            undefined,
-            undefined,
-            pollAbort.current?.signal
-          );
-          setData(registeredState.response);
-          if (
-            registeredState.timedOut ||
-            !registeredState.plugin?.registered ||
-            !registeredState.plugin.effectiveEnabled
-          ) {
-            showNotification(t('plugin_store.registration_pending'), 'warning');
-            return;
-          }
-          notifyPluginResourcesChanged();
-        }
-
-        showNotification(
-          isUpdate ? t('plugin_store.update_success') : t('plugin_store.install_success'),
-          'success'
-        );
-      } catch (err: unknown) {
-        if (isPollAbort(err)) return;
-        showNotification(`${t(failedKey)}: ${getErrorMessage(err, t(failedKey))}`, 'error');
-        throw err;
-      } finally {
-        setInstallingKey('');
-      }
+  /** Shows a list that was read outside `loadStore`. */
+  const showStore = useCallback(
+    (store: PluginStoreResponse) => {
+      reads.show(reads.send());
+      setData(store);
+      setError(null);
+      setLoading(false);
     },
-    [clearConfigCache, showNotification, t]
+    [reads]
   );
 
-  const handleInstall = (entry: PluginStoreEntry) => {
-    const isUpdate = entry.installed && entry.updateAvailable;
+  const askInstall = useCallback((entry: PluginStoreEntry, again = false) => {
+    setGateOpen(false);
+    setGateRequestedVersion('');
     setInstallOptionsEntry(entry);
-    setInstallOptionsIsUpdate(isUpdate);
+    setInstallOptionsIsUpdate(isStoreUpdate(entry));
     setInstallVersion('');
-  };
+    setAskedAgain((count) => (again ? count + 1 : 0));
+  }, []);
 
-  const handleInstallOptionsClose = useCallback(() => {
-    if (installingKey) return;
+  const closeQuestions = useCallback(() => {
+    setGateOpen(false);
+    setGateRequestedVersion('');
     setInstallOptionsEntry(null);
     setInstallVersion('');
-  }, [installingKey]);
+  }, []);
+
+  const { page, running, missed } = usePluginOperations(
+    useCallback(
+      ({ store }) => (store ? showStore(store) : void loadStore()),
+      [loadStore, showStore]
+    )
+  );
+
+  /** Installs what was agreed to. When the store no longer offers that, it asks from the start. */
+  const runInstall = useCallback(
+    async (entry: PluginStoreEntry, requestedVersion: string) => {
+      const key = getStoreEntryKey(entry);
+      const outcome = await installPlugin(page, entry, requestedVersion.trim(), () =>
+        setRestartRequiredKeys((current) => (current.includes(key) ? current : [...current, key]))
+      );
+      // Refused: the question stays, to be corrected or tried again.
+      if (outcome.status === 'refused') return;
+      if (outcome.status === 'changed' && outcome.now && isStoreOffer(outcome.now)) {
+        askInstall(outcome.now, true);
+        return;
+      }
+      closeQuestions();
+      if (outcome.status === 'changed') {
+        showNotification(
+          t('plugin_store.offer_gone', { name: getStoreEntryTitle(entry) }),
+          'warning'
+        );
+      }
+    },
+    [askInstall, closeQuestions, page, showNotification, t]
+  );
+
+  const isInstallingEntry = (entry: PluginStoreEntry | null) =>
+    entry !== null && running.some(({ storeKey }) => storeKey === getStoreEntryKey(entry));
 
   const handleInstallOptionsConfirm = useCallback(async () => {
     if (!installOptionsEntry) return;
@@ -689,33 +650,20 @@ export function PluginStorePage() {
       return;
     }
 
-    try {
-      await runInstall(installOptionsEntry, installOptionsIsUpdate, requestedVersion);
-      setInstallOptionsEntry(null);
-      setInstallVersion('');
-    } catch {
-      // runInstall already surfaced a notification; keep the modal available for correction.
-    }
+    await runInstall(installOptionsEntry, requestedVersion);
   }, [installOptionsEntry, installOptionsIsUpdate, installVersion, runInstall]);
 
   const handleGateConfirm = useCallback(async () => {
     if (!gateEntry) return;
-    await runInstall(gateEntry, gateIsUpdate, gateRequestedVersion);
-    setGateOpen(false);
-    setGateRequestedVersion('');
-  }, [gateEntry, gateIsUpdate, gateRequestedVersion, runInstall]);
-
-  const handleGateClose = useCallback(() => {
-    setGateOpen(false);
-    setGateRequestedVersion('');
-  }, []);
+    await runInstall(gateEntry, gateRequestedVersion);
+  }, [gateEntry, gateRequestedVersion, runInstall]);
 
   const renderCard = (entry: PluginStoreEntry) => {
     const entryKey = getStoreEntryKey(entry);
     const logo = resolvePluginAssetURL(entry.logo, apiBase);
     const repositoryURL = buildRepositoryURL(entry.repository);
     const homepageURL = /^https?:\/\//i.test(entry.homepage) ? entry.homepage : '';
-    const isUpdate = entry.installed && entry.updateAvailable;
+    const isUpdate = isStoreUpdate(entry);
     const isOfficial = isOfficialPlugin(entry);
     const versionText =
       isUpdate && entry.installedVersion && entry.version
@@ -730,8 +678,8 @@ export function PluginStorePage() {
       : entry.sourceName;
     const sourceText = sourceName ? t('plugin_store.source_name', { source: sourceName }) : '';
     const metaItems = [versionText, sourceText, entry.author, entry.license].filter(Boolean);
-    const isInstalling = installingKey === entryKey;
-    const hasPendingInstall = Boolean(installingKey);
+    const isInstalling = isInstallingEntry(entry);
+    const hasPendingInstall = running.length > 0;
     const missingAuth = entry.authRequired && !entry.authConfigured;
     const installTypeText = entry.installType ? formatInstallType(entry.installType) : '';
     const platformText =
@@ -796,7 +744,7 @@ export function PluginStorePage() {
                 size="sm"
                 variant="primary"
                 icon={<IconDownload size={14} />}
-                onClick={() => handleInstall(entry)}
+                onClick={() => askInstall(entry)}
                 disabled={actionDisabled}
                 disabledReason={blockedReason}
                 busy={isInstalling}
@@ -810,7 +758,7 @@ export function PluginStorePage() {
                     size="sm"
                     variant="primary"
                     icon={<IconRefresh size={14} />}
-                    onClick={() => handleInstall(entry)}
+                    onClick={() => askInstall(entry)}
                     disabled={actionDisabled}
                     disabledReason={blockedReason}
                     busy={isInstalling}
@@ -876,6 +824,7 @@ export function PluginStorePage() {
       meta={t('plugin_store.description')}
       notice={
         <div className={styles.notices}>
+          <MissedResults results={missed} />
           <Callout
             tone="warning"
             icon={<IconShield size={16} />}
@@ -1025,19 +974,19 @@ export function PluginStorePage() {
         open={gateOpen}
         entry={gateEntry}
         isUpdate={gateIsUpdate}
-        installing={gateEntry ? installingKey === getStoreEntryKey(gateEntry) : false}
-        onClose={handleGateClose}
+        installing={isInstallingEntry(gateEntry)}
+        onClose={closeQuestions}
         onConfirm={handleGateConfirm}
       />
       <PluginInstallOptionsModal
+        key={askedAgain}
+        changed={askedAgain > 0}
         entry={installOptionsEntry}
         isUpdate={installOptionsIsUpdate}
         version={installVersion}
-        installing={
-          installOptionsEntry ? installingKey === getStoreEntryKey(installOptionsEntry) : false
-        }
+        installing={isInstallingEntry(installOptionsEntry)}
         onVersionChange={setInstallVersion}
-        onClose={handleInstallOptionsClose}
+        onClose={closeQuestions}
         onConfirm={handleInstallOptionsConfirm}
       />
     </Page>

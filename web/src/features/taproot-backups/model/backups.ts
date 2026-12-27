@@ -1,4 +1,5 @@
-import { TaprootApiError, type Backup } from '@/services/api/taproot';
+import { hasFields } from '@/features/taproot-settings/answers';
+import { TaprootApiError, type Backup, type RestoreResult } from '@/services/api/taproot';
 
 /** Restore asks the operator to type the backup id; surrounding spaces from a paste are fine. */
 export function confirmationMatches(typed: string, backupId: string): boolean {
@@ -141,3 +142,20 @@ export function restoreRefusal(err: unknown): RestoreRefusal {
       return { kind: 'other', message };
   }
 }
+
+const BACKUP_FIELDS = {
+  id: 'string',
+  createdAt: 'string',
+  bytes: 'number',
+  reason: 'string',
+  files: 'number',
+} as const;
+
+/** Whether an answer's backups can be listed, and so restored. */
+export const isBackupList = (value: unknown): value is Backup[] =>
+  Array.isArray(value) && value.every((row) => hasFields(row, BACKUP_FIELDS));
+
+/** Whether an answer says that a restore was done, how to go back, and what comes next. */
+export const isRestoreResult = (value: unknown): value is RestoreResult =>
+  hasFields(value, { preRestoreBackupId: 'string', restart: 'string', message: 'string' }) &&
+  (value as RestoreResult).restored === true;

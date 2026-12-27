@@ -39,7 +39,10 @@ function page<N extends PageName>(name: N, pick: (module: PageModule<N>) => Comp
     // Chosen once: another component in its place would start the page anew.
     const [Content] = useState<ComponentType>(() => {
       const module = loadedPage(name);
-      return module ? pick(module) : Lazy;
+      if (!module) return Lazy;
+      // It has loaded, so the next page that a new build has removed may reload the tab again.
+      sessionStorage.removeItem(RELOADED_FOR_CHUNK);
+      return pick(module);
     });
     return <Content />;
   };

@@ -27,14 +27,18 @@ import {
 import { IconGithub, IconSidebarStore } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { TextArea } from '@/components/TextArea';
+import { isOkAnswer, orLost } from '@/features/authFiles/answers';
+import { useNotSent } from '@/features/authFiles/hooks/useAccountCheck';
 import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import { useEmailMask } from '@/hooks/useEmailMask';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginsApi, pluginStoreApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import type {
   PluginConfigField,
+  PluginConfigObject,
   PluginListEntry,
   PluginListResponse,
   PluginStoreEntry,
@@ -51,8 +55,11 @@ import {
   notifyPluginResourcesChanged,
   resolvePluginAssetURL,
 } from './pluginResources';
+import { isSamePlugin } from './pluginIdentity';
 import { isPollAbort, waitForPluginState } from './pluginPolling';
 import { getPluginLogo } from './pluginLogo';
+import { deletePlugin, usePluginOperations } from './pluginOperations';
+import { MissedResults } from './components/MissedResults';
 import { PluginLogo } from './components/PluginLogo';
 import { SecretFieldInput } from './components/SecretFieldInput';
 import styles from './PluginsPage.module.scss';
@@ -60,11 +67,6 @@ import styles from './PluginsPage.module.scss';
 type PluginRuntimeWaitStatus = 'ready' | 'globalDisabled' | 'timeout';
 
 const hasStatus = (error: unknown, status: number) => isRecord(error) && error.status === status;
-
-const hasRestartRequired = (value: unknown) => isRecord(value) && value.restart_required === true;
-
-const hasRestartRequiredError = (error: unknown) =>
-  isRecord(error) && (hasRestartRequired(error.details) || hasRestartRequired(error.data));
 
 export function PluginsPage() {
   const { t } = useTranslation();
@@ -74,7 +76,8 @@ export function PluginsPage() {
   const apiBase = useAuthStore((state) => state.apiBase);
   const clearConfigCache = useConfigStore((state) => state.clearCache);
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
+  const { notifyChanged } = useNotSent();
 
   const [data, setData] = useState<PluginListResponse | null>(null);
   const [storeLogos, setStoreLogos] = useState<{
@@ -86,8 +89,11 @@ export function PluginsPage() {
   const [error, setError] = useState('');
   const [editingPlugin, setEditingPlugin] = useState<PluginListEntry | null>(null);
   const [draft, setDraft] = useState<PluginConfigDraft | null>(null);
+  /** The settings that the draft was made from. */
+  const [opened, setOpened] = useState<PluginConfigObject>({});
+  /** What somebody else has saved since, in fields that a save would replace. */
+  const [theirs, setTheirs] = useState<PluginConfigObject>({});
   const [mutatingID, setMutatingID] = useState('');
-  const [deletingID, setDeletingID] = useState('');
   const [openingConfigID, setOpeningConfigID] = useState('');
   // The switch position a toggle asked for, shown until the backend reports the new state.
   const [pendingToggle, setPendingToggle] = useState<{ id: string; enabled: boolean } | null>(null);
@@ -128,14 +134,14 @@ export function PluginsPage() {
   }, [connected, t]);
 
   const waitForPluginRuntimeState = useCallback(
-    async (id: string, enabled: boolean): Promise<PluginRuntimeWaitStatus> => {
+    async (id: string, enabled: boolean, timeoutMs?: number): Promise<PluginRuntimeWaitStatus> => {
       const result = await waitForPluginState(
         id,
         (item, response) =>
           enabled
             ? !response.pluginsEnabled || (item.registered && item.effectiveEnabled)
             : !item.effectiveEnabled,
-        undefined,
+        timeoutMs,
         undefined,
         pollAbort.current?.signal
       );
@@ -175,6 +181,11 @@ export function PluginsPage() {
 
   const logoEntries = connected && storeLogos?.apiBase === apiBase ? storeLogos.entries : [];
 
+  const { page, running, missed } = usePluginOperations(
+    useCallback(({ plugins }) => (plugins ? setData(plugins) : void loadPlugins()), [loadPlugins])
+  );
+  const isOperating = running.length > 0;
+
   const pluginStats = useMemo(() => {
     const plugins = data?.plugins ?? [];
     return {
@@ -213,7 +224,7 @@ export function PluginsPage() {
   );
 
   const openConfigSheet = async (plugin: PluginListEntry) => {
-    if (openingConfigID || mutatingID || deletingID) return;
+    if (openingConfigID || mutatingID || isOperating) return;
 
     const requestSeq = configRequestSeq.current + 1;
     configRequestSeq.current = requestSeq;
@@ -225,6 +236,8 @@ export function PluginsPage() {
       const currentConfig = await pluginsApi.getConfig(plugin.id);
       if (configRequestSeq.current !== requestSeq) return;
 
+      setOpened(currentConfig);
+      setTheirs({});
       setDraft(buildPluginConfigDraft(plugin, currentConfig));
     } catch (err: unknown) {
       if (configRequestSeq.current !== requestSeq) return;
@@ -248,7 +261,7 @@ export function PluginsPage() {
   };
 
   const closeConfigSheet = () => {
-    if (mutatingID || openingConfigID || deletingID) return;
+    if (mutatingID || openingConfigID || isOperating) return;
     setEditingPlugin(null);
     setDraft(null);
   };
@@ -257,17 +270,37 @@ export function PluginsPage() {
     setDraft((current) => (current ? updater(current) : current));
   };
 
+  /** Whether the server still has this plugin under its ID, which is all that a write names. */
+  const isAsShown = async (plugin: PluginListEntry): Promise<boolean> => {
+    const signal = pollAbort.current?.signal;
+    const plugins = await pluginsApi.list();
+    const name = getPluginTitle(plugin);
+    if (signal?.aborted) {
+      showNotification(t('plugin_store.withdrawn', { name }), 'info');
+      return false;
+    }
+    const now = plugins.plugins.find(({ id }) => id === plugin.id);
+    if (now && isSamePlugin(plugin, now)) return true;
+    setData(plugins);
+    notifyChanged(name);
+    return false;
+  };
+
   const handleTogglePlugin = async (plugin: PluginListEntry, enabled: boolean) => {
-    if (deletingID) return;
+    if (isOperating) return;
     setMutatingID(plugin.id);
     setPendingToggle({ id: plugin.id, enabled });
     try {
-      await pluginsApi.updateEnabled(plugin.id, enabled);
+      if (!(await isAsShown(plugin))) return;
+      const isTaken = isOkAnswer(await orLost(pluginsApi.updateEnabled(plugin.id, enabled)));
       clearConfigCache();
-      const status = await waitForPluginRuntimeState(plugin.id, enabled);
+      // Without a clear answer there is nothing to wait for, and one read says how it is.
+      const status = await waitForPluginRuntimeState(plugin.id, enabled, isTaken ? undefined : 0);
       if (status === 'ready') {
         notifyPluginResourcesChanged();
         showNotification(t('plugin_management.toggle_success'), 'success');
+      } else if (!isTaken && status === 'timeout') {
+        showNotification(t('auth_files.unconfirmed'), 'warning');
       } else {
         showNotification(
           t(
@@ -293,50 +326,50 @@ export function PluginsPage() {
     }
   };
 
-  const handleDeletePlugin = (plugin: PluginListEntry) => {
-    if (!connected || mutatingID || openingConfigID || deletingID) return;
+  const theirsText = Object.entries(theirs)
+    .map(([name, value]) => {
+      const field = editingPlugin?.configFields.find((item) => item.name === name);
+      const text = typeof value === 'string' ? value : JSON.stringify(value ?? null);
+      const shown = value == null || text === '' ? '—' : text;
+      return `${name}: ${field && isSecretPluginField(field) ? '•••' : shown}`;
+    })
+    .join('; ');
 
+  const handleDeletePlugin = (plugin: PluginListEntry) => {
+    if (!connected || mutatingID || openingConfigID || isOperating) return;
+    askDelete(plugin);
+  };
+
+  const askDelete = (plugin: PluginListEntry, changed = false) => {
     const name = getPluginTitle(plugin);
+    const question = t('plugin_management.delete_confirm_message', { name, id: plugin.id });
     showConfirmation({
       title: t('plugin_management.delete_confirm_title'),
-      message: t('plugin_management.delete_confirm_message', { name, id: plugin.id }),
+      // One text, because an address inside an element would not be masked.
+      message: changed ? `${t('plugin_management.changed_ask_again')} ${question}` : question,
       variant: 'danger',
       confirmText: t('plugin_management.delete_plugin'),
       onConfirm: async () => {
-        setDeletingID(plugin.id);
-        setMutatingID(plugin.id);
-        try {
-          const result = await pluginsApi.deletePlugin(plugin.id);
-          clearConfigCache();
-          if (editingPlugin?.id === plugin.id) {
-            setEditingPlugin(null);
-            setDraft(null);
+        const outcome = await deletePlugin(page, plugin);
+        if (outcome.status === 'refused') return;
+        if (outcome.status === 'changed') {
+          if (outcome.now) {
+            askDelete(outcome.now, true);
+            return;
           }
-          await loadPlugins();
-          notifyPluginResourcesChanged();
-          showNotification(t('plugin_management.delete_success'), 'success');
-          if (result.restartRequired) {
-            showNotification(t('plugin_management.delete_restart_required'), 'warning');
-          }
-        } catch (err: unknown) {
-          const restartRequired = hasRestartRequiredError(err);
-          const fallback = restartRequired
-            ? t('plugin_management.delete_restart_required')
-            : t('plugin_management.delete_failed');
-          showNotification(
-            `${t('plugin_management.delete_failed')}: ${getErrorMessage(err, fallback)}`,
-            restartRequired ? 'warning' : 'error'
-          );
-        } finally {
-          setDeletingID('');
-          setMutatingID('');
+          showNotification(t('plugin_management.not_deleted_changed', { name }), 'warning');
+          return;
+        }
+        if (editingPlugin?.id === plugin.id) {
+          setEditingPlugin(null);
+          setDraft(null);
         }
       },
     });
   };
 
   const handleSaveConfig = async () => {
-    if (!editingPlugin || !draft || openingConfigID || mutatingID || deletingID) return;
+    if (!editingPlugin || !draft || openingConfigID || mutatingID || isOperating) return;
     const { patch, errors } = buildPluginConfigPatch(draft, editingPlugin.configFields, t);
 
     if (Object.keys(errors).length > 0) {
@@ -354,7 +387,28 @@ export function PluginsPage() {
 
     setMutatingID(editingPlugin.id);
     try {
-      await pluginsApi.patchConfig(editingPlugin.id, patch);
+      if (!(await isAsShown(editingPlugin))) return;
+      const holds = (config: PluginConfigObject, wanted: PluginConfigObject, field: string) =>
+        JSON.stringify(config[field] ?? null) === JSON.stringify(wanted[field] ?? null);
+      const fields = Object.keys(patch);
+      const now = await pluginsApi.getConfig(editingPlugin.id);
+      const changed = fields.filter(
+        (field) => !holds(now, opened, field) && !holds(now, patch, field)
+      );
+      if (changed.length > 0) {
+        const values = Object.fromEntries(changed.map((field) => [field, now[field]]));
+        setOpened((current) => ({ ...current, ...values }));
+        setTheirs((current) => ({ ...current, ...values }));
+        showNotification(t('taproot_settings.changed_meanwhile'), 'warning');
+        return;
+      }
+      const answer: unknown = await orLost(pluginsApi.patchConfig(editingPlugin.id, patch));
+      if (!isOkAnswer(answer)) {
+        const saved = await pluginsApi.getConfig(editingPlugin.id);
+        if (!fields.every((field) => holds(saved, patch, field))) {
+          throw new Error(t('auth_files.save_unconfirmed'));
+        }
+      }
       clearConfigCache();
       const enabledChanged =
         typeof patch.enabled === 'boolean' && patch.enabled !== editingPlugin.enabled;
@@ -477,8 +531,8 @@ export function PluginsPage() {
     );
   };
 
-  const actionBusy = Boolean(mutatingID || openingConfigID || deletingID);
-  const canRefresh = connected && !loading && !mutatingID && !deletingID;
+  const actionBusy = Boolean(mutatingID || openingConfigID || isOperating);
+  const canRefresh = connected && !loading && !mutatingID && !isOperating;
 
   const renderPlugin = (plugin: PluginListEntry) => {
     const logo = resolvePluginAsset(getPluginLogo(plugin, logoEntries));
@@ -551,7 +605,9 @@ export function PluginsPage() {
               icon={<IconTrash size={14} />}
               onClick={() => handleDeletePlugin(plugin)}
               disabled={!connected || actionBusy}
-              busy={deletingID === plugin.id}
+              busy={running.some(
+                ({ kind, pluginId }) => kind === 'delete' && pluginId === plugin.id
+              )}
             >
               {t('plugin_management.delete_plugin')}
             </Button>
@@ -577,8 +633,9 @@ export function PluginsPage() {
       heading={t('plugin_management.title')}
       meta={t('plugin_management.description')}
       notice={
-        error || (data && !data.pluginsEnabled) ? (
+        error || missed.length > 0 || (data && !data.pluginsEnabled) ? (
           <div className={styles.notices}>
+            <MissedResults results={missed} />
             {error ? <Callout tone="danger">{mask(error)}</Callout> : null}
             {data && !data.pluginsEnabled ? (
               <Callout tone="warning">{t('plugin_management.global_disabled_hint')}</Callout>
@@ -696,6 +753,11 @@ export function PluginsPage() {
         {draft && editingPlugin ? (
           <BlockedGroup blocked={savingConfig}>
             <div className={styles.form}>
+              {Object.keys(theirs).length > 0 && (
+                <Callout tone="warning" announce="soon">
+                  {t('taproot_settings.changed_by_others', { values: theirsText })}
+                </Callout>
+              )}
               <Section headingLevel={3} title={t('plugin_management.base_settings')}>
                 <SettingRow
                   label={t('plugin_management.enabled')}

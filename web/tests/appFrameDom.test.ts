@@ -4,6 +4,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 // No page gets an answer here: only the frame around them is looked at.
@@ -27,10 +28,9 @@ const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
+afterAll(async () => {
   globalThis.fetch = realFetch;
-  GlobalRegistrator.unregister();
+  await leaveDom();
 });
 
 let unmount = () => {};

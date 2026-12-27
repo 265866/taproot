@@ -26,6 +26,18 @@ export const refreshFailed = (error: unknown): HeaderRefreshOutcome => ({
 export const outcomeFromError = (error: string | null | undefined): HeaderRefreshOutcome =>
   error ? { status: 'failed', message: error } : REFRESH_OK;
 
+/** One outcome for a page that reads in several parts: a failure first, then a part not reloaded. */
+export const combineRefreshes = async (
+  parts: Promise<HeaderRefreshOutcome>[]
+): Promise<HeaderRefreshOutcome> => {
+  const outcomes = await Promise.all(parts);
+  return (
+    outcomes.find(({ status }) => status === 'failed') ??
+    outcomes.find(({ status }) => status !== 'ok') ??
+    REFRESH_OK
+  );
+};
+
 /**
  * What Refresh All reports. A page failure names the page's own reason first. Success is claimed
  * only when the page confirmed its reload: with no handler, a declined refresh, or a page that

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -40,25 +48,37 @@ import { formatBytes } from '@/features/taproot-logs/model/format';
 import {
   backupsForm,
   backupsUpdate,
+  changedByOthers,
   changes,
+  formatSize,
   ingestUpdate,
   keepsForever,
+  onlyChanges,
   retentionForm,
   retentionUpdate,
   saveRetention,
   type BackupsForm,
+  type RetentionUpdate,
   type Recording,
   type RetentionForm,
   type Validation,
 } from './model/settingsForm';
-import { UnclearAnswer, isSettings } from './answers';
+import {
+  ChangedMeanwhile,
+  UnclearAnswer,
+  isAsShown,
+  isSettings,
+  saveRecording,
+  unreadable,
+} from './answers';
 import { SectionCard } from './SectionCard';
-import { UnsavedSections, useDraft, useUnsavedSection } from './useDraft';
+import { UnsavedSections, useDraft, useUnsavedSection, type Draft } from './useDraft';
+import { orLost } from '@/features/authFiles/answers';
 import { useLeftPage } from './useLeftPage';
-import { saveRecording } from './recording';
 import { AlertsSection } from './AlertsSection';
 import styles from './TaprootSettingsPage.module.scss';
 
+type Translate = ReturnType<typeof useTranslation>['t'];
 type Save = (update: TaprootSettingsUpdate) => Promise<void>;
 
 export function TaprootSettingsPage() {
@@ -66,6 +86,12 @@ export function TaprootSettingsPage() {
   const frame = usePageFrame();
   const [searchParams] = useSearchParams();
   const [settings, setSettings] = useState<TaprootSettings | null>(null);
+  // The settings as of now, for a save that first looks at the server.
+  const latest = useRef(settings);
+  const change = useCallback((next: TaprootSettings | null) => {
+    latest.current = next;
+    setSettings(next);
+  }, []);
   const [me, setMe] = useState<TaprootMe | null>(null);
   const [error, setError] = useState('');
   const [diskBytes, setDiskBytes] = useState<number | null>(null);
@@ -93,9 +119,9 @@ export function TaprootSettingsPage() {
       ]);
       if (!isCurrent()) return REFRESH_CANCELLED;
       if (!isSettings(next)) {
-        throw new Error(t('common.answer_unreadable'));
+        throw unreadable(t);
       }
-      setSettings(next);
+      change(next);
       setMe(who);
       setDiskBytes(stats?.bytesOnDisk ?? null);
       setConfigRead(read);
@@ -106,18 +132,41 @@ export function TaprootSettingsPage() {
       setError(getErrorMessage(err));
       return refreshFailed(err);
     }
-  }, [fetchConfig, loads, t]);
+  }, [change, fetchConfig, loads, t]);
   useEffect(() => {
     void load();
   }, [load]);
   useHeaderRefresh(load);
 
+  /** Takes only the parts that were written: an older answer says nothing about the others. */
+  const applySettings = useCallback(
+    (saved: TaprootSettings, update: TaprootSettingsUpdate) => {
+      if (!latest.current) return;
+      const parts = Object.keys(update) as (keyof TaprootSettingsUpdate)[];
+      change({
+        ...latest.current,
+        ...Object.fromEntries(parts.map((part) => [part, saved[part]])),
+      });
+    },
+    [change]
+  );
+
   const putSettings = useCallback(
     async (update: TaprootSettingsUpdate) => {
+      // What the page showed as Save was pressed. A refresh can bring something else before the answer.
+      const shown = latest.current;
       loads.invalidate();
-      let saved: TaprootSettings;
+      const now = await taprootApi.settings();
+      if (!isSettings(now)) {
+        throw unreadable(t);
+      }
+      if (shown && !isAsShown(now, shown, update)) {
+        applySettings(now, update);
+        throw new ChangedMeanwhile(t);
+      }
+      let saved: TaprootSettings | null;
       try {
-        saved = await taprootApi.putSettings(update);
+        saved = await orLost(taprootApi.putSettings(update));
       } finally {
         // A read that began while this ran may hold the state from before it.
         loads.invalidate();
@@ -128,13 +177,13 @@ export function TaprootSettingsPage() {
       }
       return saved;
     },
-    [load, loads, t]
+    [applySettings, load, loads, t]
   );
   const save: Save = useCallback(
     async (update) => {
-      setSettings(await putSettings(update));
+      applySettings(await putSettings(update), update);
     },
-    [putSettings]
+    [applySettings, putSettings]
   );
 
   const [unsaved, setUnsaved] = useState<Record<string, boolean>>({});
@@ -180,8 +229,8 @@ export function TaprootSettingsPage() {
               recording={recording}
               diskBytes={diskBytes}
               putSettings={putSettings}
-              applySettings={setSettings}
-              saveRecording={saveRecording}
+              applySettings={applySettings}
+              saveRecording={(enabled) => saveRecording(enabled, t)}
             />
             <BackupsSection settings={settings.backups} zone={settings.info} save={save} />
             <IngestSection settings={settings.ingest} save={save} />
@@ -201,29 +250,32 @@ export function TaprootSettingsPage() {
 }
 
 /**
- * A card with its own Save and Reset. Saving validates first, then sends only this section, so a
- * mistake in one section never blocks another.
+ * A card with its own Save and Reset. Saving validates first, then sends only the changed fields of
+ * this section, so a mistake in one section never blocks another.
  */
-function SectionForm<T>({
+function SectionForm<Form extends object, Update extends object>({
   id,
   title,
   description,
-  dirty,
-  validate,
+  draft,
+  form = draft.form,
+  saved,
+  update,
+  describe,
   save,
-  onSaved,
-  onReset,
   children,
 }: {
   id: string;
   title: string;
   description: ReactNode;
-  dirty: boolean;
-  validate: () => Validation<T>;
-  save: (update: T) => Promise<void>;
-  /** The save that began with this render's fields is done. */
-  onSaved: () => void;
-  onReset: () => void;
+  draft: Draft<Form>;
+  /** The draft as it can be saved now, when that is not the draft itself. */
+  form?: Form;
+  saved: Form;
+  update: (form: Form) => Validation<Update>;
+  /** Names a field with its saved value. */
+  describe: { [Field in keyof Update]-?: (value: Update[Field]) => string };
+  save: (changes: Partial<Update>) => Promise<void>;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -231,23 +283,27 @@ function SectionForm<T>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const left = useLeftPage();
+  const dirty = changes(form, saved, update);
   useUnsavedSection(id, dirty);
+  const theirs = busy ? [] : changedByOthers(form, draft.base, saved, update);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!dirty || busy) return;
-    const result = validate();
+    const result = update(form);
     if (!result.ok) {
       setError(t(`taproot_settings.errors.${result.error}`, { detail: result.detail ?? '' }));
       return;
     }
     setBusy(true);
     setError('');
+    draft.begin();
     try {
-      await save(result.update);
-      onSaved();
+      await save(onlyChanges(result.update, update(saved)));
+      draft.settle();
       showNotification(t('taproot_settings.saved', { section: title }), 'success');
     } catch (err: unknown) {
+      draft.fail();
       const message = getErrorMessage(err);
       setError(message);
       if (left.current) showNotification(`${title}: ${message}`, 'error');
@@ -265,14 +321,38 @@ function SectionForm<T>({
       blocked={{ reset: !dirty || busy, save: !dirty }}
       onReset={() => {
         setError('');
-        onReset();
+        draft.reset();
       }}
       onSubmit={(event) => void submit(event)}
     >
       {children}
+      {theirs.length > 0 && (
+        <Callout tone="warning" announce="soon">
+          {t('taproot_settings.changed_by_others', {
+            values: theirs.map(([field, value]) => describe[field](value)).join('; '),
+          })}
+        </Callout>
+      )}
     </SectionCard>
   );
 }
+
+const onOff = (value: boolean, t: Translate) =>
+  value ? t('taproot_settings.on') : t('taproot_settings.off');
+
+type RetentionFields = RetentionUpdate['requestLogs'] & { recording: Recording };
+
+/** Both files the card writes, as one list of fields. */
+const retentionFields = (form: RetentionForm): Validation<RetentionFields> => {
+  const result = retentionUpdate(form);
+  return result.ok
+    ? { ok: true, update: { ...result.update.requestLogs, recording: result.update.recording } }
+    : result;
+};
+const RETENTION_GROUPS: (keyof RetentionForm)[][] = [
+  ['daysLimited', 'days'],
+  ['sizeLimited', 'size', 'savedBytes'],
+];
 
 export function RetentionSection({
   settings,
@@ -287,12 +367,12 @@ export function RetentionSection({
   /** The request-log store's current size, or null when the stats could not be read. */
   diskBytes: number | null;
   putSettings: (update: TaprootSettingsUpdate) => Promise<TaprootSettings>;
-  applySettings: (settings: TaprootSettings) => void;
+  applySettings: (settings: TaprootSettings, update: TaprootSettingsUpdate) => void;
   saveRecording: (enabled: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const saved = retentionForm(settings, recording);
-  const draft = useDraft<RetentionForm>(saved);
+  const draft = useDraft<RetentionForm>(saved, RETENTION_GROUPS);
   // An unknown switch is left alone, also when it was moved before config.yaml became unreadable.
   const form = recording === null ? { ...draft.form, recording } : draft.form;
   const { set } = draft;
@@ -302,22 +382,45 @@ export function RetentionSection({
       id="retention"
       title={t('taproot_settings.retention.title')}
       description={t('taproot_settings.retention.description')}
-      dirty={changes(form, saved, retentionUpdate)}
-      validate={() => retentionUpdate(form)}
-      save={(update) =>
-        saveRetention(update, recording, {
-          requestLogs: (requestLogs) => putSettings({ requestLogs }),
-          recording: (enabled) =>
-            saveRecording(enabled).catch((err: unknown) => {
-              throw new Error(
-                t('taproot_settings.retention.record_failed', { message: getErrorMessage(err) })
-              );
+      draft={draft}
+      form={form}
+      saved={saved}
+      update={retentionFields}
+      describe={{
+        recording: (value) =>
+          `${t('taproot_settings.retention.record')}: ${onOff(value ?? false, t)}`,
+        maxDays: (value = 0) =>
+          `${t('taproot_settings.retention.age_legend')}: ${
+            value > 0
+              ? `${value} ${t('taproot_settings.retention.days_unit')}`
+              : t('taproot_settings.retention.keep_forever')
+          }`,
+        maxBytes: (value = 0) =>
+          `${t('taproot_settings.retention.size_legend')}: ${
+            value > 0 ? formatSize(value) : t('taproot_settings.retention.keep_forever')
+          }`,
+        excludePaths: (value = []) =>
+          `${t('taproot_settings.retention.exclude_label')}: ${value.join(', ') || '—'}`,
+        keepUnrouted404: (value = false) =>
+          `${t('taproot_settings.retention.keep_404')}: ${onOff(value, t)}`,
+      }}
+      save={({ recording: enabled = null, ...requestLogs }) => {
+        const limits = Object.keys(requestLogs).length > 0;
+        return saveRetention({ requestLogs, recording: enabled }, recording, {
+          requestLogs: (update) => putSettings({ requestLogs: update }),
+          recording: (next) =>
+            saveRecording(next).catch((err: unknown) => {
+              throw limits
+                ? new Error(
+                    t('taproot_settings.retention.record_failed', {
+                      message: getErrorMessage(err),
+                    })
+                  )
+                : err;
             }),
-          apply: applySettings,
-        })
-      }
-      onSaved={() => draft.settle(form)}
-      onReset={draft.reset}
+          apply: (answer) => applySettings(answer, { requestLogs }),
+        });
+      }}
     >
       <Switch
         size="sm"
@@ -436,6 +539,8 @@ function LimitChoice({
   );
 }
 
+const BACKUPS_GROUPS: (keyof BackupsForm)[][] = [['scheduled', 'dailyAt']];
+
 export function BackupsSection({
   settings,
   zone,
@@ -448,18 +553,22 @@ export function BackupsSection({
   const { t } = useTranslation();
   const ids = { time: useId(), keep: useId() };
   const saved = backupsForm(settings);
-  const { form, set, reset, settle } = useDraft<BackupsForm>(saved);
+  const draft = useDraft<BackupsForm>(saved, BACKUPS_GROUPS);
+  const { form, set } = draft;
 
   return (
     <SectionForm
       id="backups"
       title={t('taproot_settings.backups.title')}
       description={t('taproot_settings.backups.description')}
-      dirty={changes(form, saved, backupsUpdate)}
-      validate={() => backupsUpdate(form)}
+      draft={draft}
+      saved={saved}
+      update={backupsUpdate}
+      describe={{
+        dailyAt: (value) => `${t('taproot_settings.backups.scheduled')}: ${value}`,
+        keep: (value) => `${t('taproot_settings.backups.keep')}: ${value}`,
+      }}
       save={(update) => save({ backups: update })}
-      onSaved={() => settle(form)}
-      onReset={reset}
     >
       <div className={styles.line}>
         <Switch
@@ -501,19 +610,20 @@ export function BackupsSection({
 function IngestSection({ settings, save }: { settings: TaprootSettings['ingest']; save: Save }) {
   const { t } = useTranslation();
   const inputId = useId();
-  const saved = settings.pollInterval;
-  const { form, set, reset, settle } = useDraft({ interval: saved });
+  const saved = { interval: settings.pollInterval };
+  const draft = useDraft(saved);
+  const { form, set } = draft;
 
   return (
     <SectionForm
       id="ingest"
       title={t('taproot_settings.ingest.title')}
       description={t('taproot_settings.ingest.description')}
-      dirty={changes(form.interval, saved, ingestUpdate)}
-      validate={() => ingestUpdate(form.interval)}
+      draft={draft}
+      saved={saved}
+      update={({ interval }) => ingestUpdate(interval)}
+      describe={{ pollInterval: (value) => `${t('taproot_settings.ingest.label')}: ${value}` }}
       save={(update) => save({ ingest: update })}
-      onSaved={() => settle(form)}
-      onReset={reset}
     >
       <div className={styles.line}>
         <label htmlFor={inputId}>{t('taproot_settings.ingest.label')}</label>

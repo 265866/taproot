@@ -1,0 +1,38 @@
+import { isRecord } from '@/utils/helpers';
+
+/**
+ * What the management API says when it did something. Every write answers `status: "ok"`; an empty
+ * body, or one that says otherwise, is no success, whatever its HTTP status.
+ */
+export const isOkAnswer = (answer: unknown): boolean => isRecord(answer) && answer.status === 'ok';
+
+/** A credential's switch also says where it stands now. */
+export const isStatusAnswer = (answer: unknown, disabled: boolean): boolean =>
+  isOkAnswer(answer) && (answer as { disabled?: unknown }).disabled === disabled;
+
+/**
+ * A server that answered has refused. Without an answer nobody knows, and only a read can say.
+ * `http_error` is what taproot's client calls an answer that is not taproot's own, such as a gateway's.
+ */
+export const isRefusal = (error: unknown): boolean =>
+  isRecord(error) && typeof error.status === 'number' && error.code !== 'http_error';
+
+/** The answer to a write, or null when it got lost and only a read can say what was done. */
+export const orLost = async <T>(answer: Promise<T>): Promise<T | null> => {
+  try {
+    return await answer;
+  } catch (error: unknown) {
+    if (isRefusal(error)) throw error;
+    return null;
+  }
+};
+
+/** Whether two texts hold the same JSON; the server writes an upload as it came. */
+export const isSameJson = (a: string, b: string): boolean => {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b));
+  } catch {
+    return false;
+  }
+};

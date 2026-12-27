@@ -12,6 +12,8 @@ import {
   useNotificationStore,
 } from '@/stores';
 import type { AuthFileItem } from '@/types';
+import { useAccountCheck } from '@/features/authFiles/hooks/useAccountCheck';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { getStatusFromError } from '@/utils/quota';
 import { getQuotaCacheKey } from '@/utils/quota/identity';
 import { enrichQuotaInBackground } from '../quotaEnrichment';
@@ -23,7 +25,8 @@ const getQuotaState = (adapter: QuotaAdapter, file: AuthFileItem): QuotaCardStat
 export function useQuotaActions(disableControls: boolean) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
+  const checkAccount = useAccountCheck();
   const [resettingQuotaName, setResettingQuotaName] = useState<string | null>(null);
 
   const readQuota = useCallback(
@@ -96,6 +99,15 @@ export function useQuotaActions(disableControls: boolean) {
           const cacheGeneration = captureQuotaCacheGeneration(file.name);
           const setQuota = getQuotaSetter(adapter);
           setResettingQuotaName(cacheKey);
+          const same = await checkAccount(file).catch((err: unknown) => {
+            const message = err instanceof Error ? err.message : t('common.unknown_error');
+            showNotification(t('codex_quota.reset_failed', { name: file.name, message }), 'error');
+            return false;
+          });
+          if (!same) {
+            setResettingQuotaName(null);
+            return;
+          }
           try {
             const data = await resetQuotaFn(file, t);
             commitIfQuotaCacheCurrent(cacheGeneration, () => {
@@ -122,7 +134,15 @@ export function useQuotaActions(disableControls: boolean) {
         },
       });
     },
-    [disableControls, readQuota, resettingQuotaName, showConfirmation, showNotification, t]
+    [
+      checkAccount,
+      disableControls,
+      readQuota,
+      resettingQuotaName,
+      showConfirmation,
+      showNotification,
+      t,
+    ]
   );
 
   return { resettingQuotaName, refreshQuota, resetQuota };

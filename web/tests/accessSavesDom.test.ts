@@ -6,7 +6,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { AddressGrant, DeviceGrant } from '@/services/api/taproot';
-import { data } from './fixtures/accessDevices';
+import { danaRequest, data } from './fixtures/accessDevices';
+import { leaveDom } from './helpers/leaveDom';
 
 const NativeResponse = Response;
 GlobalRegistrator.register({ url: 'http://localhost/' });
@@ -31,15 +32,20 @@ beforeAll(() => {
   globalThis.fetch = testFetch;
   // The shared client keeps the `fetch` it was made with, which may be another test's.
   const client = createTaprootClient(undefined, testFetch);
-  for (const name of ['me', 'putSettings', 'accessDevices'] as const) {
+  for (const name of [
+    'me',
+    'putSettings',
+    'accessDevices',
+    'allowRequest',
+    'dismissRequest',
+  ] as const) {
     spies.push(spyOn(taprootApi, name).mockImplementation(client[name] as never));
   }
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
+afterAll(async () => {
   globalThis.fetch = domFetch;
   spies.forEach((spy) => spy.mockRestore());
-  GlobalRegistrator.unregister();
+  await leaveDom();
 });
 
 const [DESK, WORK, CI] = ['nDESKCNTRL', 'nWORKCNTRL', 'nCICNTRL'];
@@ -57,6 +63,8 @@ const me = {
   via: 'tailnet',
 };
 const devices = data.devices.filter(({ id }) => ['nHOSTCNTRL', DESK, WORK, CI, OLD].includes(id));
+
+const workRequest = { ...danaRequest, nodeId: WORK, name: 'Work', login: 'alice@github' };
 
 /** A permission, an address, or a device that is gone. */
 type Slot = string;
@@ -86,7 +94,9 @@ interface Load {
 }
 interface Pending {
   load?: Load;
-  kind: 'lists' | 'me' | 'save';
+  kind: 'lists' | 'me' | 'save' | 'allow' | 'deny';
+  /** A save of one device, by Allow. */
+  grants: boolean;
   body: unknown;
   status: number;
   answer: (response: Response) => void;
@@ -114,6 +124,8 @@ const STEPS = [
   'other',
   'refresh',
   'forget',
+  'answer',
+  'answer',
 ] as const;
 const AROUND_A_SAVE = [
   'newer',
@@ -134,6 +146,12 @@ async function run(seed: number, steps = 32) {
   const rule = (holds: boolean, text: string) => void (holds || broken.add(text));
 
   let version = 0;
+  /** Whether the work laptop asks for access, and whether the old one is on the tailnet again. */
+  let asking = true;
+  let back = false;
+  /** What the Allow form was sent with, and whether its Admin was moved by hand. */
+  let form: { proxy: boolean; admin: boolean; moved: boolean } | null = null;
+  const answered = new Set<Pending['kind']>();
   let lists: Lists = {
     version: 'v0',
     devices: devices
@@ -150,14 +168,14 @@ async function run(seed: number, steps = 32) {
     ...(outage ? { tailnetError: 'tailscaled does not answer' } : {}),
     version: lists.version,
     forgetAfterHours: 24,
-    requests: [],
+    requests: asking ? [workRequest] : [],
     addresses: lists.addresses,
     devices: devices
       .map((d) => {
         const grant = lists.devices.find(({ id }) => id === d.id);
         return {
           ...d,
-          onTailnet: d.onTailnet && !outage,
+          onTailnet: (d.onTailnet || (d.id === OLD && back)) && !outage,
           proxy: d.server || (grant?.proxy ?? false),
           admin: grant?.admin ?? false,
           label: grant?.label ?? '',
@@ -177,6 +195,11 @@ async function run(seed: number, steps = 32) {
   let sentWith: string | undefined;
   let unclear = false;
   let trusted = true;
+  /** The same for the answers to Allow and Deny. */
+  let granted = true;
+  let closed = true;
+  /** The old laptop was back in the last lists the page read. */
+  let lastBack = false;
   /** The page knows what is saved: nothing unclear or refused happened after its last whole read. */
   let known = true;
   /** What the last save took away. */
@@ -198,15 +221,33 @@ async function run(seed: number, steps = 32) {
     }
   };
 
-  const store = (sent: Partial<Lists>) => {
+  const allowed = (grant: DeviceGrant) => {
+    const before = lists.devices.find(({ id }) => id === grant.id);
+    rule(
+      grant.id === WORK && grant.proxy === form?.proxy && grant.admin === form.admin,
+      'Allow gives something else than its form'
+    );
+    rule(
+      !before?.admin || grant.admin || form?.moved === true,
+      'Allow takes Admin away without a word'
+    );
+    change({ devices: [...lists.devices.filter(({ id }) => id !== grant.id), grant] });
+    for (const [slot, wish] of wishes) if (slot.startsWith(WORK)) wish.touched = true;
+    seen.saved += 1;
+    return { status: 200, body: { access: { enabled: true, ...lists } } };
+  };
+  const store = (sent: Partial<Lists> & { device?: DeviceGrant }) => {
     rule(!versioned || !!sent.version, 'a save is sent without a version');
     rule(!unclear, 'a save is sent before a whole read');
-    sentWith = sent.version;
-    readMeanwhile = false;
+    if (!sent.device) {
+      sentWith = sent.version;
+      readMeanwhile = false;
+    }
     if (sent.version && sent.version !== lists.version) {
       seen.refused += 1;
       return { status: 409, body: { error: { code: 'access_changed', message: 'changed' } } };
     }
+    if (sent.device) return allowed(sent.device);
     taken = [];
     const before = slotsOf(lists);
     const after = slotsOf({ devices: sent.devices ?? [], addresses: sent.addresses ?? [] });
@@ -225,6 +266,10 @@ async function run(seed: number, steps = 32) {
       if (wish && !wish.to) taken.push(slot);
       pressed.delete(slot);
     }
+    rule(
+      after.has(`${OLD} proxy`) || !before.has(`${OLD} proxy`) || !lastBack,
+      'a device that is back is forgotten'
+    );
     rule(after.has(`${DESK} admin`) || !before.has(`${DESK} admin`), 'the own device loses Admin');
     change({ devices: sent.devices ?? [], addresses: sent.addresses ?? [] });
     seen.saved += 1;
@@ -232,19 +277,37 @@ async function run(seed: number, steps = 32) {
   };
   answer = (url, init) =>
     new Promise((resolve, reject) => {
-      const kind = url.endsWith('/me') ? 'me' : url.endsWith('/settings') ? 'save' : 'lists';
+      const kinds: Record<string, Pending['kind']> = {
+        me: 'me',
+        settings: 'save',
+        allow: 'allow',
+        dismiss: 'deny',
+      };
+      const kind = kinds[url.split('/').at(-1)!] ?? 'lists';
+      const closes = kind === 'allow' || kind === 'deny';
+      if (closes) {
+        rule(answered.delete(kind), `${kind} is sent without being asked for`);
+        asking = false;
+      }
       const { status, body } =
         kind === 'save'
           ? store(JSON.parse(String(init?.body)).access)
-          : { status: 200, body: kind === 'me' ? me : roster() };
+          : {
+              status: 200,
+              body: { me, lists: roster(), allow: { allowed: true }, deny: { dismissed: true } }[
+                kind
+              ],
+            };
       const copy = structuredClone(body);
       if (kind === 'lists') load = { id: ++loads, lists: copy as Lists, open: 0, bad: false };
-      if (kind !== 'save' && load) load.open += 1;
+      const reads = kind === 'lists' || kind === 'me';
+      if (reads && load) load.open += 1;
       pending.push({
         kind,
         status,
         body: copy,
-        ...(kind !== 'save' && load ? { load } : {}),
+        grants: String(init?.body).includes('"device":'),
+        ...(reads && load ? { load } : {}),
         answer: resolve,
         fail: () => reject(new TypeError('Failed to fetch')),
       });
@@ -252,6 +315,11 @@ async function run(seed: number, steps = 32) {
 
   /** Leaves out one field, somewhere in an answer. */
   const lose = ({ kind, body }: Pending) => {
+    if (kind === 'allow' || kind === 'deny') {
+      delete (body as { allowed?: true }).allowed;
+      delete (body as { dismissed?: true }).dismissed;
+      return;
+    }
     const whole = (kind === 'save' ? (body as { access: Lists }).access : body) as Record<
       string,
       unknown
@@ -278,7 +346,12 @@ async function run(seed: number, steps = 32) {
       good || works ? 'whole' : pick(['whole', 'whole', 'whole', 'part', 'part', 'lost']);
     const whole = outcome === 'whole';
     if (outcome === 'part' && next.status === 200) lose(next);
-    if (next.kind === 'save') {
+    if (next.kind === 'allow' || next.kind === 'deny') closed = whole;
+    if (next.grants) {
+      granted = whole && next.status === 200;
+      unclear ||= !whole;
+      known &&= granted;
+    } else if (next.kind === 'save') {
       trusted = whole && next.status === 200;
       if (!whole || next.status !== 200) unclear = whole ? unclear : true;
       if (!whole) {
@@ -296,6 +369,9 @@ async function run(seed: number, steps = 32) {
     if (next.kind === 'lists' && whole) {
       versioned = true;
       unclear = false;
+      lastBack = (next.body as ReturnType<typeof roster>).devices.some(
+        ({ id, onTailnet }) => id === OLD && onTailnet
+      );
     }
     const done = next.load;
     if (done && done.open === 0 && !done.bad && done.id === loads && done.id >= useful) {
@@ -305,7 +381,7 @@ async function run(seed: number, steps = 32) {
       settleWishes();
       if ('tailnetError' in done.lists) for (const wish of wishes.values()) wish.outage = true;
     }
-    if (next.kind === 'save') {
+    if (next.kind === 'save' && !next.grants) {
       running = null;
       known &&= trusted;
       if (trusted && !readMeanwhile) newest = slotsOf((next.body as { access: Lists }).access);
@@ -329,7 +405,13 @@ async function run(seed: number, steps = 32) {
   const { showNotification } = useNotificationStore.getState();
   useNotificationStore.setState({
     showNotification: (text) => {
-      if (text === 'Access saved') rule(trusted, 'an answer that left something out was a success');
+      const whole =
+        text === 'Access saved'
+          ? trusted
+          : text === 'Access allowed'
+            ? granted && closed
+            : !text.startsWith('Request denied') || closed;
+      rule(whole, 'an answer that left something out was a success');
     },
   });
   const { element } = createApp({ '/access': createElement(TaprootAccessPage) }, ['/access']);
@@ -348,6 +430,8 @@ async function run(seed: number, steps = 32) {
     return `${permission === 'proxy' ? 'Proxy' : 'Admin'} for ${NAMES[id]}`;
   };
   const position = (slot: Slot) => button(labelOf(slot))?.getAttribute('aria-checked') === 'true';
+  /** From the press to the answer, with whatever the page looks at first. */
+  const busy = () => container.querySelector('.pg-save-bar [aria-busy="true"]') !== null;
   const click = async (slot: Slot) => {
     const target = button(labelOf(slot));
     if (!target) return;
@@ -356,9 +440,8 @@ async function run(seed: number, steps = 32) {
     if (position(slot) === before) return;
     const last = wishes.get(slot);
     const undoes = last !== undefined && last.to === before;
-    const running = pending.some(({ kind }) => kind === 'save');
     // Undoing an edit leaves none, unless a save or somebody else had to do with it meanwhile.
-    if (undoes && !running && !last.touched) wishes.delete(slot);
+    if (undoes && !busy() && !last.touched) wishes.delete(slot);
     else wishes.set(slot, { to: !before, touched: undoes || !known, outage: false });
   };
   const forget = async () => {
@@ -380,7 +463,38 @@ async function run(seed: number, steps = 32) {
     await act(async () => target.click());
     if (pending.length === asked) [pressed, running, useful] = before;
   };
+  /** Opens the Allow form, moves something in it, or sends it; or denies. */
+  const answerRequest = async () => {
+    const open = container.querySelector<HTMLFormElement>('form[aria-label="Allow Work"]');
+    if (!open) {
+      const deny = chance(0.3);
+      const target = button(deny ? 'Deny Work' : 'Allow Work');
+      if (!target || target.getAttribute('aria-disabled') === 'true') return;
+      if (deny) answered.add('deny');
+      else form = { proxy: true, admin: false, moved: false };
+      await act(async () => target.click());
+      return;
+    }
+    const at = (name: string) =>
+      open.querySelector<HTMLElement>(`[role="switch"][aria-label="${name}"]`)!;
+    const on = (name: string) => at(name).getAttribute('aria-checked') === 'true';
+    if (chance(0.4)) {
+      const before = on('Admin');
+      await act(async () => at('Admin').click());
+      if (form && on('Admin') !== before) form.moved = true;
+      return;
+    }
+    if (open.querySelector('[aria-busy="true"]')) return;
+    form = { proxy: on('Proxy'), admin: on('Admin'), moved: form?.moved ?? false };
+    answered.add('allow');
+    await act(async () => open.requestSubmit());
+  };
   const other = (): Slot | null => {
+    if (chance(0.15)) {
+      if (chance(0.5)) back = !back;
+      else asking = !asking;
+      return null;
+    }
     if (chance(0.15)) {
       outage = !outage;
       return null;
@@ -418,6 +532,8 @@ async function run(seed: number, steps = 32) {
     }
     if (step === 'save') await save();
     if (step === 'release') await release();
+    // The page looked at the server first, and then sent nothing.
+    if (running && !busy()) running = null;
     if (step === 'other') other();
     if (step === 'newer') {
       // A refresh brings what somebody else did, before the save is answered, and is acted on.
@@ -431,6 +547,7 @@ async function run(seed: number, steps = 32) {
       if (slot) await click(slot);
     }
     if (step === 'forget') await forget();
+    if (step === 'answer') await answerRequest();
     if (step === 'refresh') await act(async () => void triggerHeaderRefresh());
   }
   // Then everything is answered, and the lists are read once more.

@@ -22,11 +22,12 @@ import { POLL_INTERVAL_MS, pollWhileVisible } from '@/utils/pollWhileVisible';
 const NOW = Date.parse('2026-11-10T12:34:56Z');
 const SUMMARY = normalizeRequestSummary({
   totals: { requests: 451, failed: 5, failureRate: 5 / 451, retries: 37, costUSD: 20.91 },
-  buckets: [],
+  buckets: [{ t: '2026-11-10T12:00:00Z', requests: 451, failed: 5 }],
 });
-const POOLS = normalizePools({ pools: [{ provider: 'claude', totalAccounts: 3 }] });
-const NO_ACCOUNTS = normalizePools({ pools: [] });
-const STATUS = normalizeStatus({ state: 'normal', headline: 'Serving normally' });
+const at = '2026-11-10T12:34:56Z';
+const POOLS = normalizePools({ pools: [{ provider: 'claude', totalAccounts: 3 }], at });
+const NO_ACCOUNTS = normalizePools({ pools: [], at });
+const STATUS = normalizeStatus({ state: 'normal', headline: 'Serving normally', at });
 const FAILURE: ClientRequest = {
   ts: '2026-11-10T12:00:00Z',
   deviceId: 'local',
@@ -132,6 +133,25 @@ describe('one load', () => {
     expect(reads.updatedAt).toBe(NOW);
     // The page still draws relative times from the newest attempt.
     expect(reads.checkedAt).toBe(NOW + 30_000);
+  });
+
+  test('an answer that leaves out what the server always sends is a failed read', async () => {
+    const empty = fakeApi({
+      status: async () => normalizeStatus({}),
+      pools: async () => normalizePools({}),
+      requestsSummary: async () => normalizeRequestSummary({}),
+    }).api;
+    const incomplete = 'The server sent an incomplete answer.';
+    const fresh = await load(empty);
+    expect(fresh.error).toBe(incomplete);
+    // Without this, a server whose pools are unknown would look like one without accounts.
+    expect(fresh.reads.pools).toEqual({ data: null, error: incomplete });
+
+    const later = await load(empty, (await load(fakeApi().api)).reads);
+    expect(later.reads.status).toEqual({ data: STATUS, error: incomplete });
+    expect(later.reads.pools).toEqual({ data: POOLS, error: incomplete });
+    expect(later.reads.summary.data?.summary).toBe(SUMMARY);
+    expect(later.reads.summary.error).toBe(incomplete);
   });
 
   test('while every read keeps failing, the drawing clock still moves', async () => {

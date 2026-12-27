@@ -135,7 +135,8 @@
       "enable_gone": "This account's credential file is gone. Open Accounts to check.",
       "backup_done": "Backed up ({{size}}).",
       "action_failed": "That didn't work.",
-      "unclear": "The server didn't say whether that worked. Check the list, which was just read again."
+      "unclear": "The server didn't say whether that worked. Check the list, which was just read again.",
+      "enable_replaced": "Another account is in its place now, so nothing was sent. Open Accounts to check."
     },
     "pools": {
       "title": "Pools",
@@ -218,6 +219,7 @@
       "in_hours_minutes": "in about {{hours}} h {{minutes}} min",
       "in_days_one": "in about {{count}} day",
       "in_days_other": "in about {{count}} days"
-    }
+    },
+    "incomplete_answer": "The server sent an incomplete answer."
   }
 }

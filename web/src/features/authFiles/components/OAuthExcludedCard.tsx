@@ -6,7 +6,7 @@ export type OAuthExcludedCardProps = {
   disableControls: boolean;
   excludedError: OAuthConfigLoadError;
   excluded: Record<string, string[]>;
-  onRetry: () => void | Promise<void>;
+  onRetry: () => unknown;
   onAdd: () => void;
   onEdit: (provider: string) => void;
   onDelete: (provider: string) => void;

@@ -9,7 +9,7 @@ import { mock } from 'bun:test';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { UseAuthFilesDataResult } from '../../src/features/authFiles/hooks/useAuthFilesData';
 import type { ProviderGroup } from '../../src/features/taproot-quota/model/fromApi';
 import type { AuthFileItem } from '../../src/types/authFile';
@@ -132,6 +132,7 @@ const noop = () => {};
 const asyncNoop = async () => {};
 const fakeData: UseAuthFilesDataResult = {
   files: FILES,
+  heldNames: new Set(),
   selectedFiles: new Set(),
   selectionCount: 0,
   loading: false,
@@ -204,9 +205,12 @@ export const renderAccountsPage = () => {
   applyFixedData();
   return renderToStaticMarkup(
     createElement(
-      MemoryRouter,
-      null,
-      createElement(PageFrameContext.Provider, { value: frame }, createElement(AccountsPage))
+      PageFrameContext.Provider,
+      { value: frame },
+      // The page guards its unsaved settings, which only a data router can do.
+      createElement(RouterProvider, {
+        router: createMemoryRouter([{ path: '/', element: createElement(AccountsPage) }]),
+      })
     )
   );
 };

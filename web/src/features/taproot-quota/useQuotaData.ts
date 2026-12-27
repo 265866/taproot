@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readWhileShown } from '@/features/authFiles/readWhileShown';
 import { taprootApi } from '@/services/api/taproot';
 import { buildProviderGroups, type ProviderGroup } from './model/fromApi';
 import { HOUR_MS } from './model/projection';
@@ -57,10 +58,9 @@ export function useQuotaData(range: DateRange) {
   }, [range.from]);
 
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), AUTO_REFRESH_MS);
+    const stop = readWhileShown(load, AUTO_REFRESH_MS);
     return () => {
-      clearInterval(timer);
+      stop();
       requestRef.current += 1;
     };
   }, [load]);

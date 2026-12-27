@@ -15,6 +15,8 @@ interface ResetSettingsFormProps {
   busy: boolean;
 }
 
+type Edits = Partial<Record<keyof SettingsDraft, { value: string; base: string }>>;
+
 const FIELDS: { field: keyof SettingsDraft; label: string; hint: string }[] = [
   { field: 'marginMinutes', label: 'margin', hint: 'margin_hint' },
   { field: 'leadMinutes', label: 'lead', hint: 'lead_hint' },
@@ -29,11 +31,20 @@ export function ResetSettingsForm({ settings, onSave, busy }: ResetSettingsFormP
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const [edited, setEdited] = useState<SettingsDraft | null>(null);
+  // Each edited field with what was saved as it was edited. The others are as saved now.
+  const [edits, setEdits] = useState<Edits>({});
   const [error, setError] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<keyof SettingsDraft | null>(null);
   const [saving, setSaving] = useState(false);
-  const draft = edited ?? settingsDraft(settings);
+  const saved = settingsDraft(settings);
+  const draft = { ...saved };
+  for (const { field } of FIELDS) draft[field] = edits[field]?.value ?? saved[field];
+  const theirs = saving
+    ? []
+    : FIELDS.filter(({ field }) => {
+        const edit = edits[field];
+        return edit && saved[field] !== edit.base && saved[field] !== edit.value;
+      });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -46,15 +57,25 @@ export function ResetSettingsForm({ settings, onSave, busy }: ResetSettingsFormP
     }
     setInvalid(null);
     if (Object.keys(result.update).length === 0) {
-      setEdited(null);
+      setEdits({});
       setError(null);
       showNotification(t('resets.settings.no_changes'), 'info');
       return;
     }
     setSaving(true);
     try {
-      await onSave(result.update);
-      setEdited(null);
+      const now = settingsDraft(await onSave(result.update));
+      // What was typed since is not saved, so it stays, as an edit of what is saved now.
+      setEdits((current) =>
+        current === edits
+          ? {}
+          : Object.fromEntries(
+              Object.entries(current).map(([field, { value }]) => [
+                field,
+                { value, base: now[field as keyof SettingsDraft] },
+              ])
+            )
+      );
       setError(null);
       showNotification(t('resets.settings.saved'), 'success');
     } catch (err: unknown) {
@@ -83,12 +104,26 @@ export function ResetSettingsForm({ settings, onSave, busy }: ResetSettingsFormP
                 step={limits.integer ? 1 : 'any'}
                 value={draft[field]}
                 invalid={invalid === field}
-                onValueChange={(value) => setEdited({ ...draft, [field]: value })}
+                onValueChange={(value) =>
+                  setEdits((current) => ({
+                    ...current,
+                    [field]: { value, base: current[field]?.base ?? saved[field] },
+                  }))
+                }
               />
             </FormField>
           );
         })}
       </div>
+      {theirs.length > 0 && (
+        <Callout tone="warning" announce="soon">
+          {t('taproot_settings.changed_by_others', {
+            values: theirs
+              .map(({ field, label }) => `${t(`resets.settings.${label}`)}: ${saved[field] || '—'}`)
+              .join('; '),
+          })}
+        </Callout>
+      )}
       <div className={styles.settingsActions}>
         <Button type="submit" variant="primary" size="sm" busy={saving} disabled={busy}>
           {t('resets.settings.save')}

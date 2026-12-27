@@ -25,7 +25,7 @@ import {
   useModelsStore,
   useThemeStore,
 } from '@/stores';
-import { configApi } from '@/services/api';
+import { UnclearAnswer, writeRecording } from '@/features/taproot-settings/answers';
 import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
 import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { getErrorMessage } from '@/utils/helpers';
@@ -201,14 +201,15 @@ export function SystemPage() {
     updateConfigValue('request-log', requestLogDraft);
 
     try {
-      await configApi.updateRequestLog(requestLogDraft);
+      await writeRecording(requestLogDraft, t);
       clearCache('request-log');
       showNotification(t('notification.request_log_updated'), 'success');
       setRequestLogModalOpen(false);
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-      updateConfigValue('request-log', previous);
+      // Without a clear answer the switch was read again, and shows what is saved.
+      if (!(error instanceof UnclearAnswer)) updateConfigValue('request-log', previous);
       showNotification(
         `${t('notification.update_failed')}${message ? `: ${message}` : ''}`,
         'error'

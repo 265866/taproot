@@ -24,6 +24,7 @@ export function useRequestLogs(query: RequestLogQuery, enabled = true) {
   const [reloadKey, setReloadKey] = useState(0);
   /** The filters that the rows on screen answer. */
   const [answered, setAnswered] = useState<RequestLogQuery | null>(null);
+  const stale = answered !== null && answered !== query;
   // Each walk gets a generation; responses from an older filter are dropped.
   const generation = useRef(0);
   const loadingMore = useRef(false);
@@ -34,7 +35,6 @@ export function useRequestLogs(query: RequestLogQuery, enabled = true) {
     const previous = walked.current;
     if (previous?.query === query && previous.reloadKey === reloadKey) return;
     walked.current = { query, reloadKey };
-    const sameQuery = previous?.query === query;
     const current = ++generation.current;
     const anchor = Date.now();
     loadingMore.current = false;
@@ -48,13 +48,16 @@ export function useRequestLogs(query: RequestLogQuery, enabled = true) {
       })
       .catch((error: unknown) => {
         if (generation.current !== current) return;
-        setState((prev) => walkFailed(prev, sameQuery, getErrorMessage(error)));
+        // Only rows that answer these filters stay, whatever was asked for in between.
+        setState((prev) => walkFailed(prev, answered === query, getErrorMessage(error)));
+        if (answered !== query) setAnswered(null);
       });
-  }, [query, reloadKey, enabled]);
+  }, [query, reloadKey, enabled, answered]);
 
   const loadMore = useCallback(() => {
     const cursor = state.nextCursor;
-    if (!cursor || state.loading || loadingMore.current) return;
+    // A cursor goes on from the rows it came with, not from those of other filters.
+    if (!cursor || stale || state.loading || loadingMore.current) return;
     const current = generation.current;
     loadingMore.current = true;
     setState(startMore);
@@ -71,9 +74,9 @@ export function useRequestLogs(query: RequestLogQuery, enabled = true) {
       .finally(() => {
         if (generation.current === current) loadingMore.current = false;
       });
-  }, [query, state.nextCursor, state.loading, state.anchor]);
+  }, [query, stale, state.nextCursor, state.loading, state.anchor]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
-  return { ...state, stale: answered !== null && answered !== query, loadMore, reload };
+  return { ...state, stale, loadMore, reload };
 }

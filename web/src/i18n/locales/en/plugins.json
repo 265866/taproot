@@ -62,7 +62,9 @@
     "invalid_json": "Enter valid JSON",
     "expected_array": "Enter a JSON array",
     "expected_object": "Enter a JSON object",
-    "invalid_enum": "Choose one of the declared enum values"
+    "invalid_enum": "Choose one of the declared enum values",
+    "changed_ask_again": "This plugin changed after you were asked, so nothing was deleted.",
+    "not_deleted_changed": "{{name}} changed or was removed after you were asked, so nothing was deleted."
   },
   "plugin_store": {
     "title": "Plugin Store",
@@ -130,8 +132,6 @@
     "update_success": "Plugin updated",
     "install_failed": "Failed to install plugin",
     "update_failed": "Failed to update plugin",
-    "status_pending": "Plugin files were updated, but the local status has not refreshed yet. Refresh later or check backend logs.",
-    "registration_pending": "Plugin files were updated, but registration is still pending. Refresh later or check backend logs.",
     "restart_required_notice": "Restart the service to load the new plugin version",
     "restart_required_banner": "Restart the service to apply the new version of: {{plugins}}",
     "open_repository": "Open repository",
@@ -157,7 +157,11 @@
     "gate_step2_action": "I have read and understand these risks",
     "gate_step3_prompt": "To confirm, type \"{{token}}\" in the box below",
     "gate_step3_action": "Install this plugin",
-    "gate_step3_hint": "Enter the exact identifier shown above to enable installation."
+    "gate_step3_hint": "Enter the exact identifier shown above to enable installation.",
+    "unconfirmed": "{{name}}: it isn't confirmed that this worked. Check the list.",
+    "withdrawn": "{{name}}: nothing was sent, because you left the page.",
+    "changed_ask_again": "This plugin changed in the store after you were asked, so nothing was sent. Check it again.",
+    "offer_gone": "The store no longer offers {{name}} the way it did when you were asked, so nothing was sent."
   },
   "plugin_resource": {
     "load_failed": "Failed to load plugin page",

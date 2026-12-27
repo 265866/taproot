@@ -6,12 +6,20 @@
 import { mock, spyOn } from 'bun:test';
 import { join } from 'node:path';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
 const src = (path: string) => join(import.meta.dir, '../../src', path);
 mock.module(src('features/taproot-quota/live/components/QuotaBody.module.scss'), () => ({
   default: new Proxy({}, { get: (_, key) => String(key) }),
+}));
+// It animates only what a real browser lays out; here each animation has ended at once.
+mock.module('motion/mini', () => ({
+  animate: (_: unknown, __: unknown, options?: { onComplete?: () => void }) => {
+    options?.onComplete?.();
+    return { stop: () => {} };
+  },
 }));
 // The static Accounts tests replace these for the whole run; here they are the real ones.
 const realFiles = await import('../../src/features/authFiles/hooks/useAuthFilesData.ts?real');
@@ -62,6 +70,10 @@ type Answer = unknown | Promise<unknown>;
 /** The server: the credentials it lists, the content it hands out, and what each write answers. */
 export const server = {
   files: [] as ServerFile[],
+  /** The accounts that taproot knows; it learns of a changed file later than the list does. */
+  quota: [] as object[],
+  /** Their quota windows. */
+  windows: [] as object[],
   /** What a download of a name gives. */
   content: {} as Record<string, unknown>,
   sent: [] as Sent[],
@@ -122,8 +134,12 @@ const stubClient = (client: typeof apiClient) => [
 const stubAll = () => [
   ...stubClient(apiClient),
   ...stubClient(Object.getPrototypeOf(apiClient) as typeof apiClient),
-  spyOn(taprootApi, 'accounts').mockImplementation(async () => ({ accounts: [] }) as never),
-  spyOn(taprootApi, 'quotaCurrent').mockImplementation(async () => ({ accounts: [] }) as never),
+  spyOn(taprootApi, 'accounts').mockImplementation(
+    async () => ({ accounts: server.quota }) as never
+  ),
+  spyOn(taprootApi, 'quotaCurrent').mockImplementation(
+    async () => ({ accounts: server.windows }) as never
+  ),
   spyOn(taprootApi, 'quotaSeries').mockImplementation(async () => ({ series: [] }) as never),
 ];
 
@@ -137,12 +153,22 @@ export const settle = (ms = 0) =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+/** What every page shares, and the next test finds. */
+function resetShared() {
+  clearToasts();
+  usePrivacyStore.setState({ showEmails: false });
+  useNotificationStore.setState({
+    confirmation: { id: 0, isOpen: false, answered: false, options: null },
+  });
+}
+
 /** Opens Accounts, with System before it in the history. */
-export async function openAccounts(files: ServerFile[], path = '/accounts') {
+export async function openAccounts(files: ServerFile[], path = '/accounts', quota = false) {
   await i18n.changeLanguage('en');
   Object.assign(server, { files, content: {}, sent: [], on: null });
+  if (!quota) Object.assign(server, { quota: [], windows: [] });
   useAuthStore.setState({ connectionStatus: 'connected' });
-  usePrivacyStore.setState({ showEmails: false });
+  resetShared();
   const page = createElement(AccountsPage);
   const router = createMemoryRouter(
     [
@@ -172,10 +198,7 @@ export async function close() {
   await act(async () => root?.unmount());
   host?.remove();
   root = host = null;
-  act(() => {
-    clearToasts();
-    useNotificationStore.setState({ confirmation: { id: 0, isOpen: false, options: null } });
-  });
+  act(resetShared);
 }
 let spies: ReturnType<typeof stubAll> = [];
 /** Another file that used this has put everything back, so each one sets it up again. */
@@ -185,10 +208,9 @@ export function setup() {
   applyRealHooks();
   spies = stubAll();
 }
-export function dispose() {
+export async function dispose() {
   for (const spy of spies) spy.mockRestore();
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
+  await leaveDom();
 }
 
 /** A control by its role's elements and its name, in the dialog on top when there is one. */
@@ -232,5 +254,12 @@ export const key = (name: string, target: EventTarget = document.activeElement ?
       new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
     );
   });
+export const clear = () => act(() => clearToasts());
 export const toasts = () =>
   [...document.querySelectorAll('.pg-toast')].map((el) => el.textContent ?? '').join(' | ');
+/** Refresh All, as the shell's button does it. */
+export async function refresh() {
+  const { triggerHeaderRefresh } = await import('../../src/hooks/useHeaderRefresh');
+  await act(async () => void (await triggerHeaderRefresh()));
+  await settle();
+}

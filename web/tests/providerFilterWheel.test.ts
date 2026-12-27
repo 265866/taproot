@@ -1,6 +1,7 @@
 /** The wheel over the provider filter's line, in every unit a browser counts in. */
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -11,10 +12,7 @@ const { ProviderFilter } = await import('@/features/accounts/components/Provider
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 /** Room for 400 px of a line that is 900 px long, 100 px along. */
 const WIDTH = 400;

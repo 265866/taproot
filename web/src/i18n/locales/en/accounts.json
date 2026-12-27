@@ -61,7 +61,8 @@
       "credential": "Credential",
       "advanced": "Advanced settings",
       "advanced_hint": "Prefix, proxy, priority, weight, retries, aliases",
-      "load_settings": "Load settings"
+      "load_settings": "Load settings",
+      "orphaned": "This account changed or was removed. Your unsaved settings are kept here so you can copy them. They can be saved only if the account comes back."
     }
   }
 }

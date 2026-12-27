@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton, IconX, SearchField, TextField } from 'pergola';
 import { MaskedValueChip } from '@/components/common/MaskedValueChip';
-import { useMaskableField, type MaskableField } from '../hooks/useMaskableField';
+import { useMaskableField, type MaskableField } from '@/hooks/useEmailMask';
 import styles from './RequestLogFilters.module.scss';
 
 const DEBOUNCE_MS = 300;

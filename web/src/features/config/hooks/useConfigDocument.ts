@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parse as parseYaml, parseDocument } from 'yaml';
+import { isRefusal } from '@/features/authFiles/answers';
 import { useConfigStore, useNotificationStore } from '@/stores';
 import {
   configFileApi,
@@ -421,6 +422,9 @@ export function useConfigDocument({
         } catch {
           // Keep the primary mutation/readback error; the cache is already invalidated.
         }
+      } else if (writeAttempted && !isRefusal(err)) {
+        // The text stays, and the next save compares it with what is saved then.
+        showNotification(t('auth_files.save_unconfirmed'), 'warning');
       } else {
         showNotification(`${t('notification.save_failed')}: ${message}`, 'error');
       }

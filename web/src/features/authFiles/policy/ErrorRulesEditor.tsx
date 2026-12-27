@@ -22,6 +22,7 @@ import {
   type ErrorRuleDraft,
 } from './errorRules';
 import { TextArea } from '@/components/TextArea';
+import { useMaskedField } from '../hooks/useMaskedField';
 import styles from './ErrorRulesEditor.module.scss';
 
 export interface ErrorRulesEditorProps {
@@ -41,6 +42,7 @@ const ADD_RULE = 'add-rule';
 
 export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditorProps) {
   const { t } = useTranslation();
+  const { shown, hint } = useMaskedField();
   const id = useId();
   const counter = useRef(0);
   const pendingFocus = useRef<string | null>(null);
@@ -111,11 +113,11 @@ export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditor
               </div>
             </div>
             <div className={styles.ruleFields}>
-              <FormField label={t(`${key}.status`)}>
+              <FormField label={t(`${key}.status`)} hint={hint(rule.status)}>
                 <TextField
                   data-focus={statusOf(rule.id)}
                   inputMode="numeric"
-                  value={rule.status}
+                  {...shown(rule.status)}
                   disabled={disabled}
                   invalid={statusError}
                   aria-describedby={statusError ? errorId : undefined}
@@ -126,7 +128,7 @@ export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditor
                 <Select
                   value={rule.action || null}
                   placeholder={t(`${key}.selectAction`)}
-                  missingLabel={(action) => action}
+                  missingLabel={(action) => shown(action).value}
                   disabled={disabled}
                   invalid={error === `${key}.invalidAction`}
                   options={actions.map((action) => ({
@@ -161,12 +163,15 @@ export function ErrorRulesEditor({ rules, onChange, disabled }: ErrorRulesEditor
                   </FormField>
                   <FormField
                     label={t(`${key}.matchValue`)}
-                    hint={match.kind === 'regex' ? t(`${key}.regexHint`) : undefined}
+                    hint={hint(
+                      match.value,
+                      match.kind === 'regex' ? t(`${key}.regexHint`) : undefined
+                    )}
                   >
                     <TextArea
                       data-focus={valueOf(match.id)}
                       rows={1}
-                      value={match.value}
+                      {...shown(match.value)}
                       disabled={disabled}
                       aria-invalid={invalid || undefined}
                       aria-describedby={invalid ? errorId : undefined}
