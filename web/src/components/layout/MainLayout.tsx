@@ -23,6 +23,7 @@ import {
 } from '@/stores/useAttentionStore';
 import { displayVersion } from '@/utils/appVersion';
 import { isSidebarToggleShortcut } from '@/utils/sidebarShortcut';
+import { AttentionCount } from './AttentionCount';
 import { navGroups, pageName, routeOrder, transitionVariant } from './navigation';
 import { PageFrameContext, type PageFrame } from './pageFrame';
 import { ShowEmailsSwitch } from './ShowEmailsSwitch';
@@ -156,17 +157,19 @@ export function MainLayout() {
       sidebarFooter={({ collapsed }) => <ShowEmailsSwitch collapsed={collapsed} />}
       version={t('sidebar.version', { version: displayVersion(__APP_VERSION__) })}
     >
-      <NeedsYouRunsContext value={needsYouRuns}>
-        <PageTransition
-          render={(layer: Location) => (
-            <PageFrameContext value={frameOf(layer.pathname)}>
-              <MainRoutes location={layer} />
-            </PageFrameContext>
-          )}
-          getRouteOrder={getRouteOrder}
-          getTransitionVariant={transitionVariant}
-        />
-      </NeedsYouRunsContext>
+      <AttentionCount count={attentionCount}>
+        <NeedsYouRunsContext value={needsYouRuns}>
+          <PageTransition
+            render={(layer: Location) => (
+              <PageFrameContext value={frameOf(layer.pathname)}>
+                <MainRoutes location={layer} />
+              </PageFrameContext>
+            )}
+            getRouteOrder={getRouteOrder}
+            getTransitionVariant={transitionVariant}
+          />
+        </NeedsYouRunsContext>
+      </AttentionCount>
       <RouteFocus path={location.pathname} scroll={false} />
     </AppShell>
   );
