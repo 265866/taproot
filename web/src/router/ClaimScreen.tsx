@@ -1,9 +1,10 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { TaprootMark } from '@/components/common/TaprootMark';
+import { Button, Callout, TextField } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { CLAIM_CODE_LENGTH, formatClaimInput, submitClaim } from './claimCode';
+import { Door } from './Door';
+import styles from './Door.module.scss';
 
 /** Where the code is, by how taproot runs: the examples' container name, or the systemd unit. */
 const LOG_COMMANDS = [
@@ -60,43 +61,39 @@ export function ClaimScreen({ node, claim, onClaimed }: ClaimScreenProps) {
   };
 
   return (
-    <div className="connection-gate">
-      <form className="connection-gate-card" onSubmit={(event) => void submit(event)}>
-        <TaprootMark className="connection-gate-mark" />
-        <h1 className="connection-gate-title">{t('connection_gate.claim_title')}</h1>
-        <p className="connection-gate-body">
-          {withSlot(t('connection_gate.claim_body', { node: SLOT }), <strong>{node}</strong>)}
-        </p>
-        <input
-          className="input connection-gate-code"
+    <Door title={t('connection_gate.claim_title')}>
+      <p>{withSlot(t('connection_gate.claim_body', { node: SLOT }), <strong>{node}</strong>)}</p>
+      <form className={styles.body} onSubmit={(event) => void submit(event)}>
+        <TextField
+          mono
+          className={styles.code}
           value={code}
-          onChange={(event) => setCode(formatClaimInput(event.target.value))}
+          onValueChange={(value) => setCode(formatClaimInput(value))}
           placeholder="XXXX-XXXX"
           aria-label={t('connection_gate.claim_code_label')}
-          aria-invalid={error ? true : undefined}
+          invalid={error !== null}
           autoComplete="off"
           autoCapitalize="characters"
-          spellCheck={false}
           autoFocus
         />
         {error && (
-          <p className="connection-gate-error" role="alert">
+          <Callout tone="danger" announce="now">
             {mask(error)}
-          </p>
+          </Callout>
         )}
-        <Button type="submit" disabled={!complete} loading={pending}>
+        <Button type="submit" variant="primary" block disabled={!complete} busy={pending}>
           {t('connection_gate.claim_submit')}
         </Button>
-        <p className="connection-gate-hint">
-          {t('connection_gate.claim_hint')}
-          {LOG_COMMANDS.map((command) => (
-            <Fragment key={command}>
-              <br />
-              <code>{command}</code>
-            </Fragment>
-          ))}
-        </p>
       </form>
-    </div>
+      <p className={styles.hint}>
+        {t('connection_gate.claim_hint')}
+        {LOG_COMMANDS.map((command) => (
+          <Fragment key={command}>
+            <br />
+            <code>{command}</code>
+          </Fragment>
+        ))}
+      </p>
+    </Door>
   );
 }
