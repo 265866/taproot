@@ -31,6 +31,7 @@ import { useAuthFilesModels } from '@/features/authFiles/hooks/useAuthFilesModel
 import { useAuthFilesPrefixProxyEditor } from '@/features/authFiles/hooks/useAuthFilesPrefixProxyEditor';
 import { useAuthFilesStatusBarCache } from '@/features/authFiles/hooks/useAuthFilesStatusBarCache';
 import { getAuthFileRefreshKey } from '@/features/authFiles/manualRefresh';
+import { readWhileShown } from '@/features/authFiles/readWhileShown';
 import { Ledger } from '@/features/taproot-quota/components/Ledger';
 import { ProviderCard } from '@/features/taproot-quota/components/ProviderCard';
 import type { ChartView } from '@/features/taproot-quota/model/chart';
@@ -47,7 +48,6 @@ import { useQuotaData } from '@/features/taproot-quota/useQuotaData';
 import { REFRESHABLE_PROVIDERS, useQuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
-import { useInterval } from '@/hooks/useInterval';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNow } from '@/hooks/useNow';
@@ -184,13 +184,12 @@ export function AccountsPage() {
   const firstLoadRef = useRef(true);
   useEffect(() => {
     if (!isCurrentLayer) return;
-    void loadFiles(firstLoadRef.current ? undefined : { background: true });
-    firstLoadRef.current = false;
+    return readWhileShown(() => {
+      const first = firstLoadRef.current;
+      firstLoadRef.current = false;
+      return loadFiles(first ? undefined : { background: true });
+    }, FILES_REFRESH_MS);
   }, [isCurrentLayer, loadFiles]);
-  useInterval(
-    () => void loadFilesInBackground().catch(() => {}),
-    isCurrentLayer ? FILES_REFRESH_MS : null
-  );
 
   // Upload and delete update the list themselves; a finished sign-in does not.
   const reloadAfterSignIn = useCallback(() => {
