@@ -96,6 +96,19 @@ describe('source drafts against a server that changed', () => {
     expect(parseYaml(result.draft).routing.strategy).toBe('fill-first');
   });
 
+  test('knows its own save again, whatever the server did to its layout', () => {
+    const mine = `${base}# mine`;
+    for (const stored of [`${mine}\n`, `${mine}\n`.replace('  strategy', '    strategy')]) {
+      expect(rebaseSourceDraft(base, mine, stored)).toEqual({ draft: stored, notice: null });
+    }
+    // Somebody else has changed another line since.
+    const latest = `${mine}\n`.replace('round-robin', 'fill-first');
+    expect(rebaseSourceDraft(base, mine, latest)).toEqual({ draft: latest, notice: 'rebased' });
+    // The same words with another value are another file.
+    const other = `${mine}\n`.replace('debug: false', 'debug: true');
+    expect(rebaseSourceDraft(base, `${mine} too`, other).notice).not.toBeNull();
+  });
+
   test('flags a conflict when both sides edited the same lines', () => {
     const latest = base.replace('round-robin', 'fill-first');
     const mine = base.replace('round-robin', 'wrr');
