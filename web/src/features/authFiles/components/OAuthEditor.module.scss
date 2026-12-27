@@ -82,6 +82,10 @@
 
 .mappingActions {
   gap: var(--pg-space-3);
+
+  > fieldset {
+    display: flex;
+  }
 }
 
 @media (max-width: $breakpoint-mobile) {

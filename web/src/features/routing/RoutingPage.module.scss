@@ -384,6 +384,7 @@ $label-x: $tier-pad + 1px + $index-size + 10px; // where tier names begin
   gap: 6px;
   margin: 0;
   padding: 0 0 0 18px;
+  list-style: disc;
   color: var(--pg-text);
   font-size: var(--pg-fs-body);
   line-height: 1.5;
