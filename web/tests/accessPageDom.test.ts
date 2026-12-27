@@ -357,7 +357,7 @@ test('an answer without the grant, or without what it did, is no success', async
   } as never);
   await press('Allow Work');
   await submit('Work');
-  expect(text()).toContain('did not say what changed');
+  expect(text()).toContain('did not confirm it. The page shows what is saved now');
   expect(server.calls).toEqual([]);
   expect(put).toHaveBeenCalledTimes(1);
   spyOn(taprootApi, 'dismissRequest').mockResolvedValue({} as never);
@@ -418,6 +418,36 @@ test('emails in names, notes and the search stay hidden, and are sent as they ar
   expect(document.activeElement).toBe(field('Search devices'));
 });
 
+test('a write whose answer is lost says so, and what the page shows now', async () => {
+  serve(twoRequests);
+  await mount();
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+  // `serve` puts them back.
+  spyOn(taprootApi, 'putSettings').mockImplementation(lost);
+  spyOn(taprootApi, 'dismissRequest').mockImplementation(lost);
+  const notices: string[] = [];
+  const { showNotification } = useNotificationStore.getState();
+  useNotificationStore.setState({ showNotification: (notice) => void notices.push(notice) });
+  cleanups.push(() => useNotificationStore.setState({ showNotification }));
+  const writes = [
+    () => press('Deny Work'),
+    async () => {
+      await press('Proxy for alice-work-laptop');
+      await press('Save');
+    },
+    async () => {
+      await press('Allow Work');
+      await submit('Work');
+    },
+  ];
+  for (const write of writes) {
+    await write();
+    const said = `${text()} ${notices.splice(0).join(' ')}`;
+    expect(said).toContain('did not confirm it. The page shows what is saved now');
+    expect(said).not.toContain('Failed to fetch');
+  }
+});
+
 test('a save whose answer lacks the version is no success, and nothing is saved over it', async () => {
   const server = serve(data);
   await mount();
@@ -435,7 +465,7 @@ test('a save whose answer lacks the version is no success, and nothing is saved 
   const successes = () => text().split('Access saved').length;
   const before = successes();
   await press('Save');
-  expect(text()).toContain('did not say what changed');
+  expect(text()).toContain('did not confirm it, and the lists could not be read since');
   expect(text()).toContain('Could not load the device list: Failed to fetch');
   expect(successes()).toBe(before);
   await press('Proxy for bob-laptop');

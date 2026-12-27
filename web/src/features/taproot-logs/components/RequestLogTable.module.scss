@@ -1,7 +1,7 @@
-// The link covers its row (see `pg-cover`), so the whole row opens the detail.
-.table {
+// The link covers its row (see `pg-cover`), so the whole row opens the detail. Old rows have no link.
+.table:not([data-stale]) {
   @media (hover: hover) {
-    [role='row']:has(> [role='cell'] a:hover) {
+    :global(.pg-table-row):hover {
       background: var(--pg-hover);
     }
   }

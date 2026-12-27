@@ -4,12 +4,11 @@
   }
 
   /*
-   * What sticks in the content goes under the tabs. This is the height of one line, for the first
-   * paint. The tabs then measure themselves. AppShell.css does the same for a top bar.
+   * What sticks in the content goes under the tabs. This is the height of one line, for the first paint of a page
+   * that `drawPage` made. The tabs then measure themselves.
    */
-  :root:has(.pg-tabs[data-sticky]) {
+  :root[data-pg-tabs] {
     --pg-tabs-height: 38px;
-    --pg-sticky-top: calc(var(--pg-banner-height) + var(--pg-strip-height) + var(--pg-tabs-height));
   }
 
   .pg-tabs {
@@ -173,7 +172,7 @@
   }
 
   @media (pointer: coarse) {
-    :root:has(.pg-tabs[data-sticky]) {
+    :root[data-pg-tabs] {
       --pg-tabs-height: 44px;
     }
 

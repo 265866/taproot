@@ -183,7 +183,11 @@ export function RequestLogTable({
   );
 
   return (
-    <Section aria-label={t('taproot_logs.tabs.requests')} className={styles.table}>
+    <Section
+      aria-label={t('taproot_logs.tabs.requests')}
+      className={styles.table}
+      data-stale={stale || undefined}
+    >
       <DataTable
         label={t('taproot_logs.tabs.requests')}
         columns={columns}

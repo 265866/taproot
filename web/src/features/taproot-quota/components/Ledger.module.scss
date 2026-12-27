@@ -71,7 +71,7 @@
     font-weight: 600;
   }
 
-  &:has(+ .rows[hidden]) {
+  &[data-last] {
     border-bottom: 0;
   }
 }
@@ -182,7 +182,7 @@
     color: var(--pg-text-faint);
   }
 
-  .bar {
+  [role='meter'] {
     opacity: 0.45;
   }
 }
@@ -204,33 +204,6 @@
   color: var(--pg-text);
   font-size: 14px;
   font-weight: 600;
-}
-
-/* Not Pergola's `Meter`, whose spoken value can carry a rounding tail, such as 28.000000000000004. */
-.bar {
-  height: 4px;
-  border-radius: 4px;
-  background: var(--pg-fill);
-  overflow: hidden;
-  forced-color-adjust: none;
-}
-
-.barFill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-
-  &[data-level='high'] {
-    background: var(--pg-ok);
-  }
-
-  &[data-level='medium'] {
-    background: var(--pg-warning);
-  }
-
-  &[data-level='low'] {
-    background: var(--pg-danger);
-  }
 }
 
 .cellFoot {

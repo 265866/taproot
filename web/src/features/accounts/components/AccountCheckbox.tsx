@@ -16,7 +16,10 @@ export function AccountCheckbox({
   className?: string;
 }) {
   return (
-    <label className={[styles.root, className].filter(Boolean).join(' ')}>
+    <label
+      className={[styles.root, className].filter(Boolean).join(' ')}
+      data-disabled={disabled || undefined}
+    >
       <input
         className={styles.input}
         type="checkbox"

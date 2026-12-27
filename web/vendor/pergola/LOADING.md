@@ -243,11 +243,34 @@ then runs two short scripts, and takes input between them. `drawPage` writes the
 Do not cut the start up with `import()`. The browser finds each of those files late, and the data came 1.3
 seconds later on a first visit, or 0.6 with all of them preloaded.
 
-The library does fetch three things late, none of which a start waits for: the menu of a page's actions, once there is
-one, what keeps toasts off a dialog, and the window that shows what could not be copied. So serve every file that the
-build writes. With Vite they are files of their own. With Bun they are too under `splitting: true`, and in the one script
-without it. Turn that on only for an app that has pages behind `import()` itself. Without any, Bun cuts the first script
-in two for nothing, and the parts compress worse: about 5 kB more for an app with menus and dialogs.
+**Leave the late parts to the library.** Three things are not needed as a page starts: the menu of its actions, what
+keeps toasts off a dialog, and the window that shows what could not be copied. Vite's production build makes files of
+them, which the page fetches when it needs them, or once it has nothing else to do. So serve every file that the build
+writes. With Bun they are in the script from the start, because Bun cuts up or wraps much more for an `import()` than it
+saves. A build condition says otherwise, as `conditions` in `Bun.build` or `resolve.conditions` in Vite, where the
+standard ones have to stay in the list:
+
+| Condition         | What it does                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `pergola-whole`   | All from the start. For a Vite build into one script                                   |
+| `pergola-late`    | Fetched later. For a Bun build with `splitting` and many pages, if it measures better  |
+| `pergola-no-menu` | No menu at all, 5 kB less in one script. A page whose actions need one throws an error |
+| `pergola-no-copy` | No copy button in `Breadcrumbs` and `CodeBlock`, 3 kB less. One that has it throws     |
+
+The last two go together, and a page that throws does so on a server too. What the app imports itself, a `Menu` or a
+`CopyButton`, is always there.
+
+When the file of a menu is gone, because the app was updated while the page was open, the page says so and offers to
+load itself again.
+
+**Build the stylesheet with `target: "bun"`,** if Bun builds it. For `browser`, Bun rewrites `:is()`, `light-dark()` and
+sides such as `inset-inline` for browsers that the library does not support. Without that its styles take 18.6 kB with
+brotli instead of 19.7, and a phone reads a fifth less.
+
+**No `:has()` in your styles, if a page draws charts.** With one such rule anywhere, Chromium checks it for every text that
+comes or goes, also where it matches nothing. Libraries for charts write hundreds of texts to measure them. In a test page
+with 600 of them, on a phone six times slower than a computer, 41 such rules took 14 seconds, one small rule 0.2 to 0.8,
+and none 0.01. Set an attribute or a class instead.
 
 **Get ready to write dates.** The first date takes about 35 ms, in one piece. A `Page` with `updatedAt` sees to
 that while it waits for its data, and `drawPage` sooner, while the scripts are on their way. A page of your own

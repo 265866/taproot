@@ -3,7 +3,7 @@
   display: inline-flex;
   cursor: pointer;
 
-  &:has(.input:disabled) {
+  &[data-disabled] {
     opacity: 0.6;
     cursor: not-allowed;
   }

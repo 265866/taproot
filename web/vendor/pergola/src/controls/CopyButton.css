@@ -5,7 +5,7 @@
     vertical-align: middle;
   }
 
-  .pg-copy:has(> .pg-icon-button) {
+  .pg-copy[data-icon] {
     flex: none;
   }
 

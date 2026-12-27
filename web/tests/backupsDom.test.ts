@@ -124,6 +124,25 @@ test('an answer that does not say what happened is not a success', async () => {
   );
 });
 
+test('a lost answer is not called a failure: a backup or a restore may be done', async () => {
+  const lost = new TypeError('Failed to fetch');
+  const [backups, restores] = [held('createBackup'), held('restoreBackup')];
+  const notices: string[] = [];
+  const { showNotification } = useNotificationStore.getState();
+  useNotificationStore.setState({ showNotification: (notice) => void notices.push(notice) });
+  cleanups.push(() => useNotificationStore.setState({ showNotification }));
+  await mount();
+  await press(byName('Back up now')[0]);
+  await act(async () => backups.waiting[0].reject(lost));
+  expect(notices).toEqual([expect.stringContaining('did not say what changed')]);
+  await askAndType();
+  await press(byName('Restore')[0]);
+  await act(async () => restores.waiting[0].reject(lost));
+  expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
+    'did not say what changed'
+  );
+});
+
 test('leaving the page closes a question that was not answered', async () => {
   const first = await mount();
   await askAndType();

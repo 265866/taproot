@@ -27,6 +27,12 @@ export const orLost = async <T>(answer: Promise<T>): Promise<T | null> => {
   }
 };
 
+/** A value as JSON, whatever order its fields have. The server sorts them when it writes a file. */
+export const sortedJson = (value: unknown): string =>
+  JSON.stringify(value, (_, inner: unknown) =>
+    isRecord(inner) ? Object.fromEntries(Object.entries(inner).sort()) : inner
+  );
+
 /** Whether two texts hold the same JSON; the server writes an upload as it came. */
 export const isSameJson = (a: string, b: string): boolean => {
   if (a === b) return true;

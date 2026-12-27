@@ -111,6 +111,8 @@
     "address_drop": "Leave it out",
     "gone_loses": "Loses {{permissions}} when you save",
     "stale": "It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them.",
+    "unconfirmed": "The server did not confirm it. The page shows what is saved now.",
+    "unconfirmed_unread": "The server did not confirm it, and the lists could not be read since. Refresh to see what is saved.",
     "held_one": "1 of your changes waits until it can be read.",
     "held_other": "{{count}} of your changes wait until it can be read.",
     "turned_off_too": "Somebody else turned off {{permission}} meanwhile. It is still off.",

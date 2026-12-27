@@ -1,7 +1,6 @@
 import { authFilesApi, normalizeOauthModelAlias } from '@/services/api/authFiles';
 import type { OAuthModelAliasEntry } from '@/types';
-import { isRecord } from '@/utils/helpers';
-import { orLost } from './answers';
+import { orLost, sortedJson } from './answers';
 
 export type RuleOutcome<Rule> =
   | { status: 'saved' }
@@ -47,11 +46,9 @@ async function writeRules<Rule>({
   return { status: isDone ? 'saved' : 'unconfirmed' };
 }
 
-/** Whether two lists hold the same aliases. The server may store the fields of one in another order. */
+/** Whether two lists hold the same aliases. */
 export const aliasesKey = (rules: OAuthModelAliasEntry[]): string =>
-  JSON.stringify(normalizeOauthModelAlias({ rules }).rules ?? [], (_, value: unknown) =>
-    isRecord(value) ? Object.fromEntries(Object.entries(value).sort()) : value
-  );
+  sortedJson(normalizeOauthModelAlias({ rules }).rules ?? []);
 
 /** Writes one provider's model aliases, unless they are not as the page showed them. */
 export const writeAliases = (

@@ -92,19 +92,22 @@
     color: var(--pg-danger-text);
   }
 
-  .pg-switch[data-label-side="end"]:has(.pg-switch-label) > .pg-switch-description,
-  .pg-switch[data-label-side="end"]:has(.pg-switch-label) > .pg-switch-error {
+  .pg-switch[data-label-side="end"]:not([data-bare]) > .pg-switch-description,
+  .pg-switch[data-label-side="end"]:not([data-bare]) > .pg-switch-error {
     margin-inline-start: calc(var(--pg-switch-width) + var(--pg-space-2));
   }
 
+  /* Only the thumb is dimmed. A dimmed track that is on looks like one that is off. */
   .pg-switch-track[aria-disabled] {
     cursor: not-allowed;
+  }
+
+  .pg-switch-track[aria-disabled]:not([aria-busy]) > .pg-switch-thumb {
     opacity: 0.55;
   }
 
   .pg-switch-track[aria-busy] {
     cursor: progress;
-    opacity: 1;
   }
 
   .pg-switch-track[aria-disabled] ~ .pg-switch-label {
@@ -123,8 +126,8 @@
     }
 
     /* The words under the label are not pressed, so they may sit inside its 44px. */
-    .pg-switch-row:has(> .pg-switch-label) + .pg-switch-description,
-    .pg-switch-row:has(> .pg-switch-label) + .pg-switch-error {
+    .pg-switch:not([data-bare]) > .pg-switch-row + .pg-switch-description,
+    .pg-switch:not([data-bare]) > .pg-switch-row + .pg-switch-error {
       margin-top: -10px;
     }
 
@@ -135,13 +138,11 @@
     }
 
     /* Alone it is too narrow. With words beside it, those are pressed too. */
-    .pg-switch[data-size="sm"] > .pg-switch-row > .pg-switch-track:not(:has(~ .pg-switch-label)) {
-      margin-inline: calc((var(--pg-touch) - 28px) / 2);
+    .pg-switch[data-bare] > .pg-switch-row > .pg-switch-track {
+      margin-inline: calc((var(--pg-touch) - var(--pg-switch-width)) / 2);
     }
 
-    .pg-switch[data-size="sm"]
-      > .pg-switch-row
-      > .pg-switch-track:not(:has(~ .pg-switch-label))::before {
+    .pg-switch[data-bare] > .pg-switch-row > .pg-switch-track::before {
       inset-inline: calc((100% - var(--pg-touch)) / 2);
     }
   }

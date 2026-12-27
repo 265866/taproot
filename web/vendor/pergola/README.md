@@ -16,7 +16,7 @@ keeps its own router, data and server.
 ## Install
 
 ```sh
-bun add github:265866/pergola#v0.1.3
+bun add github:265866/pergola#v0.1.5
 ```
 
 React 19 and `react-dom` are peer dependencies.
@@ -282,8 +282,8 @@ So text made from Markdown needs no more than this around it. `data-page` puts i
 
 ## Copy instead of install
 
-A build that cannot install from GitHub can keep a copy of a release. Copy the folder and point an alias
-at it. Import paths stay the same. TypeScript and Bun read it from `tsconfig.json`. In an app that
+A build that cannot install from GitHub can keep a copy of a release. Copy the folder, its `package.json` too, and
+point an alias at it. Import paths stay the same. TypeScript and Bun read it from `tsconfig.json`. In an app that
 `create-vite` made, add the same `paths` to `tsconfig.app.json`:
 
 ```json
@@ -307,6 +307,10 @@ export default defineConfig({
 
 The commands are files in the copy: `bun vendor/pergola/css-cli.ts src --out src/pergola.css` and
 `bun vendor/pergola/theme-check-cli.ts src/theme.css`.
+
+A test that builds the app with `Bun.build`, in Bun 1.3 and with the library linked into the project as in a workspace,
+says `Could not resolve: "#late/menu"`. Run it as `bun test ./tests/build.test.ts`, with `./`. Without that, `bun test` looks
+through the project first, and Bun 1.3 then no longer finds some files. Bun 1.4 does, and so does `bun build` in both.
 
 ## Develop
 

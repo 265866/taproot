@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { CopyButton } from "../controls/CopyButton";
+import { CopyButton } from "#late/copy-button";
 import { useText } from "../provider/text";
 
 export interface CodeTextProps {

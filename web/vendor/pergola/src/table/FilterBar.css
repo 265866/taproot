@@ -79,7 +79,7 @@
     }
 
     /* A choice with all its options in view needs the whole line. */
-    .pg-filters-controls > :is([role="radiogroup"], :has([role="radiogroup"], [aria-current])),
+    .pg-filters-controls > [role="radiogroup"],
     .pg-filters-controls > :only-child {
       grid-column: 1 / -1;
     }

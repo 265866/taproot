@@ -1,4 +1,5 @@
 import {
+  type AriaAttributes,
   type ChangeEvent,
   type KeyboardEvent,
   type PointerEvent,
@@ -113,6 +114,13 @@ const countOf = (groups: readonly OptionGroup<ComboboxOption>[]) =>
 
 /** The last option, which makes a new one. No option of the app has this value. */
 const CREATE = "\u0000create";
+
+/** For the box around the field, which has its border. */
+const lookOf = ({ size = "md" }: { size?: ControlSize | undefined }, control: AriaAttributes) => ({
+  "data-size": size,
+  "data-invalid": control["aria-invalid"] || undefined,
+  "data-blocked": control["aria-disabled"] || undefined,
+});
 
 /** A choice from a long list, found by typing. */
 export function Combobox(props: ComboboxProps): ReactElement {
@@ -280,7 +288,7 @@ function Pick(props: ComboboxPickProps): ReactElement {
   if (trigger === "input") {
     return (
       <span className="pg-combobox" data-trigger={trigger} aria-owns={choices.owns}>
-        <span className="pg-combobox-box" data-size={props.size ?? "md"}>
+        <span className="pg-combobox-box" {...lookOf(props, choices.control)}>
           <input
             {...PLAIN}
             role="combobox"
@@ -350,7 +358,7 @@ function Free(props: ComboboxFreeProps): ReactElement {
   useEarlyText(control, value, type);
   return (
     <span className="pg-combobox" data-trigger="input" aria-owns={choices.owns}>
-      <span className="pg-combobox-box" data-size={props.size ?? "md"}>
+      <span className="pg-combobox-box" {...lookOf(props, choices.control)}>
         <input
           {...PLAIN}
           role="combobox"

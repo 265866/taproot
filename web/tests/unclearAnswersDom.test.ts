@@ -1,4 +1,4 @@
-/** Clearing the application log and the recording switch on System, with an answer that says nothing. */
+/** Clearing the application log and the recording switch on System, with an answer that says nothing or is lost. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
@@ -54,15 +54,19 @@ const button = (name: RegExp, scope: ParentNode = document) =>
 const press = (target: HTMLElement) => act(async () => target.click());
 const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]')!;
 const text = () => document.body.textContent!;
+const answers: [string, () => Promise<never>][] = [
+  ['an empty answer', () => Promise.resolve({} as never)],
+  ['a lost answer', () => Promise.reject(new TypeError('Network Error'))],
+];
 
-test('the application log is cleared only when the server says so', async () => {
+test.each(answers)('with %s, the application log is not called cleared', async (_, answer) => {
   const spies = [
     spyOn(logsApi, 'fetchLogs').mockResolvedValue({
       lines: ['[2026-01-15 18:10:00] [--------] [info ] [x.go:1] first line'],
       'latest-timestamp': 1,
       'next-cursor': 'c1',
     } as never),
-    spyOn(logsApi, 'clearLogs').mockResolvedValue({} as never),
+    spyOn(logsApi, 'clearLogs').mockImplementation(answer),
   ];
   cleanups.push(() => spies.forEach((spy) => spy.mockRestore()));
   await mount(createElement(TaprootLogsPage), '/request-logs?tab=app');
@@ -71,11 +75,12 @@ test('the application log is cleared only when the server says so', async () => 
   await press(button(/^Confirm$/, dialog()));
   expect(spies[1]).toHaveBeenCalledTimes(1);
   expect(text()).toContain('did not say what changed');
+  expect(text()).not.toContain('Network Error');
   expect(text()).toContain('first line');
 });
 
-test('the recording switch on System is saved only when the server says so', async () => {
-  const write = spyOn(configApi, 'updateRequestLog').mockResolvedValue({});
+test.each(answers)('with %s, the recording switch on System is not saved', async (_, answer) => {
+  const write = spyOn(configApi, 'updateRequestLog').mockImplementation(answer);
   const models = useModelsStore.getState();
   useModelsStore.setState({ fetchModels: async () => [] });
   cleanups.push(() => {
@@ -90,5 +95,6 @@ test('the recording switch on System is saved only when the server says so', asy
   await press(button(/^Save$/, dialog()));
   expect(write).toHaveBeenCalledWith(false);
   expect(text()).toContain('did not say what changed');
+  expect(text()).not.toContain('Network Error');
   expect(useConfigStore.getState().config?.requestLog).toBe(true);
 });

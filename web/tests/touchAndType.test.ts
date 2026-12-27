@@ -62,15 +62,17 @@ describe('44 px on a touch screen', () => {
 
   test("a button that looks like a link and the sidebar's name answer in 44 px too", () => {
     const app = compileStyles('styles/app.scss');
-    expect(valueOf(declared(app, '.pg-brand', COARSE), 'position')).toBe('relative');
-    expect(valueOf(declared(app, '.pg-brand::after', COARSE), 'inset')).toBe(
-      'calc(50% - 22px) min(0px, 50% - 22px)'
+    const sidebar = pergolaStyles('src/layout/Sidebar.css');
+    expect(valueOf(declared(sidebar, '.pg-brand::after', COARSE), 'inset')).toBe('-9px 0');
+    const link = declared(
+      pergolaStyles('src/controls/Button.css'),
+      '.pg-button[data-variant="link"]::after',
+      COARSE
     );
-    // A mouse has the link that Pergola draws.
-    expect(declared(app, '.pg-brand')).toBe('');
-    expect(valueOf(declared(app, '.pg-button[data-variant=link]::after', COARSE), 'inset')).toBe(
-      'calc(50% - 22px) 0'
+    expect(valueOf(link, 'inset-block')).toBe(
+      'var(--pg-button-reach, calc(50% - var(--pg-touch) / 2))'
     );
+    expect(valueOf(declared(app, '.pg-button[data-variant=link]', COARSE), 'z-index')).toBe('1');
     const cell = declared(
       compileStyles('features/taproot-usage/tableLink.module.scss'),
       '.link',

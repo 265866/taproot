@@ -237,7 +237,7 @@ describe('a fix in Needs you', () => {
     page.unmount();
   });
 
-  test('masks what it announced too, as the switch says now', async () => {
+  test('masks what it says, and announces nothing old in other words', async () => {
     const calls = held();
     const page = mount();
     const show = () => act(() => usePrivacyStore.getState().toggleShowEmails());
@@ -249,7 +249,8 @@ describe('a fix in Needs you', () => {
     expect(said()).toContain('alice@example.com');
     show();
     expect(page.container.innerHTML).not.toContain('alice@example.com');
-    expect(said()).toContain('is full');
+    expect(page.container.textContent).toContain('is full');
+    expect(said()).toBe('');
     show();
     expect(page.container.textContent).toContain('disk of alice@example.com is full');
     page.unmount();

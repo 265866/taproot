@@ -47,6 +47,14 @@ export function useIsLayerOpen(watch = true): boolean {
   );
 }
 
+/** Whether one of them is a dialog. */
+export const useIsDialogOpen = (): boolean =>
+  useSyncExternalStore(
+    subscribe,
+    () => open.some(({ popup }) => popup?.isDialog),
+    () => false,
+  );
+
 /** The popups that are open, newest last. */
 export const openPopups = (): OpenPopup[] => open.flatMap(({ popup }) => popup ?? []);
 

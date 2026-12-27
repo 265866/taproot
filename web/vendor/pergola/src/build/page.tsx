@@ -101,6 +101,22 @@ const foldSidebar = (key: string) =>
   `try{const s=document.querySelector('.pg-shell[data-layout="sidebar"]'),v=localStorage.getItem(${literal(key)});if(v==="true")s.dataset.collapsed=v;else if(v)delete s.dataset.collapsed}catch(e){}`;
 
 /**
+ * What `AppShell` and `Tabs` say to the whole page, which has to be right before their script comes. In a script,
+ * because a page that the app's own build makes has a tag of its own.
+ */
+function tellPage(markup: string): string {
+  const shell = /<[^>]* class="pg-shell"[^>]*>/.exec(markup)?.[0] ?? "";
+  const says: [name: string, value: string][] = [];
+  if (shell.includes('data-layout="topbar"')) says.push(["Top", ""]);
+  const below = /data-phone-below="(\d+)"/.exec(shell)?.[1];
+  if (below && shell.includes('data-phone-nav="bar"')) says.push(["Bar", below]);
+  if (/ class="pg-tabs"[^>]* data-sticky=/.test(markup)) says.push(["Tabs", ""]);
+  return says
+    .map(([name, value]) => `document.documentElement.dataset.pg${name}="${value}"`)
+    .join(";");
+}
+
+/**
  * The first date a page writes takes long, in one piece. A page that waits for its data, and will say when that
  * was read, has the time for it while its scripts are on their way.
  */
@@ -188,6 +204,7 @@ export async function drawPage(options: PageOptions): Promise<DrawnPage> {
   const finish = [
     markup === rendered ? "" : SET_STYLES,
     markup.includes('data-layout="sidebar"') ? foldSidebar(sidebarKey) : "",
+    tellPage(markup),
   ]
     .filter(Boolean)
     .join(";");

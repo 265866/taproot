@@ -6,6 +6,9 @@ export type MoreSides = "start" | "end" | "both" | undefined;
 /** How near the edge the current choice may be before it is moved to the middle. */
 const EDGE = 28;
 
+/** What a wheel that counts in lines means by one. */
+const LINE = 16;
+
 /** Scrolls the line and never the window. */
 export function reveal(list: HTMLElement, tab: Element): void {
   const frame = list.getBoundingClientRect();
@@ -47,10 +50,11 @@ export function useSideScroll(
     };
     // A mouse has no other way along the line. At its end, the wheel moves the page again.
     const turn = (event: WheelEvent) => {
-      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX))
-        return;
+      const { deltaMode, deltaX, deltaY } = event;
+      if (event.defaultPrevented || event.ctrlKey || event.shiftKey) return;
+      if (Math.abs(deltaY) <= Math.abs(deltaX)) return;
       const before = box.scrollLeft;
-      box.scrollLeft += event.deltaY;
+      box.scrollLeft += deltaY * ([1, LINE, box.clientWidth][deltaMode] ?? 1);
       if (box.scrollLeft !== before) event.preventDefault();
     };
     latest.current = look;

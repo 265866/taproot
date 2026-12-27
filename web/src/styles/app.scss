@@ -41,39 +41,11 @@
   }
 }
 
-/* The app's name in the sidebar, and a button that looks like a link, are as tall as their text in Pergola. A
-   finger gets 44px, and nothing moves. */
+/* Pergola gives a button that reads as text 44px for a finger, but what comes after it in the page lies over the
+   room under it. */
 @media (pointer: coarse) {
-  .pg-brand {
-    position: relative;
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: calc(50% - 22px) min(0px, 50% - 22px);
-    }
-  }
-
   .pg-button[data-variant='link'] {
-    position: relative;
-    // What comes after it in the page would lie over the room under it.
     z-index: 1;
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: calc(50% - 22px) 0;
-    }
-  }
-}
-
-/* A locked switch is dimmed, which on light gives one that is on the gray of one that is off. Its thumb is
-   dimmed instead. */
-:root[data-pg-mode='light'] .pg-switch-track[aria-disabled][aria-checked='true']:not([aria-busy]) {
-  opacity: 1;
-
-  > .pg-switch-thumb {
-    opacity: 0.5;
   }
 }
 

@@ -15,7 +15,7 @@
     min-height: var(--pg-control-sm);
   }
 
-  .pg-search:has(> .pg-search-input:focus-visible) {
+  .pg-search.pg-search:focus-within {
     border-color: var(--pg-focus);
     outline: 1px solid var(--pg-focus);
   }
@@ -82,6 +82,11 @@
   @media (pointer: coarse) {
     .pg-search[data-size] {
       min-height: var(--pg-touch);
+    }
+
+    /* Over the field's border too. */
+    .pg-search-input {
+      margin-block: -1px;
     }
   }
 

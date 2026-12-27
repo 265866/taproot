@@ -131,6 +131,7 @@ export function pergolaLabels(t: TFunction, { sidebarShortcut }: LabelFacts): Pe
     typeToConfirm: (text) => own('type_to_confirm', { text }),
     notifications: t('notification.region_label'),
     dismiss: t('common.close'),
+    reload: t('shell.page_error_reload'),
     shortcuts: own('shortcuts'),
     keyOr: own('key_or'),
     keyThen: own('key_then'),

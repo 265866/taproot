@@ -6,6 +6,7 @@ import { leaveDom } from './helpers/leaveDom';
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
 const { act, createElement } = await import('react');
+const { clearToasts } = await import('pergola');
 const { createRoot } = await import('react-dom/client');
 await import('@/i18n');
 const { taprootApi } = await import('@/services/api/taproot');
@@ -245,6 +246,16 @@ describe('prices that somebody else has changed since', () => {
       expect(document.body.textContent!.includes('Prices saved')).toBe(isDone);
     }
     expect(document.body.textContent).toContain('did not say what changed');
+    act(() => clearToasts());
+    await type(field('claude-opus-* Input'), '4.25');
+    puts.mockImplementation(async () => {
+      read.mockRejectedValueOnce(new TypeError('Failed to fetch') as never);
+      throw new TypeError('Failed to fetch');
+    });
+    await save();
+    expect(document.body.textContent).toContain('did not say what changed');
+    expect(document.body.textContent).not.toContain('Could not save');
+    expect(field('claude-opus-* Input').value).toBe('4.25');
   });
 });
 

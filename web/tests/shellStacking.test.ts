@@ -96,3 +96,15 @@ describe("the app's own layers sit between Pergola's", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// With one such rule anywhere, Chromium looks at it again for every text that comes or goes, and the
+// charts write hundreds to measure them. Set an attribute or a class instead.
+test('no rule asks what is inside of an element', () => {
+  const library = new URL('../vendor/pergola/', import.meta.url);
+  const pergolaRules = readdirSync(fileURLToPath(library), { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.css'))
+    .flatMap((file) => rulesOf(file, readFileSync(new URL(file, library), 'utf8')));
+  expect(pergolaRules.length).toBeGreaterThan(500);
+  const asking = [...rules, ...pergolaRules].filter(({ selector }) => selector.includes(':has('));
+  expect(asking).toEqual([]);
+});

@@ -10,10 +10,10 @@
 
   .pg-theme-switch-choice {
     position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
     min-width: 28px;
     height: 24px;
     padding: 0 7px;
@@ -23,29 +23,34 @@
     cursor: pointer;
   }
 
-  .pg-theme-switch-choice:has(:checked) {
-    background: var(--pg-accent);
-    color: var(--pg-on-accent);
-  }
-
-  .pg-theme-switch-choice:has(:focus-visible) {
-    outline: 2px solid var(--pg-focus);
-    outline-offset: 2px;
-  }
-
+  /* It fills its choice from behind, and so draws which one is chosen and which has focus. */
   .pg-theme-switch-input {
     position: absolute;
     inset: 0;
+    z-index: -1;
+    border-radius: inherit;
     appearance: none;
     cursor: pointer;
   }
 
-  .pg-theme-switch-input:focus-visible {
-    outline: none;
+  .pg-theme-switch-input:checked {
+    background: var(--pg-accent);
+  }
+
+  .pg-theme-switch-input:checked ~ .pg-theme-switch-face {
+    color: var(--pg-on-accent);
+  }
+
+  /* A press goes through it to the radio button. */
+  .pg-theme-switch-face {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
   }
 
   @media (hover: hover) {
-    .pg-theme-switch-choice:hover:not(:has(:checked)) {
+    .pg-theme-switch-choice:hover {
       background: var(--pg-hover);
       color: var(--pg-text);
     }

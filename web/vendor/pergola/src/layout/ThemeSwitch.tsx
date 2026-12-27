@@ -51,8 +51,10 @@ function ThemeRadios({ look, choices = THEME_CHOICES }: ThemeSwitchProps): React
               checked={option === choice}
               onChange={() => setChoice(option)}
             />
-            <Icon size={14} />
-            <span className={iconOnly ? "pg-sr-only" : undefined}>{word}</span>
+            <span className="pg-theme-switch-face">
+              <Icon size={14} />
+              <span className={iconOnly ? "pg-sr-only" : undefined}>{word}</span>
+            </span>
           </label>
         );
       })}

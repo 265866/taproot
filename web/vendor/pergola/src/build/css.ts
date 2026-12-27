@@ -5,8 +5,8 @@ export type Files = ReadonlyMap<string, string>;
 
 /** For the library's own files, which are all written in one way. */
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?!type\b)([^;'"]*?)\s*from\s*["']([^"']+)["']/g;
-/** What they fetch once it is needed. */
-const LATER = /\bimport\("(\.[^"]+)"\)/g;
+/** What some builds fetch once it is needed, and others have from the start. The styles are the same. */
+const LATE = "#late/";
 /** The library as a module, in whatever way a file names it. */
 const LIBRARY = /(["'`])pergola\1/;
 /** What may stand between two words of code. */
@@ -28,9 +28,11 @@ const joined = (from: string, to: string): string => {
 };
 
 const resolve = (files: Files, from: string, to: string): string | undefined =>
-  ["", ".ts", ".tsx", "/index.ts"]
-    .map((end) => joined(from, to) + end)
-    .find((one) => files.has(one));
+  to.startsWith(LATE)
+    ? `src/late/whole/${to.slice(LATE.length)}.tsx`
+    : ["", ".ts", ".tsx", "/index.ts"]
+        .map((end) => joined(from, to) + end)
+        .find((one) => files.has(one));
 
 /** Every name between braces, as it is called where it comes from. Types load nothing. */
 const namesIn = (clause: string): string[] =>
@@ -65,11 +67,7 @@ export function classesFor(library: Files, app: Iterable<string>): Set<string> {
     reached.add(file);
     const text = library.get(file) ?? "";
     for (const [name] of text.matchAll(CLASS)) classes.add(name);
-    const others = [
-      ...[...text.matchAll(IMPORT)].map(([, , to = ""]) => to),
-      ...[...text.matchAll(LATER)].map(([, to = ""]) => to),
-    ];
-    for (const to of others) {
+    for (const [, , to = ""] of text.matchAll(IMPORT)) {
       const next = resolve(library, file, to);
       if (next) reach(next);
     }

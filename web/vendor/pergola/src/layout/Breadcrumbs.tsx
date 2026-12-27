@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { CopyButton } from "../controls/CopyButton";
+import { CopyButton } from "#late/copy-button";
 import { IconChevronRight } from "../lib/icons";
 import { useLabels } from "../provider/context";
 import { Link } from "../provider/link";

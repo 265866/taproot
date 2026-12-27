@@ -168,9 +168,11 @@ export function PricingEditor({ models, onSaved }: Props) {
       }
       const answer = await orLost(taprootApi.putPrices(merged.prices));
       // Without a table in the answer, the one that is saved says how it went.
-      const stored = isPriceList(answer?.prices) ? answer.prices : (await readPrices()).prices;
+      const stored = isPriceList(answer?.prices)
+        ? answer.prices
+        : (await readPrices().catch(() => null))?.prices;
       // The whole table was written, so a row that is not in it was left out.
-      if (draftsChanged(toDrafts(merged.prices), stored)) throw new UnclearAnswer(t);
+      if (!stored || draftsChanged(toDrafts(merged.prices), stored)) throw new UnclearAnswer(t);
       setSaved(stored);
       // What was typed while the save ran stays an unsaved change.
       setDrafts(rebaseDrafts(drafts, latest.current, stored));
@@ -179,12 +181,9 @@ export function PricingEditor({ models, onSaved }: Props) {
       showNotification(t('taproot_usage.pricing.saved'), 'success');
       onSaved();
     } catch (err) {
-      showNotification(
-        t('taproot_usage.pricing.save_failed', {
-          message: err instanceof Error ? err.message : String(err),
-        }),
-        'error'
-      );
+      const message = err instanceof Error ? err.message : String(err);
+      if (err instanceof UnclearAnswer) showNotification(message, 'warning');
+      else showNotification(t('taproot_usage.pricing.save_failed', { message }), 'error');
     } finally {
       setSaving(false);
     }

@@ -199,7 +199,7 @@
     }
 
     /* All of it is pressed, so it is as tall as a finger needs, and reaches into nothing under it. */
-    .pg-needs-head:has(> .pg-needs-meta > .pg-needs-toggle) {
+    .pg-needs-head[data-toggles] {
       min-height: var(--pg-touch);
     }
   }

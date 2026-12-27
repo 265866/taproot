@@ -86,6 +86,31 @@ describe('settings that somebody else has changed since Manage read them', () =>
     expect(server.writes().map(({ body }) => body)).toEqual([{ name: CLAUDE.name, priority: 7 }]);
   });
 
+  test('in another order, or gone because this page cleared them, are nobody else’s', async () => {
+    const alias = { name: 'upstream', alias: 'public' };
+    await advanced({ ...OLD, weight: 5, model_aliases: [alias] });
+    await type(field(/weight/i), '');
+    await type(field(/^Priority/), '');
+    await type(field(/^Prefix/), '');
+    await type(find('input', 'Alias') as HTMLInputElement, 'other');
+    // The save arrived, but its answer did not. The server sorts the fields as it writes them.
+    server.on = ({ method }) => {
+      if (method !== 'PATCH') return undefined;
+      store({
+        note: 'mine',
+        headers: OLD.headers,
+        model_aliases: [{ alias: 'public', name: 'upstream' }],
+      });
+      return Promise.reject(new TypeError('Network Error'));
+    };
+    await press(button('Save'));
+    page.clear();
+    server.on = undefined;
+    await press(button('Save'));
+    expect(shown()).not.toContain('Somebody else');
+    expect(server.writes()).toHaveLength(2);
+  });
+
   test('that cannot be read stop the save, and what was typed stays', async () => {
     await advanced(OLD);
     await type(field(/^Prefix/), 'typed');

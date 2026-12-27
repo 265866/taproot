@@ -243,6 +243,14 @@ export function TaprootAccessPage() {
     if (data.version !== version) throw new NotSent(outdated);
   };
 
+  /** Reads the lists after a write without a clear answer, and says what the page shows now. */
+  const lookAgain = async () => {
+    const { status } = await reload();
+    return t(
+      status === 'failed' ? 'taproot_access.unconfirmed_unread' : 'taproot_access.unconfirmed'
+    );
+  };
+
   const outdated = t('taproot_access.errors.access_changed_decide');
   const save = async () => {
     // What is saved is what is unsaved now, over the lists as they are now. It is sent like that or
@@ -276,8 +284,10 @@ export function TaprootAccessPage() {
     } catch (err: unknown) {
       const failure = saveFailure(err);
       change((current) => current && afterFailedSave(current, failure));
-      if (failure !== 'refused') await reload();
-      fail(failure === 'outdated' ? outdated : getErrorMessage(err));
+      const looked = failure === 'refused' ? '' : await lookAgain();
+      fail(
+        failure === 'unclear' ? looked : failure === 'outdated' ? outdated : getErrorMessage(err)
+      );
     }
   };
 
@@ -332,12 +342,17 @@ export function TaprootAccessPage() {
       case 'save_failed': {
         const { error } = outcome;
         const failure = saveFailure(error);
+        let looked = '';
         if (failure !== 'refused') {
           change((current) => current && { ...current, stale: true });
-          await reload();
+          looked = await lookAgain();
         }
         const changed = failure === 'outdated' || error instanceof AskedChanged;
-        const message = changed ? askedChanged(asked) : getErrorMessage(error);
+        const message = changed
+          ? askedChanged(asked)
+          : failure === 'unclear'
+            ? looked
+            : getErrorMessage(error);
         const now = latest.current && openRequest(latest.current.data, nodeId);
         // The form goes with its request, or went with the page.
         if (!now || left.current) showNotification(message, 'error');
@@ -366,9 +381,13 @@ export function TaprootAccessPage() {
     } catch (err: unknown) {
       // Somebody else closed it first, so the page is out of date.
       const closed = err instanceof TaprootApiError && err.code === 'not_found';
-      if (closed || saveFailure(err) !== 'refused') await reload();
+      const failure = saveFailure(err);
+      const looked = closed || failure !== 'refused' ? await lookAgain() : '';
       const changed = closed || err instanceof AskedChanged;
-      showNotification(changed ? askedChanged(asked) : getErrorMessage(err), 'error');
+      showNotification(
+        changed ? askedChanged(asked) : failure === 'unclear' ? looked : getErrorMessage(err),
+        'error'
+      );
     }
   };
 
