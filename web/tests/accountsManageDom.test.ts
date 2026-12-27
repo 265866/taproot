@@ -70,3 +70,69 @@ describe('closing Manage with a draft', () => {
     });
   }
 });
+
+describe('the credential policy', () => {
+  const policy = {
+    model_aliases: [{ name: 'upstream', alias: 'public' }],
+    request_scoped_errors: [
+      { status: 429, match: ['quota'], action: 'continue' },
+      { status: 503, match: ['busy'], action: 'stop' },
+    ],
+  };
+  const alias = () => find('input', 'Alias') as HTMLInputElement;
+  const rules = () => document.querySelectorAll('[role="group"][aria-labelledby]').length;
+
+  test('every label and description names one element that is there', async () => {
+    await advanced(policy);
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const attribute of ['for', 'aria-labelledby', 'aria-describedby'])
+      for (const el of document.querySelectorAll(`[${attribute}]`))
+        for (const id of el.getAttribute(attribute)!.split(' ')) expect(ids).toContain(id);
+    expect(alias().required).toBe(true);
+    expect(alias().value).toBe('public');
+    expect(rules()).toBe(2);
+  });
+
+  test('nothing in it changes while a save runs', async () => {
+    await advanced(policy);
+    await type(field(/^Prefix/), 'team');
+    let release = (_: unknown) => {};
+    server.on = ({ method }) =>
+      method === 'PATCH' ? new Promise((resolve) => (release = resolve)) : undefined;
+    await press(button('Save'));
+    for (const name of ['Add rule', 'Add model', 'Remove model']) await press(button(name));
+    for (const control of [alias(), field(/^Prefix/), field(/^Status code/)]) {
+      expect(control.readOnly || control.disabled).toBe(true);
+    }
+    expect(rules()).toBe(2);
+    expect(alias().value).toBe('public');
+    await press(button('Save'));
+    expect(server.writes()).toHaveLength(1);
+    release({ status: 'ok' });
+    await page.settle();
+  });
+});
+
+describe('the page on a phone', () => {
+  const viewport = (width: number) =>
+    (window as unknown as { happyDOM: { setViewport: (v: object) => void } }).happyDOM.setViewport({
+      width,
+    });
+
+  test('Refresh all is in the menu, and Add account stays in view', async () => {
+    viewport(390);
+    try {
+      await openAccounts([CLAUDE]);
+      expect(() => button('Refresh all')).toThrow();
+      expect(button('Add account').textContent).toBe('Add');
+      await press(button('More account actions'));
+      const items = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
+      expect(items[0]).toBe('Refresh all');
+      expect(items).toContain('Refresh all credentials');
+      await key('Escape');
+    } finally {
+      viewport(1024);
+    }
+  });
+});
