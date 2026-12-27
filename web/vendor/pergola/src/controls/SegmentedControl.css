@@ -166,8 +166,15 @@
     max-width: none;
   }
 
+  /* A choice with all its options in view needs the whole line of a narrow filter bar. */
+  @container pg-filters (width < 600px) {
+    .pg-filters-controls > .pg-segments-group {
+      grid-column: 1 / -1;
+    }
+  }
+
   @media (max-width: 767.98px) {
-    .pg-segments-group:has(> .pg-segments[data-overflow="wrap"]) {
+    .pg-segments-group[data-overflow="wrap"] {
       display: flex;
       align-items: stretch;
       width: 100%;

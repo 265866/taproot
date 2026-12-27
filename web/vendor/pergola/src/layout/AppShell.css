@@ -1,5 +1,8 @@
 @layer pergola {
   .pg-shell {
+    /* Again, for a phone's bar that only the shell knows of yet. */
+    --pg-bottom-inset: calc(var(--pg-phone-bar-height) + var(--pg-save-bar-height));
+
     display: grid;
     grid-template-areas: "banner banner" "side main";
     grid-template-rows: auto 1fr;
@@ -41,7 +44,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root:has(.pg-shell[data-layout="topbar"]) {
+  /*
+   * What the shell says to the whole page is on `<html>` too, for what is outside of it, such as toasts. `AppShell`
+   * sets that, and `drawPage` for the first paint. Never with `:has()`: the browser would look at the whole page
+   * again with every text that comes or goes.
+   */
+  :root[data-pg-top],
+  .pg-shell[data-layout="topbar"] {
     --pg-sticky-top: calc(var(--pg-banner-height) + 52px + var(--pg-tabs-height));
   }
 
@@ -60,11 +69,12 @@
       touch-action: none;
     }
 
-    :root:has(.pg-shell[data-phone-below="768"][data-menu-open]) {
+    :root[data-pg-menu="768"] {
       overflow: hidden;
     }
 
-    :root:has(.pg-shell[data-phone-below="768"][data-phone-nav="bar"]) {
+    :root[data-pg-bar="768"],
+    .pg-shell[data-phone-below="768"][data-phone-nav="bar"] {
       --pg-phone-bar-height: calc(58px + env(safe-area-inset-bottom));
     }
   }
@@ -84,11 +94,12 @@
       touch-action: none;
     }
 
-    :root:has(.pg-shell[data-phone-below="1024"][data-menu-open]) {
+    :root[data-pg-menu="1024"] {
       overflow: hidden;
     }
 
-    :root:has(.pg-shell[data-phone-below="1024"][data-phone-nav="bar"]) {
+    :root[data-pg-bar="1024"],
+    .pg-shell[data-phone-below="1024"][data-phone-nav="bar"] {
       --pg-phone-bar-height: calc(58px + env(safe-area-inset-bottom));
     }
   }

@@ -14,6 +14,11 @@
     overscroll-behavior: contain;
   }
 
+  /* However many there are, a dialog keeps the room for its title, its buttons and a few lines. */
+  .pg-toasts[data-over] {
+    max-height: max(64px, calc(100dvh - 320px));
+  }
+
   .pg-toasts:focus-visible {
     outline: none;
   }
@@ -106,7 +111,7 @@
     }
 
     /* A sheet covers the strip, so the toasts move up and leave it more room. */
-    :root:has(.pg-dialog) .pg-toasts {
+    .pg-toasts[data-over] {
       top: calc(8px + env(safe-area-inset-top));
     }
   }

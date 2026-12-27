@@ -52,6 +52,9 @@ const DOT_GROUPS = new Set("bs ca da de el es gl hr id is it mk nl pt ro sl sr t
 const SPACE_GROUPS = new Set("bg cs et fi hu kk lt lv nb nn no pl ru sk sv uk".split(" "));
 const SPANISH_WITH_COMMAS = new Set("419 do gt hn mx ni pa pe pr sv us".split(" "));
 
+/** The places between each three digits. */
+const THOUSANDS = /\B(?=(?:\d{3})+$)/g;
+
 /** The marks between thousands and before decimals, for the locales known not to write 1,234.5. */
 function numberMarks(locale: string | undefined): readonly [group: string, decimal: string] {
   const [language = "", ...rest] = (locale ?? "").toLowerCase().split(/[-_]/);
@@ -76,7 +79,7 @@ function toDigits(value: number, decimals: number): string {
 function writeNumber(digits: string, negative: boolean, settings?: FormatSettings): string {
   const [group, decimal] = numberMarks(settings?.locale);
   const [whole = "", rest] = digits.split(".");
-  const grouped = whole.replace(/\B(?=(?:\d{3})+$)/g, group);
+  const grouped = whole.replace(THOUSANDS, group);
   const text = rest === undefined ? grouped : `${grouped}${decimal}${rest}`;
   return negative && /[1-9]/.test(digits) ? `${MINUS}${text}` : text;
 }
@@ -300,7 +303,8 @@ export function formatAge(
   if (past >= -2 * SECOND && past < 5 * SECOND) return style === "bare" ? "now" : "just now";
   const size = Math.abs(past);
   let text = `${Math.floor(size / SECOND)} s`;
-  if (size >= DAY) text = `${formatNumber(Math.floor(size / DAY))} d`;
+  // Without `formatNumber()`, which every page that shows an age would then load.
+  if (size >= DAY) text = `${String(Math.floor(size / DAY)).replace(THOUSANDS, ",")} d`;
   else if (size >= HOUR) text = `${Math.floor(size / HOUR)} h`;
   else if (size >= MINUTE) text = `${Math.floor(size / MINUTE)} min`;
   if (style === "bare") return text;

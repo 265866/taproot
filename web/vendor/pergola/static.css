@@ -1186,6 +1186,24 @@
     .pg-button:not([data-variant="link"]) {
       min-height: var(--pg-touch);
     }
+
+    /* It reads as text, and answers to more than its line. Right above a field, only upwards. */
+    .pg-button[data-variant="link"] {
+      position: relative;
+    }
+
+    .pg-field-action,
+    .pg-setting-reset,
+    .pg-save-bar {
+      --pg-button-reach: calc(100% - var(--pg-touch) + 2px) -2px;
+    }
+
+    .pg-button[data-variant="link"]::after {
+      content: "";
+      position: absolute;
+      inset-block: var(--pg-button-reach, calc(50% - var(--pg-touch) / 2));
+      inset-inline: 0;
+    }
   }
 
   @media (forced-colors: active) {
@@ -1377,7 +1395,8 @@
     outline: none;
   }
 
-  .pg-text-field:has(.pg-text-field-input:focus) {
+  /* Twice, to weigh more than what says that something is wrong. */
+  .pg-text-field.pg-text-field:focus-within {
     border-color: var(--pg-focus);
     outline: 1px solid var(--pg-focus);
   }
@@ -1417,7 +1436,7 @@
   }
 
   @media (hover: hover) {
-    .pg-text-field:hover:not([data-blocked], :has(.pg-text-field-input:focus)) {
+    .pg-text-field:hover:not([data-blocked], :focus-within) {
       border-color: var(--pg-input-border-hover);
     }
 
@@ -1430,7 +1449,7 @@
     border-color: var(--pg-danger);
   }
 
-  .pg-text-field[data-invalid]:has(.pg-text-field-input:focus) {
+  .pg-text-field[data-invalid]:focus-within {
     outline-color: var(--pg-danger);
   }
 

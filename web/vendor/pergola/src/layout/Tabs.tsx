@@ -95,6 +95,7 @@ export function Tabs({
     const box = bar.current;
     if (!box || !sticky) return;
     const root = document.documentElement;
+    root.removeAttribute("data-pg-tabs");
     const measure = () => {
       root.style.setProperty("--pg-tabs-height", `${box.getBoundingClientRect().height}px`);
     };

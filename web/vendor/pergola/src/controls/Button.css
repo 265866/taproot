@@ -173,6 +173,24 @@
     .pg-button:not([data-variant="link"]) {
       min-height: var(--pg-touch);
     }
+
+    /* It reads as text, and answers to more than its line. Right above a field, only upwards. */
+    .pg-button[data-variant="link"] {
+      position: relative;
+    }
+
+    .pg-field-action,
+    .pg-setting-reset,
+    .pg-save-bar {
+      --pg-button-reach: calc(100% - var(--pg-touch) + 2px) -2px;
+    }
+
+    .pg-button[data-variant="link"]::after {
+      content: "";
+      position: absolute;
+      inset-block: var(--pg-button-reach, calc(50% - var(--pg-touch) / 2));
+      inset-inline: 0;
+    }
   }
 
   @media (forced-colors: active) {

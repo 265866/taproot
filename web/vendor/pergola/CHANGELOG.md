@@ -3,6 +3,66 @@
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may break things,
 and says so here.
 
+## 0.1.5 - 2026-12-27
+
+An app has nothing to change.
+
+### Added
+
+- The build condition `pergola-no-copy`, for an app whose pages have no path or block of code to copy. `Breadcrumbs` and
+  `CodeBlock` then leave the copy button out, with the window to copy by hand. LOADING.md has it beside `pergola-no-menu`,
+  and both work together.
+
+### Fixed
+
+- A switch, a select or a button in a box of the app's own stands in the middle of its table cell again. Since 0.1.4 it
+  stood 3px too high.
+- A text field and a combobox with an error show their focus as clearly as one without, as before 0.1.4. The same goes
+  for a search field under the pointer.
+- Under a finger, the app's name in the sidebar, the button that folds it, the links of the folded sidebar, a full-size
+  Switch whose label is hidden, a table's row that is one link and a search field answer to 44px. In the folded sidebar
+  the app's icon and the button beside it have 40px each, which is all there is. For that, a Switch with a hidden label
+  stands 2px further in on a touch screen. With a mouse nothing moves.
+- Tab to a control of the page's strip no longer scrolls the page up.
+- A wheel that counts in lines or pages moves a line of tabs or segments as far as any other. It moved by 3px.
+- Control+B leaves the sidebar alone while a dialog or a menu is open.
+- Meter and Progress give a screen reader 28 and not 28.000000000000004.
+
+## 0.1.4 - 2026-12-27
+
+### Changed
+
+- With Bun, all of the library is in the script from the start again, as in 0.1.2. In 0.1.3 its `import()` made Bun wrap
+  most of a build in one script, and cut one with `splitting` into many files, fifteen where there were six. **What to do:**
+  nothing. If you turned `splitting` off for 0.1.3, turn it on again. A build may choose, with the conditions that
+  LOADING.md lists: `pergola-whole`, `pergola-late`, and `pergola-no-menu` for an app without menus in its pages, whose one
+  script is 5 kB smaller with it. **For a Vite build into one script,** add `pergola-whole`.
+- With Vite, the parts that come later are fetched as soon as the page has nothing else to do. So a page that stays open
+  while the app is updated has its menu.
+- `drawPage` writes another script into the page. **What to do:** take the hashes that it returns, as LOADING.md says.
+- A few boxes are elsewhere, for an app with styles or tests of its own that reach into the library: the phone's status is
+  beside `pg-strip-end` and no longer in it, and what a `ThemeSwitch` shows of a choice is in a `pg-theme-switch-face`.
+- The library reads its own `package.json` to find some of its files. **What to do:** if you keep a copy of the library in
+  your app, copy that file too.
+- A search field, a text field and a combobox show their focus ring also while a button inside of them has the focus.
+- In a `FilterBar` on a phone, a `SegmentedControl` has the whole line only if it is right inside of the bar.
+
+### Fixed
+
+- **Pages with charts on a phone.** The library's styles had 41 rules with `:has()`, some of them for the whole page. They
+  made Chromium look at the page again with every text that came or went, and a library for charts writes hundreds of
+  texts to measure them. There are none left. In a test page with a chart and a table, the start took 0.37 seconds of
+  work instead of 2.9. **What to do:** nothing, but if your own styles have `:has()`, LOADING.md says what it costs.
+- When the file of a menu, or of the window to copy by hand, is gone after an update of the app, the page says so and
+  offers to load itself again. A press did nothing.
+- The strip on a phone cuts a status only when there is no room, and no longer at 40% of the width. The page's name and
+  the status each get what they need, and half of the room when both are too long.
+- A button that reads as text answers to 44px under a finger, in text, in tables and by itself.
+- A locked switch that is on no longer looks like one that is off, in the light theme.
+- NeedsYouList empties its last announcement when the app begins to write it in another way, such as with an address
+  hidden. A screen reader could read an old result again.
+- An age such as "3 min ago" no longer brings the code for numbers in every language along.
+
 ## 0.1.3 - 2026-12-26
 
 ### Added

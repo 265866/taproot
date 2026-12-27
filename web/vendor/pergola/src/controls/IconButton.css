@@ -28,6 +28,16 @@
       --pg-icon-button-reach: calc((var(--pg-touch) - var(--pg-control-sm)) / 2);
     }
 
+    /* That room may be the padding of a row, up to its edges. */
+    .pg-row-actions > .pg-icon-button {
+      margin-block: calc(var(--pg-icon-button-reach) - 4px);
+    }
+
+    .pg-row-actions:last-child > .pg-icon-button:last-child,
+    .pg-table-cell[data-kind="actions"] > .pg-icon-button:last-child {
+      margin-inline-end: 0;
+    }
+
     /* From the inside of its border. */
     .pg-icon-button::before {
       content: "";

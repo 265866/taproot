@@ -360,15 +360,16 @@ export function NeedsYouList({
  * What to read out: each result once, when it comes. A result moves from under its item to a row of
  * its own, and the list may be drawn again above results it already had. Neither is news.
  */
-/** Keeps what it says as runs, not as words, so an app that hides something hides it here too. */
+/** Forgets what it said as soon as the app writes it in another way, such as with an address hidden. */
 function useAnnouncement(current: readonly NeedsYouRun[]): { said: number; sentence: string } {
   const labels = useLabels();
   const text = useText();
   const heard = useRef<WeakSet<NeedsYouRun> | null>(null);
-  const [news, setNews] = useState<{ said: number; ended: readonly NeedsYouRun[] }>({
-    said: 0,
-    ended: [],
-  });
+  const [news, setNews] = useState({ said: 0, ended: [] as readonly NeedsYouRun[], sentence: "" });
+  const write = (runs: readonly NeedsYouRun[]) =>
+    runs.map((run) => labels.actionOn(text(run.title), text(run.text))).join(". ");
+  // In other words it would be read again, and it is old by now.
+  if (news.sentence !== write(news.ended)) setNews({ ...news, ended: [], sentence: "" });
   useEffect(() => {
     const first = heard.current === null;
     heard.current ??= new WeakSet();
@@ -377,12 +378,9 @@ function useAnnouncement(current: readonly NeedsYouRun[]): { said: number; sente
     for (const run of fresh) known.add(run);
     const ended = fresh.filter((run) => run.state !== "running");
     if (first || ended.length === 0) return;
-    setNews(({ said }) => ({ said: said + 1, ended }));
+    setNews(({ said }) => ({ said: said + 1, ended, sentence: write(ended) }));
   });
-  const sentence = news.ended
-    .map((run) => labels.actionOn(text(run.title), text(run.text)))
-    .join(". ");
-  return { said: news.said, sentence };
+  return news;
 }
 
 interface ItemProps {
@@ -423,7 +421,7 @@ function Item({
   return (
     <li ref={row} className="pg-needs-item" data-severity={severity} data-tone={tone}>
       <span className="pg-needs-icon">{icon ?? TONE_ICON[tone]}</span>
-      <div className="pg-needs-head pg-cover-host">
+      <div className="pg-needs-head pg-cover-host" data-toggles={detail ? "" : undefined}>
         <p className="pg-needs-meta">
           {severity === undefined ? null : <SeverityTag severity={severity} />}
           {category || dated ? (

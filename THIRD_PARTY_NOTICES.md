@@ -9981,7 +9981,7 @@ SOFTWARE.
 
 The dashboard draws with Pergola, a copy of whose release is in `web/vendor/pergola`. Its notice file covers what it brings along: the shapes of the Lucide icons, which the dashboard's own icons also use, and parts of the fonts Inter and JetBrains Mono, which the dashboard serves as files.
 
-- pergola v0.1.3, MIT AND ISC AND OFL-1.1 (https://github.com/265866/pergola/tree/v0.1.3)
+- pergola v0.1.5, MIT AND ISC AND OFL-1.1 (https://github.com/265866/pergola/tree/v0.1.5)
 
 ~~~~text
 MIT License
@@ -10008,7 +10008,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-NOTICE file of pergola v0.1.3:
+NOTICE file of pergola v0.1.5:
 
 ~~~~text
 # Third-party notices

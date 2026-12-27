@@ -75,18 +75,18 @@
     outline: none;
   }
 
-  .pg-combobox-box:has(> .pg-combobox-input:focus) {
+  .pg-combobox-box.pg-combobox-box:focus-within {
     border-color: var(--pg-focus);
     outline: 1px solid var(--pg-focus);
   }
 
   .pg-combobox-trigger[aria-invalid],
-  .pg-combobox-box:has(> [aria-invalid]) {
+  .pg-combobox-box[data-invalid] {
     border-color: var(--pg-danger);
   }
 
   .pg-combobox-trigger[aria-disabled],
-  .pg-combobox-box:has(> [aria-disabled]) {
+  .pg-combobox-box[data-blocked] {
     border-color: var(--pg-line-strong);
     background: var(--pg-hover);
     color: var(--pg-text-muted);

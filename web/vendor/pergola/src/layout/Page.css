@@ -11,8 +11,12 @@
     z-index: var(--pg-z-strip);
     display: flex;
     flex: none;
+    /*
+     * On a phone it is a grid: the way back or the menu, the page's name, room, a status, and the rest. The name and
+     * the status each get what they need, and as much as the other when there is too little for both.
+     */
+    grid-template-columns: auto minmax(0, max-content) 1fr minmax(0, max-content) auto;
     align-items: center;
-    gap: var(--pg-space-2);
     height: var(--pg-strip-height);
     padding-inline: max(var(--pg-gutter), env(safe-area-inset-left))
       max(var(--pg-gutter), env(safe-area-inset-right));
@@ -20,6 +24,11 @@
     background: var(--pg-page);
     color: var(--pg-text-muted);
     font-size: var(--pg-fs-meta);
+  }
+
+  /* It is in view already. Without this, focus on a control of it would scroll the page to make room under it. */
+  .pg-shell[data-layout="sidebar"] .pg-strip :where(:any-link, :enabled) {
+    scroll-margin-top: calc(-1 * (var(--pg-sticky-top) + var(--pg-space-3)));
   }
 
   /* Under a top bar, the strip scrolls away with the page. */
@@ -51,22 +60,45 @@
     display: flex;
     flex: none;
     align-items: center;
+    grid-column: 5;
     gap: var(--pg-space-2);
     margin-inline-start: auto;
+    padding-inline-start: var(--pg-space-2);
     font-variant-numeric: tabular-nums;
     text-align: end;
   }
 
-  /* A long one leaves room for the page's name. */
+  .pg-strip-end:empty {
+    display: none;
+  }
+
+  .pg-strip-back,
+  .pg-strip-menu {
+    grid-column: 1;
+    margin-inline-end: var(--pg-space-2);
+  }
+
+  .pg-strip-title {
+    grid-column: 2;
+  }
+
   .pg-strip-phone-status {
-    max-width: 40vw;
+    grid-column: 4;
+    margin-inline-start: var(--pg-space-2);
+  }
+
+  .pg-strip-phone-status,
+  .pg-strip-end {
+    color: var(--pg-text-muted);
+    font-size: var(--pg-fs-meta);
+    font-weight: 400;
   }
 
   /* An icon button's room for a finger may lie over the padding and the gaps of the strip. */
   @media (pointer: coarse) {
     .pg-strip-back,
     .pg-strip-menu {
-      margin-inline: -6px;
+      margin-inline: -6px 2px;
     }
 
     .pg-strip-end > .pg-strip-refresh {
@@ -187,6 +219,7 @@
 
   @media (max-width: 767.98px) {
     .pg-shell[data-phone-below="768"] .pg-strip {
+      display: grid;
       color: var(--pg-text);
       font-size: var(--pg-fs-title);
       font-weight: 600;
@@ -204,16 +237,11 @@
     .pg-shell[data-phone-below="768"] .pg-strip-phone-status {
       display: block;
     }
-
-    .pg-shell[data-phone-below="768"] .pg-strip-end {
-      color: var(--pg-text-muted);
-      font-size: var(--pg-fs-meta);
-      font-weight: 400;
-    }
   }
 
   @media (max-width: 1023.98px) {
     .pg-shell[data-phone-below="1024"] .pg-strip {
+      display: grid;
       color: var(--pg-text);
       font-size: var(--pg-fs-title);
       font-weight: 600;
@@ -230,12 +258,6 @@
     .pg-shell[data-phone-below="1024"] .pg-strip-time-short,
     .pg-shell[data-phone-below="1024"] .pg-strip-phone-status {
       display: block;
-    }
-
-    .pg-shell[data-phone-below="1024"] .pg-strip-end {
-      color: var(--pg-text-muted);
-      font-size: var(--pg-fs-meta);
-      font-weight: 400;
     }
   }
 }

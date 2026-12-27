@@ -119,7 +119,7 @@ export function SegmentedControl<Value extends string = string>({
 
   if (isLinks) {
     return (
-      <div className="pg-segments-group" data-block={block || undefined}>
+      <div className="pg-segments-group" data-block={block || undefined} data-overflow={overflow}>
         <ul {...looks} ref={links} aria-label={text(label)}>
           {shown.map((option) => (
             <li className="pg-segment-item" key={option.value}>
@@ -176,7 +176,7 @@ export function SegmentedControl<Value extends string = string>({
   };
 
   return (
-    <div className="pg-segments-group" data-block={block || undefined}>
+    <div className="pg-segments-group" data-block={block || undefined} data-overflow={overflow}>
       <div
         {...looks}
         ref={group}

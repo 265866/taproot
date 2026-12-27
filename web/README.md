@@ -59,7 +59,7 @@ Removed for good: Quick Start, AI Providers and API-key provider editing, sponso
 
 - To take a newer release, run `bun vendor/update-pergola.ts v0.1.1` with its tag. The script replaces the folder and records the tag, the commit, and a checksum in `vendor/pergola/vendored.json`. Then run `bun run verify`: `src/i18n/pergolaLabels.ts` does not compile until every new label has a text. Run `bun scripts/taproot/third-party-notices.ts` too, because the release's license list is in `THIRD_PARTY_NOTICES.md`.
 - Do not edit the copy; `tests/pergolaVendor.test.ts` fails when a file in it differs from the release. Fix a fault in Pergola itself, and work around it here until its next release.
-- Do not restyle Pergola's `pg-` classes. Its rules sit in the CSS layer `pergola`, so any rule here outside a layer wins over them, wanted or not. `src/styles/app.scss` has the two exceptions, each with its reason.
+- Do not restyle Pergola's `pg-` classes. Its rules sit in the CSS layer `pergola`, so any rule here outside a layer wins over them, wanted or not. `src/styles/app.scss` has the one exception, with its reason.
 - Every page's root is `<Page {...usePageFrame()}>` (`src/components/layout/pageFrame.ts`), which fills the strip with the page's name, its stamp, and Refresh All.
 
 ## Shell

@@ -16,6 +16,9 @@ export interface ProgressProps {
   size?: "sm" | "md" | "lg" | undefined;
 }
 
+/** For a screen reader. A share of the scale times the scale would make 28.000000000000004 of 28. */
+const within = (value: number | null, max: number) => Math.min(Math.max(value || 0, 0), max);
+
 /** How far a job has come. For how full something is, use `Meter`. */
 export function Progress({
   value,
@@ -34,7 +37,7 @@ export function Progress({
         aria-label={text(label)}
         aria-valuemin={0}
         aria-valuemax={share === null ? undefined : max}
-        aria-valuenow={share === null ? undefined : share * max}
+        aria-valuenow={share === null ? undefined : within(value, max)}
         aria-valuetext={text(valueText)}
         data-unknown={share === null || undefined}
       >
@@ -143,7 +146,7 @@ export function Meter({
         aria-label={text(label)}
         aria-valuemin={0}
         aria-valuemax={scale}
-        aria-valuenow={share === null ? 0 : share * scale}
+        aria-valuenow={within(total, scale)}
         aria-valuetext={text(spoken)}
         data-unknown={share === null || undefined}
       >

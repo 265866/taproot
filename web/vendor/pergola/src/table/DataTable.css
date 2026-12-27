@@ -330,23 +330,24 @@
     line-height: 1.3;
   }
 
-  .pg-table-stack:has(> .pg-table-under) > :not(.pg-table-under) {
+  .pg-table-stack[data-under] > :not(.pg-table-under) {
     padding-top: 5px;
   }
 
-  /* A small switch or box would hang from the text line instead. */
-  :where(.pg-table-cell) > :where(:enabled, :has(:enabled)) {
+  /* A small switch or box would hang from the text line instead, in a box of the app's own too. */
+  :where(.pg-table-cell)
+    :where(:enabled, .pg-switch, .pg-copy, .pg-button-group, .pg-select, .pg-segments-group) {
     vertical-align: middle;
   }
 
   /* Several lines: every cell starts on the same first line. */
-  .pg-table-row:has(> .pg-table-cell[data-wrap]) {
+  .pg-table-row[data-wrap] {
     align-items: baseline;
     padding-block: var(--pg-space-2);
   }
 
   /* A button is taller than a line, and must not push the first line down. */
-  .pg-table-row:where(:has(> .pg-table-cell[data-wrap])) > .pg-table-cell[data-kind="actions"] {
+  .pg-table-row:where([data-wrap]) > .pg-table-cell[data-kind="actions"] {
     margin-block: -5px;
     padding-block: 0;
   }
@@ -401,7 +402,7 @@
       background: var(--pg-hover);
     }
 
-    .pg-table-head-cell:has(> .pg-table-sort:hover),
+    .pg-table-head-cell[data-sorts]:hover,
     .pg-table-group-toggle:hover {
       color: var(--pg-text);
     }
@@ -633,7 +634,7 @@
       --pg-table-row: var(--pg-touch);
     }
 
-    .pg-table-head-cell:has(> .pg-table-sort),
+    .pg-table-head-cell[data-sorts],
     .pg-table-group-toggle {
       min-height: var(--pg-touch);
     }
@@ -647,8 +648,14 @@
       padding-block: 0;
     }
 
-    .pg-table-cell[data-kind="actions"]:has(> .pg-icon-button:last-child) {
-      margin-inline-end: -8px;
+    /* With the line above the row, so that a finger has 44px. */
+    .pg-table-link::after {
+      top: -1px;
+    }
+
+    /* Cut at the side only: a button that reads as text answers to the height of its row. */
+    .pg-table-cell {
+      overflow-y: visible;
     }
 
     .pg-table-undo {
@@ -723,8 +730,7 @@
 
     .pg-table-row > .pg-table-cell[data-line="none"],
     .pg-table-row > .pg-table-cell[data-line]:empty,
-    .pg-table-row
-      > .pg-table-cell[data-line]:has(> .pg-table-stack > .pg-table-main:only-child:empty) {
+    .pg-table-row > .pg-table-cell[data-line][data-empty] {
       display: none;
     }
 
@@ -841,11 +847,11 @@
     .pg-table-box[data-card-columns="fit"]
       .pg-table-body
       > :is(.pg-table-group, .pg-table-below, .pg-table-note),
-    .pg-table-box[data-card-columns="fit"] .pg-table-row:has(+ .pg-table-below) {
+    .pg-table-box[data-card-columns="fit"] .pg-table-row[data-below] {
       grid-column: 1 / -1;
     }
 
-    .pg-table-box[data-card-columns="fit"] .pg-table-row:has(+ .pg-table-below) {
+    .pg-table-box[data-card-columns="fit"] .pg-table-row[data-below] {
       box-shadow: none;
     }
 

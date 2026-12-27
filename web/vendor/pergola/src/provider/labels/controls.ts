@@ -33,6 +33,7 @@ export const CONTROL_LABELS = {
   typeToConfirm: (text: string) => `Type ${text} to confirm`,
   notifications: "Notifications",
   dismiss: "Dismiss",
+  reload: "Reload the page",
   shortcuts: "Keyboard shortcuts",
   keyOr: "or",
   keyThen: "then",

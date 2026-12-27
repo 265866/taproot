@@ -226,12 +226,27 @@
       margin-inline-end: -6px;
     }
 
+    .pg-brand {
+      position: relative;
+    }
+
+    /* A long name ends sooner, for the button on the edge beside it. */
+    .pg-shell[data-layout="sidebar"] .pg-brand {
+      margin-inline-end: 5px;
+    }
+
+    .pg-brand::after {
+      content: "";
+      position: absolute;
+      inset: -9px 0;
+    }
+
     /* Mostly over the page's edge, where nothing is, and short of the app's name beside it. */
     .pg-sidebar-handle::before {
       content: "";
       position: absolute;
       inset-block: -13px;
-      inset-inline: -2px -19px;
+      inset-inline: -7px -19px;
     }
   }
 
@@ -248,6 +263,28 @@
     white-space: nowrap;
     pointer-events: none;
     transform: translateY(-50%);
+  }
+
+  /* The folded sidebar is wider than its links, by enough for a finger. */
+  @media (pointer: coarse) {
+    .pg-shell[data-collapsed]:not([data-menu-open]) > .pg-sidebar .pg-nav-link::before {
+      content: "";
+      position: absolute;
+      inset: 0 -4px;
+    }
+
+    .pg-shell[data-collapsed]:not([data-menu-open]) > .pg-sidebar .pg-brand {
+      margin-inline-end: 0;
+    }
+
+    /* From the page's edge to the button that folds it, which has 41px left between the app's icon and the page. */
+    .pg-shell[data-collapsed]:not([data-menu-open]) > .pg-sidebar .pg-brand::after {
+      inset-inline: -12px 0;
+    }
+
+    .pg-shell[data-collapsed] > .pg-sidebar > .pg-sidebar-handle::before {
+      inset-inline-start: -2px;
+    }
   }
 
   /* Only icons. Every word stays in the page for screen readers. */

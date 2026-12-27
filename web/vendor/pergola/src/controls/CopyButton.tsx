@@ -1,4 +1,5 @@
 import { type ComponentType, type ReactElement, useState } from "react";
+import { loadCopyByHand, useCopyAhead } from "#late/copy";
 import {
   type CopySource,
   newestCopy,
@@ -89,10 +90,13 @@ export function CopyControl({
   } | null>(null);
   const [open, setOpen] = useState(false);
   const { turn, now } = useTurn(value);
+  useCopyAhead();
   const copied = clipboard.state === "copied";
   const name = label ?? labels.copy;
   const iconSize = size === "sm" ? 13 : 14;
   const icon = copied ? <IconCheck size={iconSize} /> : <IconCopy size={iconSize} />;
+
+  const hasWords = showLabel || disabledReason !== undefined;
 
   const copy = async () => {
     const source = typeof value === "function" ? once(value) : value;
@@ -113,7 +117,7 @@ export function CopyControl({
     }
     try {
       const text = await (typeof source === "function" ? source() : source);
-      const { CopyByHand: Shown } = await import("./CopyByHand");
+      const Shown = await loadCopyByHand();
       if (isOver()) return;
       setByHand({ text, turn, Shown });
       setOpen(true);
@@ -123,8 +127,13 @@ export function CopyControl({
   };
 
   return (
-    <span className="pg-copy" data-quiet={quiet || undefined} data-state={clipboard.state}>
-      {showLabel || disabledReason !== undefined ? (
+    <span
+      className="pg-copy"
+      data-quiet={quiet || undefined}
+      data-icon={hasWords ? undefined : ""}
+      data-state={clipboard.state}
+    >
+      {hasWords ? (
         <Button size={size} icon={icon} disabledReason={disabledReason} onClick={copy}>
           <span className="pg-copy-label" data-text={text(name)} data-other={labels.copied}>
             {copied ? labels.copied : text(name)}

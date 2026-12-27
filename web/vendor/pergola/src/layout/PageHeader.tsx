@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode, Ref } from "react";
+import { LaterMenu, useMenuAhead } from "#late/menu";
 import { Button, type ButtonVariant } from "../controls/Button";
-import { LaterMenu } from "../controls/LaterMenu";
 import { LinkButton } from "../controls/LinkButton";
 import type { ActionItem } from "../lib/types";
 import { useLabels } from "../provider/context";
@@ -106,6 +106,7 @@ export function PageHeader({
 }: PageHeaderProps): ReactElement {
   const labels = useLabels();
   const text = useText();
+  useMenuAhead();
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const { desktop, phone } = placeActions(actions);
   const last = (a: PageAction, b: PageAction) =>

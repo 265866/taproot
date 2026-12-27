@@ -54,7 +54,12 @@ export function Switch({
   const blocked = busy || locked;
 
   return (
-    <div className="pg-switch" data-size={size} data-label-side={labelSide}>
+    <div
+      className="pg-switch"
+      data-size={size}
+      data-label-side={labelSide}
+      data-bare={hideLabel || undefined}
+    >
       <span className="pg-switch-row">
         <button
           type="button"

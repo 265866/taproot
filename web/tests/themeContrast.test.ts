@@ -101,23 +101,21 @@ for (const [mode, tokens] of Object.entries(THEMES)) {
     });
 
     test('a locked on switch stays distinct from an off one', () => {
-      const dim = (rule: string) => Number(rule.match(/opacity: ([\d.]+)/)?.[1] ?? Number.NaN);
-      const locked = readWeb('vendor/pergola/src/controls/Switch.css').split(
-        '.pg-switch-track[aria-disabled] {'
-      )[1];
-      const app = readWeb('src/styles/app.scss');
-      const own = app.slice(app.indexOf(":root[data-pg-mode='light'] .pg-switch-track"));
-      const [track, thumb] =
-        mode === 'white' ? [dim(own), dim(own.split('.pg-switch-thumb')[1])] : [dim(locked), 1];
+      // The library dims only the thumb, and the track keeps its color.
+      const css = readWeb('vendor/pergola/src/controls/Switch.css');
+      expect(css.split('.pg-switch-track[aria-disabled] {')[1].split('}')[0]).not.toContain(
+        'opacity'
+      );
+      const rule = css.split(
+        '.pg-switch-track[aria-disabled]:not([aria-busy]) > .pg-switch-thumb {'
+      );
+      const thumb = Number(rule[1].match(/opacity: ([\d.]+)/)![1]);
       for (const surface of SURFACES) {
-        const on = over({ ...c('pg-accent'), a: track }, c(surface));
+        const on = c('pg-accent');
         const off = c('pg-track-off');
         expect({ surface, ok: contrast(on, off) >= 1.5 }).toEqual({ surface, ok: true });
         // Its thumb still shows which side it is on.
-        const knob =
-          mode === 'white'
-            ? over({ ...c('pg-on-accent'), a: thumb }, on)
-            : over({ ...c('pg-on-accent'), a: track }, c(surface));
+        const knob = over({ ...c('pg-on-accent'), a: thumb }, on);
         expect({ surface, ok: contrast(knob, on) >= 3 }).toEqual({ surface, ok: true });
       }
     });

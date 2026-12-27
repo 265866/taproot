@@ -127,6 +127,8 @@
 }
 
 .named {
+  // Pergola centers the button in this box, and not the box in its cell.
+  vertical-align: middle;
   display: inline-flex;
   align-items: baseline;
   gap: 6px;

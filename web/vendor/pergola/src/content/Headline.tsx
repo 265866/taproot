@@ -133,7 +133,10 @@ function Parts({ parts }: { parts: readonly HeadlinePart[] }): ReactElement {
     if (event.key === "Enter" && event.repeat) event.preventDefault();
   };
   return (
-    <span className="pg-headline-parts">
+    <span
+      className="pg-headline-parts"
+      data-toggles={parts.some(({ onToggle }) => onToggle) || undefined}
+    >
       <span className="pg-headline-row">
         {parts.map(({ id, text: words, state, color, onToggle, pressed = false }, index) => (
           <Fragment key={id}>

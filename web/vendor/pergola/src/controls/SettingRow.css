@@ -83,8 +83,13 @@
     max-width: 55%;
   }
 
-  .pg-setting-control:has(> .pg-text-field-group, > .pg-number-field, > .pg-combobox) {
-    flex-basis: 220px;
+  @media (min-width: 768px) {
+    .pg-setting-control:not([data-width]) > .pg-text-field-group,
+    .pg-setting-control:not([data-width]) > .pg-number-field,
+    .pg-setting-control:not([data-width]) > .pg-combobox {
+      width: 220px;
+      max-width: 100%;
+    }
   }
 
   .pg-setting > .pg-setting-control[data-width="sm"] {
@@ -106,35 +111,38 @@
   }
 
   @media (max-width: 767.98px) {
+    /* The second column is as wide as a lone switch, and nothing without one. */
     .pg-setting {
-      flex-direction: column;
-      align-items: stretch;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--pg-space-2) 0;
     }
 
     .pg-setting-words {
-      flex: none;
-      align-self: auto;
+      align-self: start;
     }
 
     .pg-setting > .pg-setting-control,
-    .pg-setting > .pg-setting-control[data-width],
-    .pg-setting-control:has(> .pg-text-field-group, > .pg-number-field, > .pg-combobox) {
-      flex: none;
-      align-items: flex-start;
-      max-width: none;
+    .pg-setting > .pg-setting-control[data-width] {
+      display: contents;
     }
 
-    .pg-setting-control[data-fact] {
+    .pg-setting > .pg-setting-control[data-fact] {
+      display: block;
+      grid-column: 1 / -1;
+      max-width: none;
       text-align: start;
     }
 
-    /* A lone switch stays beside its words, where the thumb expects it. */
-    .pg-setting:has(> .pg-setting-control > .pg-switch:only-child) {
-      flex-direction: row;
+    .pg-setting-control > * {
+      grid-column: 1 / -1;
+      justify-self: start;
     }
 
-    .pg-setting:has(> .pg-setting-control > .pg-switch:only-child) > .pg-setting-words {
-      flex: 1;
+    /* It stays beside its words, where the thumb expects it. */
+    .pg-setting-control > .pg-switch:only-child {
+      grid-area: 1 / 2;
+      margin-inline-start: var(--pg-space-6);
     }
   }
 }

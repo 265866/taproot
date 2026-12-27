@@ -271,6 +271,7 @@ const HeadCell = memo(function HeadCell({
       className="pg-table-head-cell"
       data-kind={kind}
       data-priority={priority}
+      data-sorts={control ? "" : undefined}
       aria-label={text(nameOf(column))}
       aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
     >
@@ -414,16 +415,15 @@ function TableRow<Row>({ row, state, columns, places, cuts }: RowProps<Row>): Re
    * For a column that may have something before or under its cells, both outside a link. The boxes are there
    * also without either, or what has focus in the cell would be made anew as one comes.
    */
-  const around = (column: TableColumn<Row>, main: ReactNode) => {
-    const [before, under] = [column.before?.(row), column.under?.(row)];
-    return (
-      <div className="pg-table-stack">
-        {isGiven(before) ? <div className="pg-table-before">{text(before)}</div> : null}
-        <div className="pg-table-main">{main}</div>
-        {isGiven(under) ? <div className="pg-table-under">{text(under)}</div> : null}
-      </div>
-    );
-  };
+  const around = (main: ReactNode, before: ReactNode, under: ReactNode) => (
+    <div className="pg-table-stack" data-under={isGiven(under) ? "" : undefined}>
+      {isGiven(before) ? <div className="pg-table-before">{text(before)}</div> : null}
+      <div className="pg-table-main">{main}</div>
+      {isGiven(under) ? <div className="pg-table-under">{text(under)}</div> : null}
+    </div>
+  );
+  const hasBelow = below !== undefined && below !== null && below !== false;
+  let wraps = false;
 
   let content: ReactNode;
   if (removed) {
@@ -444,10 +444,15 @@ function TableRow<Row>({ row, state, columns, places, cuts }: RowProps<Row>): Re
       const place = places[index];
       const shown = text(column.cell(row));
       const plain = typeof shown === "string" || typeof shown === "number";
+      const stacks = column.before !== undefined || column.under !== undefined;
+      const [before, under] = stacks ? [column.before?.(row), column.under?.(row)] : [];
+      const isEmpty = stacks && !isGiven(shown) && !isGiven(before) && !isGiven(under);
+      if (wrap) wraps = true;
       const cell = {
         className: "pg-table-cell",
         "data-kind": kind,
         "data-wrap": wrap || undefined,
+        "data-empty": isEmpty || undefined,
         "data-priority": priority,
         "data-line": place?.line,
         "data-side": place?.side,
@@ -455,7 +460,7 @@ function TableRow<Row>({ row, state, columns, places, cuts }: RowProps<Row>): Re
         title: cuts && plain && !wrap && kind !== "code" ? String(shown) : undefined,
       };
       const main = index > 0 || href === undefined ? shown : linkTo(href, shown);
-      const inside = column.before || column.under ? around(column, main) : main;
+      const inside = stacks ? around(main, before, under) : main;
       return index > 0 ? (
         <td key={id} {...ROLE.cell} {...cell}>
           {inside}
@@ -480,18 +485,20 @@ function TableRow<Row>({ row, state, columns, places, cuts }: RowProps<Row>): Re
         {...looks}
         className="pg-table-row"
         data-mode={mode}
+        data-wrap={wraps || undefined}
+        data-below={hasBelow || undefined}
         data-link={linked || undefined}
         aria-current={linked ? undefined : current}
       >
         {content}
       </tr>
-      {below === undefined || below === null || below === false ? null : (
+      {hasBelow ? (
         <tr {...ROLE.row} {...looks} className="pg-table-below">
           <td {...ROLE.cell} className="pg-table-wide" colSpan={columns.length}>
             {text(below)}
           </td>
         </tr>
-      )}
+      ) : null}
     </>
   );
 }

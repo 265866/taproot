@@ -141,10 +141,10 @@ export function PageStrip({
       <span className="pg-strip-title" data-with-crumbs={Boolean(crumbs?.length) || undefined}>
         {text(title)}
       </span>
+      {shell?.phoneStatus ? (
+        <span className="pg-strip-phone-status">{shell.phoneStatus}</span>
+      ) : null}
       <span className="pg-strip-end">
-        {shell?.phoneStatus ? (
-          <span className="pg-strip-phone-status">{shell.phoneStatus}</span>
-        ) : null}
         {stripEnd}
         {updatedAt === undefined ? null : (
           <>
