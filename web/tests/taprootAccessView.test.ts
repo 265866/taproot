@@ -182,9 +182,12 @@ describe('the device table', () => {
     ]) {
       const tag = switchTag(html, label);
       expect(tag).toContain('aria-disabled="true"');
-      const id = /aria-describedby="([^"]+)"/.exec(tag)?.[1];
-      expect(html).toContain(`id="${id}">${note}<`);
-      expect(html).toContain(reason);
+      const text = (/aria-describedby="([^"]+)"/.exec(tag)?.[1] ?? '')
+        .split(' ')
+        .map((id) => new RegExp(`id="${id}">(?:<span[^>]*>)?([^<]*)<`).exec(html)?.[1])
+        .join(' | ');
+      expect(text).toContain(reason);
+      expect(text).toEndWith(` | ${note}`);
     }
     const free = switchTag(html, 'Proxy for bob-laptop');
     expect(free).not.toContain('aria-describedby');

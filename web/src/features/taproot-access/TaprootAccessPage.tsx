@@ -812,6 +812,16 @@ const LOCK_NOTES: Record<NonNullable<SwitchLock>, string> = {
   address_never: 'never',
 };
 
+/**
+ * A locked switch: a word under it, for which there is room, and the reason in full as its
+ * description, for whoever does not see the sentence under the device's name.
+ */
+const lockedBy = (lock: SwitchLock, t: Translate) =>
+  lock && {
+    lockedReason: t(`taproot_access.${LOCK_NOTES[lock]}`),
+    description: <span className="visually-hidden">{t(`taproot_access.lock_reason.${lock}`)}</span>,
+  };
+
 const OS_NAMES: Record<string, string> = {
   linux: 'Linux',
   windows: 'Windows',
@@ -890,7 +900,7 @@ function DeviceSwitch({
       hideLabel
       checked={permissions[permission]}
       label={t(`taproot_access.${permission}_label`, { name })}
-      lockedReason={lock ? t(`taproot_access.${LOCK_NOTES[lock]}`) : undefined}
+      {...lockedBy(lock, t)}
       onChange={(value) => setDraft((d) => setPermission(d, device, permission, value))}
     />
   );
@@ -1163,7 +1173,7 @@ function useAccessColumns(setDraft: SetDraft, saved: AddressGrant[]): TableColum
               hideLabel
               checked={false}
               label={t('taproot_access.admin_label', { name: row.address.cidr })}
-              lockedReason={t('taproot_access.never')}
+              {...lockedBy('address_never', t)}
               onChange={() => undefined}
             />
           );
