@@ -1,14 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MaskedValueChip } from '@/components/common/MaskedValueChip';
 import { useTranslation } from 'react-i18next';
-import { Select } from '@/components/ui/Select';
-import { IconSearch } from '@/components/ui/icons';
-import {
-  getAuthFileIcon,
-  getThemeSurfaceIconBackground,
-  getTypeLabel,
-  isThemeSurfaceIconProvider,
-} from '@/features/authFiles/constants';
+import { Button, Card, EmptyState, IconSearch, SearchField, Section, Select } from 'pergola';
+import { MaskedValueChip } from '@/components/common/MaskedValueChip';
+import { getTypeLabel } from '@/features/authFiles/constants';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useNow } from '@/hooks/useNow';
 import type { AuthFileItem, ResolvedTheme } from '@/types';
@@ -28,6 +22,7 @@ import {
 } from '../model/ledger';
 import { LiveQuotaGrid } from './LiveQuota';
 import { LedgerRow } from './LedgerRow';
+import { ProviderIcon } from './ProviderIcon';
 import { windowTitle } from './ledgerText';
 import styles from './Ledger.module.scss';
 
@@ -66,24 +61,6 @@ interface LedgerProps {
   onRenderedRowsChange?: (authIndexes: string[]) => void;
 }
 
-function ProviderIcon({ provider, theme }: { provider: string; theme: ResolvedTheme }) {
-  const { t } = useTranslation();
-  const icon = getAuthFileIcon(provider, theme);
-  return (
-    <span
-      className={styles.icon}
-      style={
-        isThemeSurfaceIconProvider(provider)
-          ? { background: getThemeSurfaceIconBackground(theme) }
-          : undefined
-      }
-      aria-hidden="true"
-    >
-      {icon ? <img src={icon} alt="" /> : getTypeLabel(t, provider).slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
 /** The account ledger under the quota charts. */
 export function Ledger({
   groups,
@@ -105,7 +82,7 @@ export function Ledger({
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const now = useNow();
-  const searchId = useId();
+  const listsId = useId();
   // While emails are hidden, a search holding one becomes a masked chip once the field loses
   // focus, so the page never carries it; clearing the chip brings the field back. While typing,
   // the field shows what is typed.
@@ -199,8 +176,8 @@ export function Ledger({
     <section className={styles.ledger} aria-label={t('taproot_quota.ledger.title')}>
       <div className={styles.toolbar}>
         {searchHidden ? (
-          <div className={styles.search}>
-            <IconSearch size={16} aria-hidden="true" />
+          <div className={styles.search} data-masked>
+            <IconSearch size={14} />
             <MaskedValueChip
               value={query}
               label={t('taproot_quota.ledger.search_label')}
@@ -211,140 +188,139 @@ export function Ledger({
             />
           </div>
         ) : (
-          <label className={styles.search} htmlFor={searchId}>
-            <IconSearch size={16} aria-hidden="true" />
-            <span className={styles.srOnly}>{t('taproot_quota.ledger.search_label')}</span>
-            <input
+          <div
+            className={styles.search}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocused(false);
+            }}
+          >
+            <SearchField
               ref={searchInputRef}
-              id={searchId}
-              type="search"
-              value={query}
+              label={t('taproot_quota.ledger.search_label')}
               placeholder={t('taproot_quota.ledger.search')}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              onChange={(event) => onQueryChange(event.target.value)}
+              value={query}
+              onChange={onQueryChange}
             />
-          </label>
+          </div>
         )}
         <div className={styles.selects}>
           <Select
             value={view}
-            onChange={(value) => setView(value as LedgerView)}
+            onChange={setView}
             options={[
               { value: 'ledger', label: t('taproot_quota.ledger.view_ledger') },
               { value: 'cards', label: t('taproot_quota.ledger.view_cards') },
             ]}
-            ariaLabel={t('taproot_quota.ledger.view_label')}
-            size="sm"
-            fullWidth={false}
+            label={t('taproot_quota.ledger.view_label')}
           />
           <Select
             value={grouping}
-            onChange={(value) => setGrouping(value as Grouping)}
+            onChange={setGrouping}
             options={[
               { value: 'provider', label: t('taproot_quota.ledger.group_provider') },
               { value: 'none', label: t('taproot_quota.ledger.group_none') },
             ]}
-            ariaLabel={t('taproot_quota.ledger.group_label')}
-            size="sm"
-            fullWidth={false}
+            label={t('taproot_quota.ledger.group_label')}
           />
           <Select
             value={sort}
-            onChange={(value) => setSort(value as LedgerSort)}
+            onChange={setSort}
             options={LEDGER_SORTS.map((value) => ({
               value,
               label: t(`taproot_quota.ledger.sort_${value}`),
             }))}
-            ariaLabel={t('taproot_quota.ledger.sort_label')}
-            size="sm"
-            fullWidth={false}
+            label={t('taproot_quota.ledger.sort_label')}
           />
           {toolbarExtra}
         </div>
       </div>
 
       {!anyShown ? (
-        <div className={styles.emptyState}>
-          <p className={styles.empty}>
-            {query.trim()
+        <EmptyState
+          look="line"
+          kind={query.trim() || filtersActive ? 'no-match' : 'none'}
+          title={
+            query.trim()
               ? t('taproot_quota.ledger.no_match', { query: mask(query.trim()) })
               : filtersActive
                 ? t('taproot_quota.ledger.no_filter_match')
-                : t('taproot_quota.ledger.no_accounts')}
-          </p>
-          {onClearFilters && (query.trim() || filtersActive) && (
-            <button type="button" className={styles.action} onClick={onClearFilters}>
-              {t('taproot_quota.ledger.clear_filters')}
-            </button>
-          )}
-        </div>
+                : t('taproot_quota.ledger.no_accounts')
+          }
+          action={
+            onClearFilters &&
+            (query.trim() || filtersActive) && (
+              <Button size="sm" onClick={onClearFilters}>
+                {t('taproot_quota.ledger.clear_filters')}
+              </Button>
+            )
+          }
+        />
       ) : view === 'cards' ? (
         <LiveQuotaGrid entries={visibleEntries} />
       ) : grouping === 'none' ? (
-        <ul className={styles.rows}>{flatRows()}</ul>
+        <Card as="div" padding="none">
+          <ul className={styles.rows}>{flatRows()}</ul>
+        </Card>
       ) : (
         filtered.map((group) => {
           if (group.shown.length === 0) return null;
           const open = !hidden.has(group.provider);
           const label = getTypeLabel(t, group.provider);
-          const listId = `${searchId}-${group.provider}`;
-          const showToggle = (
-            <button
-              type="button"
-              className={styles.showToggle}
-              aria-expanded={open}
-              aria-controls={listId}
-              aria-label={t(
-                open ? 'taproot_quota.ledger.hide_rows' : 'taproot_quota.ledger.show_rows',
-                { provider: label }
-              )}
-              onClick={() => toggle(group.provider)}
-            >
-              {t(open ? 'taproot_quota.ledger.hide' : 'taproot_quota.ledger.show')}
-            </button>
+          const listId = `${listsId}-${group.provider}`;
+          const pools = group.subPools.length > 0 && (
+            <dl className={styles.subPools}>
+              {group.subPools.map((pool) => (
+                <div key={pool.window}>
+                  <dt>{windowTitle(t, pool)}</dt>
+                  <dd>
+                    <strong>{pool.remainingPercent}%</strong>{' '}
+                    <span>
+                      {t('taproot_quota.ledger.sub_pool_of', {
+                        capacity: `${pool.capacityPercent}%`,
+                      })}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           );
           return (
-            <div key={group.provider} className={styles.group}>
-              <div className={styles.summary}>
-                <div className={styles.summaryHead}>
-                  <ProviderIcon provider={group.provider} theme={resolvedTheme} />
-                  <h3 className={styles.summaryTitle}>{label}</h3>
-                  <span className={styles.summaryCount}>
-                    {group.shown.length === group.rows.length
-                      ? t('taproot_quota.ledger.credentials', { count: group.rows.length })
-                      : t('taproot_quota.ledger.credentials_filtered', {
-                          shown: group.shown.length,
-                          count: group.rows.length,
-                        })}
-                  </span>
-                  {group.subPools.length === 0 && showToggle}
-                </div>
-                {group.subPools.length > 0 && (
-                  <div className={styles.summaryFoot}>
-                    <dl className={styles.subPools}>
-                      {group.subPools.map((pool) => (
-                        <div key={pool.window}>
-                          <dt>{windowTitle(t, pool)}</dt>
-                          <dd>
-                            <strong>{pool.remainingPercent}%</strong>{' '}
-                            <span>
-                              {t('taproot_quota.ledger.sub_pool_of', {
-                                capacity: `${pool.capacityPercent}%`,
-                              })}
-                            </span>
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                    {showToggle}
-                  </div>
-                )}
-              </div>
+            <Section
+              key={group.provider}
+              headingLevel={3}
+              title={label}
+              icon={<ProviderIcon provider={group.provider} theme={resolvedTheme} />}
+              caption={
+                group.shown.length === group.rows.length
+                  ? t('taproot_quota.ledger.credentials', { count: group.rows.length })
+                  : t('taproot_quota.ledger.credentials_filtered', {
+                      shown: group.shown.length,
+                      count: group.rows.length,
+                    })
+              }
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  aria-label={t(
+                    open ? 'taproot_quota.ledger.hide_rows' : 'taproot_quota.ledger.show_rows',
+                    { provider: label }
+                  )}
+                  onClick={() => toggle(group.provider)}
+                >
+                  {t(open ? 'taproot_quota.ledger.hide' : 'taproot_quota.ledger.show')}
+                </Button>
+              }
+              frame={open || pools ? 'rows' : 'none'}
+            >
+              {pools}
               <ul id={listId} className={styles.rows} hidden={!open}>
                 {open && group.shown.map((row) => renderRow(row, group.columns))}
               </ul>
-            </div>
+            </Section>
           );
         })
       )}

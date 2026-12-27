@@ -1,66 +1,33 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--console-gap);
-  min-width: 0;
-  padding: var(--space-3) 0 var(--space-7);
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--border-color);
-}
-
-.tab {
-  margin-bottom: -1px;
-  padding: var(--space-2) 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--dur-hover) var(--ease-out-strong);
-
-  &:hover {
-    color: var(--text-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  @media (pointer: coarse) {
-    min-height: 44px;
-  }
-}
-
-.tabActive {
-  border-bottom-color: var(--accent);
-  color: var(--text-primary);
-}
-
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--console-gap);
+  gap: var(--pg-gap);
   min-width: 0;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+}
+
+.summaryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pg-space-3) var(--pg-space-5);
 }
 
 .control {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--pg-space-2);
 }
 
 .controlLabel {
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
 }
 
 .bareFieldset {
@@ -71,104 +38,25 @@
 }
 
 .hint {
-  margin: 0;
-  color: var(--text-tertiary);
-  font-size: var(--fs-meta);
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-meta);
+  font-weight: 400;
 }
 
 .plan {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
+  gap: var(--pg-space-2);
+  font-size: var(--pg-fs-body);
 }
 
-.tag {
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: var(--radius-sm);
-  background: var(--status-info-bg);
-  color: var(--status-info-text);
-  font-size: var(--fs-tag);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  white-space: nowrap;
+.readError {
+  padding: var(--pg-space-2) 14px;
+  border-bottom: 1px solid var(--pg-line);
 }
 
-.tagWarning {
-  background: var(--status-warning-bg);
-  color: var(--status-warning-text);
-}
-
-.tagOk {
-  background: var(--status-ok-bg);
-  color: var(--status-ok-text);
-}
-
-.tagDanger {
-  background: var(--status-danger-bg);
-  color: var(--status-danger-text);
-}
-
-.summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.summaryHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-}
-
-.how {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 72ch;
-}
-
-.howSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.howTitle {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-}
-
-.howList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding-left: 1.2em;
-  list-style: disc;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-body);
-}
-
-.backstop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
+// One reset per row. Its three columns need about 720px, and stack in a narrower list.
 .cards {
   margin: 0;
   padding: 0;
@@ -180,108 +68,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 260px;
   align-items: center;
-  gap: var(--space-2) var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border-color);
+  gap: var(--pg-space-2) var(--pg-space-5);
+  padding: var(--pg-space-3) 14px;
 
-  &:first-child {
-    border-top: 0;
+  & + & {
+    border-top: 1px solid var(--pg-line);
   }
-}
-
-.cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
-.cardTitle {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.cardOwner {
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-// Anthropic's labels can be long ("New model launch: one Fable reset for Max, …").
-.cardLabel {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-tertiary);
-  font-size: var(--fs-small);
-  line-height: var(--lh-body);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-
-  div {
-    min-width: 0;
-  }
-
-  dt {
-    color: var(--text-tertiary);
-    font-size: var(--fs-small);
-  }
-
-  dd {
-    margin: 0;
-    color: var(--text-primary);
-    font-size: var(--fs-meta);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.subline {
-  display: block;
-  color: var(--text-tertiary);
-  font-size: var(--fs-small);
-}
-
-.note {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-}
-
-.choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-
-  > :first-child {
-    flex: 1 1 200px;
-  }
-}
-
-.untilSelect {
-  width: auto;
-  min-width: 120px;
-}
-
-.cardSide {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-  min-width: 0;
 }
 
 .cardWho {
@@ -291,155 +83,104 @@
   min-width: 0;
 }
 
-.cardLinks {
+.cardHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-3);
+  gap: var(--pg-space-1) var(--pg-space-2);
 }
 
-.useNow {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-secondary);
-  font-size: var(--fs-meta);
-  text-decoration: none;
-
-  &:hover {
-    color: var(--text-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  @media (pointer: coarse) {
-    min-height: 44px;
-  }
-}
-
-.readError {
+.cardTitle {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-color);
-  color: var(--status-danger-text);
-  font-size: var(--fs-meta);
+  color: var(--pg-text);
+  font-size: var(--pg-fs-body);
+  font-weight: 600;
 }
 
-.empty {
+.cardOwner {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  color: var(--text-tertiary);
-  font-size: var(--fs-meta);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
+  overflow-wrap: anywhere;
+}
+
+// Anthropic's labels can be long ("New model launch: one Fable reset for Max, …").
+.cardLabel {
+  color: var(--pg-text-faint);
+  font-size: var(--pg-fs-small);
+}
+
+.subline {
+  display: block;
+}
+
+.note {
+  margin: 0;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
+}
+
+.cardSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-1);
+  min-width: 0;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pg-space-2);
+}
+
+.cardLinks {
+  display: flex;
+  font-size: var(--pg-fs-meta);
+}
+
+@container (width < 720px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pg-space-3);
+  }
+}
+
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-4);
+  max-width: 72ch;
+}
+
+.howTitle {
+  margin: 0 0 var(--pg-space-1);
+  color: var(--pg-text);
+  font-size: var(--pg-fs-meta);
+  font-weight: 600;
+}
+
+.howList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-1);
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
 }
 
 .settings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-3) var(--space-5);
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-
-  label {
-    color: var(--text-primary);
-    font-size: var(--fs-meta);
-    font-weight: 500;
-  }
-}
-
-.fieldInput {
-  max-width: 140px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--pg-space-3) var(--pg-space-5);
 }
 
 .settingsActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.formError {
-  margin: 0;
-  color: var(--status-danger-text);
-  font-size: var(--fs-meta);
-}
-
-.history {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.historyRow {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border-color);
-
-  &:first-child {
-    border-top: 0;
-  }
-}
-
-.historyMain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
-.historyWhat {
-  min-width: 0;
-  color: var(--text-primary);
-  font-size: var(--fs-meta);
-  overflow-wrap: anywhere;
-}
-
-.historyMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  color: var(--text-tertiary);
-  font-size: var(--fs-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.historyDetail {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tab {
-    transition: none;
-  }
-}
-
-// A row needs about 720px for its three columns; narrower lists (phones, a landscape phone or a
-// tablet beside the sidebar) stack them.
-@container (width < 720px) {
-  .card {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-  }
-}
-
-@media (max-width: $breakpoint-mobile) {
-  .choice > * {
-    flex: 1 1 100%;
-  }
-
-  .untilSelect {
-    width: 100%;
-  }
+  gap: var(--pg-space-3);
+  margin-top: var(--pg-space-3);
 }

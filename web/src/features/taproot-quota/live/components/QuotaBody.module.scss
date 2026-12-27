@@ -4,7 +4,7 @@
  * 额度卡片 body 的全页外衣（类型化契约见 features/taproot-quota/live/types.ts）。
  *
  * 两段构成：
- * 1. 额度行 / 水位条 / Antigravity 分组 —— mono 遥测风，与紧凑外衣同族；
+ * 1. 额度行 / 水位条 / Antigravity 分组 —— 等宽数字；
  * 2. 套餐徽章区（.codexPlan* 起至文件末尾）—— 定稿资产：premium = 金卡，
  *    flagship = 和田玉金镶玉（2026-11-01 起替代液态铂金）；含暗色 / HDR /
  *    减动效冻结帧 / 移动端降级。**改配方等于重设计已验收的徽章**，须先确认。
@@ -29,65 +29,61 @@
 
 .quotaModel {
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--pg-fs-table);
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
   @include text-ellipsis;
 }
 
-/* 遥测：mono + 等宽数字，刷新时数字不跳位 */
+/* 遥测：等宽数字，刷新时数字不跳位 */
 .quotaMeta {
   display: inline-flex;
   align-items: baseline;
   gap: 7px;
   flex-shrink: 0;
-  font-family: $font-mono;
-  font-size: 11.5px;
+  font-size: var(--pg-fs-meta);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
 }
 
 /* 百分比穿墨色而非填充色 —— 文字不承担状态编码，颜色留给水位条 */
 .quotaPercent {
   font-weight: 650;
-  color: var(--text-primary);
+  color: var(--pg-text);
 }
 
 .quotaReset {
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
 }
 
 /* Countdown beside the absolute reset time. The separator is a pseudo-element
    so the two spans stay independently styleable (the relative half turns
    warning-coloured when this is the row that recovers first). */
 .quotaResetRelative {
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
 
   &::before {
     content: '·';
     margin: 0 4px;
-    color: var(--text-quaternary);
+    color: var(--pg-text-faint);
   }
 }
 
 .quotaResetRelativeSoon {
-  color: var(--warning-text);
+  color: var(--pg-warning-text);
   font-weight: 600;
 }
 
 .quotaAmount {
-  font-family: $font-mono;
-  font-size: 11.5px;
+  font-size: var(--pg-fs-meta);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  color: var(--pg-text-muted);
 }
 
 .quotaMessage {
-  font-family: $font-mono;
-  font-size: 11.5px;
+  font-size: var(--pg-fs-meta);
   line-height: 1.5;
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
   text-align: center;
   padding: 6px 4px;
 }
@@ -99,7 +95,7 @@
 .quotaBar {
   height: 6px;
   border-radius: $radius-full;
-  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  background: var(--pg-fill);
   overflow: hidden;
 }
 
@@ -107,11 +103,11 @@
   height: 100%;
   border-radius: $radius-full;
   /* 刷新时平滑重定向到新水位（可中断） */
-  transition: width 360ms var(--ease-out-strong, ease);
+  transition: width 360ms var(--pg-ease);
   /* 数据到达是本页的高潮时刻：水位逐行铺开（每行 40ms 级差）。
    * 走 scaleX 而非 width，避免与上面的 width 过渡互相抢夺同一属性。 */
   transform-origin: left center;
-  animation: quota-meter-fill 480ms var(--ease-out-strong, ease-out) both;
+  animation: quota-meter-fill 480ms var(--pg-ease) both;
   animation-delay: calc(var(--meter-index, 0) * 40ms);
 }
 
@@ -122,15 +118,15 @@
 }
 
 .quotaBarFillHigh {
-  background: var(--viz-success);
+  background: var(--pg-ok);
 }
 
 .quotaBarFillMedium {
-  background: var(--quota-medium-color);
+  background: var(--pg-warning);
 }
 
 .quotaBarFillLow {
-  background: var(--viz-failure);
+  background: var(--pg-danger);
 }
 
 /* ---------- Antigravity 分组 ---------- */
@@ -143,7 +139,7 @@
   & + & {
     margin-top: 3px;
     padding-top: 9px;
-    border-top: 1px dashed color-mix(in srgb, var(--border-color) 80%, transparent);
+    border-top: 1px dashed var(--pg-line);
   }
 }
 
@@ -155,18 +151,17 @@
 }
 
 .antigravityQuotaGroupTitle {
-  font-family: $font-mono;
-  font-size: 10px;
+  font-size: var(--pg-fs-tag);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
 }
 
 .antigravityQuotaGroupDescription {
-  font-size: 11px;
+  font-size: var(--pg-fs-small);
   line-height: 1.4;
-  color: var(--text-tertiary);
+  color: var(--pg-text-faint);
 }
 
 @include mobile {

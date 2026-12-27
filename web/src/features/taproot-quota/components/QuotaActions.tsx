@@ -1,8 +1,8 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconRefreshCw, IconTimer } from '@/components/ui/icons';
+import { Button, IconRefresh } from 'pergola';
+import { IconTimer } from '@/components/ui/icons';
 import { REFRESHABLE_PROVIDERS, type RefreshTarget } from '../useQuotaRefresh';
-import styles from './Ledger.module.scss';
+import styles from './QuotaActions.module.scss';
 
 interface QuotaActionsProps {
   provider: string;
@@ -25,27 +25,22 @@ export function QuotaActions({
   onRefresh,
 }: QuotaActionsProps) {
   const { t } = useTranslation();
-  const unsupportedId = useId();
 
   const refreshButton = REFRESHABLE_PROVIDERS.has(provider) ? (
-    <button
-      type="button"
-      className={styles.action}
-      disabled={refreshing || refreshLocked}
+    <Button
+      size="sm"
+      icon={<IconRefresh size={14} />}
+      busy={refreshing}
+      disabled={refreshLocked}
       onClick={() => onRefresh(target)}
     >
-      <IconRefreshCw size={14} className={refreshing ? styles.spin : undefined} />
       {refreshing ? t('taproot_quota.ledger.refreshing') : t('taproot_quota.ledger.refresh_quota')}
-    </button>
+    </Button>
   ) : null;
 
   // Codex reset credits live on the provider's live card, which the caller shows beside this.
   if (provider === 'codex') {
-    return (
-      <div className={styles.side}>
-        <div className={styles.actions}>{refreshButton}</div>
-      </div>
-    );
+    return <div className={styles.actions}>{refreshButton}</div>;
   }
 
   const reasonKey =
@@ -54,25 +49,15 @@ export function QuotaActions({
       : 'taproot_quota.ledger.reset_reason.unsupported';
   return (
     <div className={styles.side}>
-      <div className={styles.grants}>
-        <span className={styles.grantsLabel}>{t('taproot_quota.ledger.resets_remaining')}</span>{' '}
-        <span className={styles.grantsCount}>{t('taproot_quota.ledger.unknown')}</span>
-      </div>
+      <p className={styles.grants}>
+        {t('taproot_quota.ledger.resets_remaining')}{' '}
+        <strong>{t('taproot_quota.ledger.unknown')}</strong>
+      </p>
       <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.action}
-          disabled
-          aria-describedby={unsupportedId}
-          title={t(reasonKey)}
-        >
-          <IconTimer size={14} />
+        <Button size="sm" icon={<IconTimer size={14} />} disabledReason={t(reasonKey)}>
           {t('taproot_quota.ledger.reset_limits')}
-        </button>
+        </Button>
         {refreshButton}
-        <span id={unsupportedId} className={styles.srOnly}>
-          {t(reasonKey)}
-        </span>
       </div>
     </div>
   );

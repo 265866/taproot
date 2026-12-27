@@ -1,11 +1,18 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Collapsible } from '@/components/ui/Collapsible';
-import { Section } from '@/components/ui/Section';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconRefreshCw } from '@/components/ui/icons';
+import {
+  Button,
+  Callout,
+  Card,
+  Collapsible,
+  EmptyState,
+  IconRefresh,
+  Section,
+  SegmentedControl,
+  StatusLabel,
+  Switch,
+  type Tone,
+} from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useNow } from '@/hooks/useNow';
 import { ledgerResetGrantSource } from '@/features/taproot-quota/live/providers/claude/resetGrantCache';
@@ -155,11 +162,11 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
   const checked = reads.length ? formatWhen(new Date(Math.min(...reads)).toISOString(), now) : null;
 
   return (
-    <>
+    <div className={styles.panel}>
       <section className={styles.summary} aria-label={t('resets.controls_label')}>
         <div className={styles.summaryHead}>
           <div className={styles.control}>
-            <span className={styles.controlLabel} id="resets-mode-label">
+            <span className={styles.controlLabel} aria-hidden="true">
               {t('resets.mode_label')}
             </span>
             {settings.mode ? (
@@ -170,7 +177,8 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
                   onChange={(mode) => {
                     if (!savingSettings) changeMode(mode);
                   }}
-                  ariaLabelledBy="resets-mode-label"
+                  label={t('resets.mode_label')}
+                  size="sm"
                 />
               </fieldset>
             ) : (
@@ -179,18 +187,13 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
           </div>
           <PlanStatus plan={plan} />
         </div>
-        <div className={styles.backstop}>
-          <ToggleSwitch
-            checked={settings.backstop}
-            disabled={savingSettings}
-            onChange={(value) => void changeBackstop(value)}
-            label={t('resets.backstop')}
-            ariaDescribedBy="resets-backstop-hint"
-          />
-          <span className={styles.hint} id="resets-backstop-hint">
-            {t('resets.backstop_hint')}
-          </span>
-        </div>
+        <Switch
+          checked={settings.backstop}
+          busy={savingSettings}
+          onChange={(value) => void changeBackstop(value)}
+          label={t('resets.backstop')}
+          description={t('resets.backstop_hint')}
+        />
       </section>
 
       <Section
@@ -204,25 +207,29 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
           <Button
             variant="ghost"
             size="sm"
-            loading={refreshing}
+            icon={<IconRefresh size={14} />}
+            busy={refreshing}
+            busyLabel={t('resets.refreshing')}
             onClick={() => void refreshGrants()}
           >
-            <IconRefreshCw size={14} /> {refreshing ? t('resets.refreshing') : t('resets.refresh')}
+            {t('resets.refresh')}
           </Button>
         }
       >
         {readFailures.map((account) => (
-          <p key={account.authIndex} className={styles.readError} role="status">
-            {mask(
-              t('resets.account.read_error', {
-                account: accountName(account, t),
-                message: account.read.error,
-              })
-            )}
-          </p>
+          <div key={account.authIndex} className={styles.readError}>
+            <Callout look="line" tone="danger" announce="soon">
+              {mask(
+                t('resets.account.read_error', {
+                  account: accountName(account, t),
+                  message: account.read.error,
+                })
+              )}
+            </Callout>
+          </div>
         ))}
         {stacks.length === 0 ? (
-          <p className={styles.empty}>{t('resets.list.empty')}</p>
+          <EmptyState look="line" title={t('resets.list.empty')} />
         ) : (
           <ul className={styles.cards}>
             {stacks.map((stack) => (
@@ -242,41 +249,52 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
         )}
       </Section>
 
-      <Collapsible label={t('resets.how.title')} hint={t('resets.how.hint')}>
-        <HowItWorks settings={settings} />
-      </Collapsible>
-
-      <Collapsible label={t('resets.settings.title')} hint={t('resets.settings.hint')}>
-        <ResetSettingsForm settings={settings} onSave={putSettings} busy={savingSettings} />
-      </Collapsible>
+      <Card as="div" padding="none">
+        <Collapsible summary={<Summary title="resets.how.title" hint="resets.how.hint" />}>
+          <HowItWorks settings={settings} />
+        </Collapsible>
+        <Collapsible
+          summary={<Summary title="resets.settings.title" hint="resets.settings.hint" />}
+          keepMounted
+        >
+          <ResetSettingsForm settings={settings} onSave={putSettings} busy={savingSettings} />
+        </Collapsible>
+      </Card>
 
       <ResetHistory history={overview.history} now={now} />
+    </div>
+  );
+}
+
+function Summary({ title, hint }: { title: string; hint: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span>{t(title)}</span> <span className={styles.hint}>{t(hint)}</span>
     </>
   );
 }
+
+const PLAN_TONE: Partial<Record<NonNullable<ResetPlan['state']>, Tone>> = {
+  idle: 'ok',
+  ready: 'warning',
+  in_flight: 'warning',
+  paused: 'danger',
+};
 
 /** What taproot is doing now: the plan's state and the server's sentence. */
 function PlanStatus({ plan }: { plan: ResetPlan }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   return (
-    <p className={styles.plan} role="status">
+    <div className={styles.plan} role="status">
       <span className="visually-hidden">{t('resets.plan_label')}: </span>
       {plan.state && (
-        <span
-          className={[
-            styles.tag,
-            plan.state === 'idle' ? styles.tagOk : '',
-            plan.state === 'ready' || plan.state === 'in_flight' ? styles.tagWarning : '',
-            plan.state === 'paused' ? styles.tagDanger : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
+        <StatusLabel look="pill" tone={PLAN_TONE[plan.state] ?? 'neutral'}>
           {t(`resets.plan_state.${plan.state}`)}
-        </span>
+        </StatusLabel>
       )}
       <span>{plan.line ? mask(plan.line) : t('resets.plan_empty')}</span>
-    </p>
+    </div>
   );
 }

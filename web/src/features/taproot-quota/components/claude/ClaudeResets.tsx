@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconCheck, IconChevronDown, IconChevronUp, IconTimer } from '@/components/ui/icons';
+import { Badge, Button, Callout, IconChevronDown, IconChevronUp } from 'pergola';
+import { IconTimer } from '@/components/ui/icons';
 import type { AnthropicResetGrantStatus } from '@/services/api/claudeResetGrants';
 import type { ClaudeUsageLimits } from '@/services/api/claudeUsageLimits';
 import type { ResetResult } from '../../live/providers/claude/ClaudeResetGrants';
@@ -47,13 +48,10 @@ function ResultBanner({ result, usage }: { result: ResetResult; usage: ClaudeUsa
     );
   }
   return (
-    <div className={`${styles.notice} ${styles.ok}`} role="status">
-      <IconCheck size={14} />
-      <span>
-        <b>{t(`claude_reset.result.${result.kind}_title`, { time })}</b>
-        {body ? ` ${body}` : ''}
-      </span>
-    </div>
+    <Callout tone="ok" announce="soon">
+      <b>{t(`claude_reset.result.${result.kind}_title`, { time })}</b>
+      {body ? ` ${body}` : ''}
+    </Callout>
   );
 }
 
@@ -93,16 +91,17 @@ export function ClaudeResets({
         <span className={styles.resetsTitle}>{t('claude_reset.resets')}</span>
         <span className={styles.summary}>{summary || t('claude_reset.empty')}</span>
         {status.grants.length > 0 && (
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.ghost}`}
+          <Button
+            variant="ghost"
+            size="sm"
+            className={styles.toggle}
+            iconEnd={open ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
             aria-expanded={open}
             aria-controls={detailsId}
             onClick={() => setOpen((value) => !value)}
           >
             {t(open ? 'claude_reset.hide_details' : 'claude_reset.details.toggle')}
-            {open ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
-          </button>
+          </Button>
         )}
       </div>
       {result && <ResultBanner result={result} usage={usage} />}
@@ -145,11 +144,7 @@ export function ClaudeResets({
               <div key={group.key} className={styles.kind}>
                 <div className={styles.kindName}>
                   {name} <span className={styles.count}>×{group.left}</span>
-                  {group.primary && (
-                    <span className={`${styles.tag} ${styles.tagStrong}`}>
-                      {t('claude_reset.clears_limit')}
-                    </span>
-                  )}
+                  {group.primary && <Badge outline>{t('claude_reset.clears_limit')}</Badge>}
                 </div>
                 <div className={styles.kindDesc}>
                   {kindDescription(t, group.kind, shown, usage)}
@@ -157,22 +152,24 @@ export function ClaudeResets({
                 </div>
                 <div className={styles.kindMeta}>{expiry}</div>
                 <div className={styles.kindAction}>
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${group.primary && !disabled ? styles.primary : ''}`}
+                  <Button
+                    size="sm"
+                    className={styles.use}
+                    variant={group.primary && !disabled ? 'primary' : 'secondary'}
+                    icon={<IconTimer size={14} />}
+                    busy={busyKey === group.key}
                     disabled={disabled}
                     aria-describedby={
                       cooldown !== null ? cooldownId : reason ? reasonId : undefined
                     }
                     onClick={() => onUse(group)}
                   >
-                    <IconTimer size={14} />
                     {busyKey === group.key
                       ? t('claude_reset.resetting')
                       : retrying
                         ? t('claude_reset.retry')
                         : t(`claude_reset.kind.${group.kind}.use`)}
-                  </button>
+                  </Button>
                   {reason && (
                     <span id={reasonId} className={styles.reason}>
                       {reason}
@@ -212,7 +209,9 @@ export function ClaudeResets({
               ].filter(Boolean);
               return (
                 <li key={grant.id} className={styles.grant}>
-                  <span className={styles.tag}>{t(`claude_reset.kind.${kind}.short`)}</span>
+                  <span className={styles.grantKind}>
+                    <Badge>{t(`claude_reset.kind.${kind}.short`)}</Badge>
+                  </span>
                   <span className={styles.grantLabel}>
                     {grant.label || t(`claude_reset.kind.${kind}.name`)}
                   </span>

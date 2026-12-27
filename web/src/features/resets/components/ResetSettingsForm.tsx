@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
+import { Button, Callout, FormField, TextField } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { ResetSettings, ResetSettingsUpdate } from '@/services/api/resets';
 import { useNotificationStore } from '@/stores';
@@ -68,39 +68,35 @@ export function ResetSettingsForm({ settings, onSave, busy }: ResetSettingsFormP
     <form onSubmit={(event) => void submit(event)} noValidate>
       <div className={styles.settings}>
         {FIELDS.map(({ field, label, hint }) => {
-          const id = `resets-setting-${field}`;
           const limits = SETTINGS_LIMITS[field];
           return (
-            <div key={field} className={styles.field}>
-              <label htmlFor={id}>{t(`resets.settings.${label}`)}</label>
-              <input
-                id={id}
-                className={`input ${styles.fieldInput}`}
+            <FormField
+              key={field}
+              label={t(`resets.settings.${label}`)}
+              hint={t(`resets.settings.${hint}`)}
+            >
+              <TextField
                 type="number"
                 inputMode="decimal"
                 min={limits.min}
                 max={limits.max}
                 step={limits.integer ? 1 : 'any'}
                 value={draft[field]}
-                aria-invalid={invalid === field || undefined}
-                aria-describedby={`${id}-hint`}
-                onChange={(event) => setEdited({ ...draft, [field]: event.target.value })}
+                invalid={invalid === field}
+                onValueChange={(value) => setEdited({ ...draft, [field]: value })}
               />
-              <span id={`${id}-hint`} className={styles.hint}>
-                {t(`resets.settings.${hint}`)}
-              </span>
-            </div>
+            </FormField>
           );
         })}
       </div>
       <div className={styles.settingsActions}>
-        <Button type="submit" size="sm" loading={saving} disabled={busy}>
+        <Button type="submit" variant="primary" size="sm" busy={saving} disabled={busy}>
           {t('resets.settings.save')}
         </Button>
         {error && (
-          <p className={styles.formError} role="alert">
+          <Callout look="line" tone="danger">
             {mask(error)}
-          </p>
+          </Callout>
         )}
       </div>
     </form>

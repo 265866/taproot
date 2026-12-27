@@ -1,6 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal } from '@/components/ui/Modal';
-import { Button } from '@/components/ui/Button';
+import { Button, Dialog, List, ListRow, StatusLabel } from 'pergola';
 import type { AuthFileRefreshResult } from '@/services/api/authFiles';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import styles from './AuthFileRefreshResults.module.scss';
@@ -10,29 +10,36 @@ export function AuthFileRefreshResultsContent({ results }: { results: AuthFileRe
   const { mask } = useEmailMask();
   const success = results.filter((result) => result.success).length;
   return (
-    <div>
+    <div className={styles.content}>
       <p role="status">
         {results.length === 0
           ? t('auth_files.refresh_all_empty')
           : t('auth_files.refresh_all_summary', { success, failed: results.length - success })}
       </p>
-      <ul className={styles.results}>
-        {results.map((result, index) => (
-          <li key={`${result.id}:${index}`} className={styles.result}>
-            <strong className={styles.identity}>{mask(result.id)}</strong>
-            <span className={result.success ? styles.success : styles.failure}>
-              {t(
-                result.success
-                  ? 'auth_files.refresh_result_success'
-                  : 'auth_files.refresh_result_failed'
-              )}
-            </span>
-            {!result.success && result.error && (
-              <p className={styles.error}>{mask(result.error)}</p>
-            )}
-          </li>
-        ))}
-      </ul>
+      {results.length > 0 && (
+        <List framed>
+          {results.map((result, index) => (
+            <ListRow
+              key={`${result.id}:${index}`}
+              title={mask(result.id)}
+              end={
+                <StatusLabel tone={result.success ? 'ok' : 'danger'}>
+                  {t(
+                    result.success
+                      ? 'auth_files.refresh_result_success'
+                      : 'auth_files.refresh_result_failed'
+                  )}
+                </StatusLabel>
+              }
+              below={
+                !result.success && result.error ? (
+                  <p className={styles.error}>{mask(result.error)}</p>
+                ) : undefined
+              }
+            />
+          ))}
+        </List>
+      )}
     </div>
   );
 }
@@ -45,14 +52,22 @@ export function AuthFileRefreshResults({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  // The last results stay while the dialog leaves.
+  const [shown, setShown] = useState(results);
+  if (results !== null && results !== shown) setShown(results);
   return (
-    <Modal
+    <Dialog
       open={results !== null}
       title={t('auth_files.refresh_all_results')}
       onClose={onClose}
-      footer={<Button onClick={onClose}>{t('common.close')}</Button>}
+      closeOnOutside
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          {t('common.close')}
+        </Button>
+      }
     >
-      {results !== null && <AuthFileRefreshResultsContent results={results} />}
-    </Modal>
+      {shown !== null && <AuthFileRefreshResultsContent results={shown} />}
+    </Dialog>
   );
 }

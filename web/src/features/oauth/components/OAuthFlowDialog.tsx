@@ -1,33 +1,29 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  Callout,
+  CopyButton,
+  Dialog,
+  FormField,
+  IconExternalLink,
+  LineClamp,
+  Skeleton,
+  Spinner,
+  StatusDot,
+  TextField,
+} from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import { Modal } from '@/components/ui/Modal';
-import { IconExternalLink, IconLoader2 } from '@/components/ui/icons';
 import type { ProviderFlowState } from '../hooks/useOAuthFlows';
 import { resolveFlowView, splitAuthUrl, type FlowView } from '../flowView';
 import { callbackExampleFromAuthUrl } from '../callbackUrl';
 import { BrandGlyph } from './BrandGlyph';
-import { CopyButton } from './CopyButton';
 import styles from './OAuthFlowDialog.module.scss';
 
 export interface DialogHeading {
   title: string;
   caption: string;
   icon: string;
-}
-
-export function DialogTitle({ title, caption, icon }: DialogHeading) {
-  return (
-    <span className={styles.heading}>
-      <span className={styles.headingGlyph}>
-        <BrandGlyph src={icon} size={22} className={styles.headingImage} />
-      </span>
-      <span className={styles.headingText}>
-        <span className={styles.headingTitle}>{title}</span>
-        <span className={styles.headingCaption}>{caption}</span>
-      </span>
-    </span>
-  );
 }
 
 export interface OAuthFlowDialogProps {
@@ -48,50 +44,73 @@ export interface OAuthFlowDialogProps {
   onCallbackSubmit: () => void;
   onDone: () => void;
   onClose: () => void;
+  /** Once it has finished closing, so a view it resets is never seen on its way out. */
+  onClosed?: () => void;
 }
 
 export function OAuthFlowDialog(props: OAuthFlowDialogProps) {
-  const { open, heading, state, onClose } = props;
+  const { t } = useTranslation();
+  const { open, heading, state, onStart, onDone, onClose, onClosed } = props;
   const view = resolveFlowView(state);
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
-      width={500}
-      className={styles.dialog}
-      title={<DialogTitle {...heading} />}
-      footer={view === 'flow' ? <FlowStatusBar {...props} /> : undefined}
+      onClosed={onClosed}
+      title={heading.title}
+      description={heading.caption}
+      icon={<BrandGlyph src={heading.icon} size={22} />}
+      status={view === 'flow' ? <FlowStatusBar {...props} /> : undefined}
+      footer={
+        view === 'success' ? (
+          <>
+            <Button onClick={onDone}>{t('auth_login.done')}</Button>
+            <Button variant="primary" onClick={onStart}>
+              {t('auth_login.login_another_account')}
+            </Button>
+          </>
+        ) : undefined
+      }
     >
-      <div className={styles.view} key={view}>
-        {view === 'success' ? <SuccessView {...props} /> : <FlowBody {...props} view={view} />}
-      </div>
-    </Modal>
+      <FlowContent {...props} />
+    </Dialog>
   );
 }
 
-function ProviderHint({ text }: Pick<OAuthFlowDialogProps, 'text'>) {
-  return <p className={styles.hint}>{text('oauth_hint')}</p>;
+/** What the dialog says for the sign-in's state. */
+export function FlowContent(props: OAuthFlowDialogProps) {
+  const { t } = useTranslation();
+  const view = resolveFlowView(props.state);
+  if (view === 'success') {
+    return (
+      <Callout tone="ok" announce="soon" title={props.text('oauth_status_success')}>
+        {t('auth_login.success_saved_hint')}
+      </Callout>
+    );
+  }
+  return <FlowBody {...props} view={view} />;
 }
 
 function FlowBody(props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'success'> }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const { view, state, text, onStart } = props;
+  const hint = <p className={styles.hint}>{text('oauth_hint')}</p>;
 
   if (view !== 'flow') {
     return (
       <div className={styles.stack}>
-        <ProviderHint text={text} />
+        {hint}
         {view === 'failed' && (
-          <div className={styles.alert} role="alert">
+          <Callout tone="danger">
             {text('oauth_status_error')} {mask(state.error || '')}
-          </div>
+          </Callout>
         )}
         <div>
-          <button type="button" className={styles.primary} onClick={onStart}>
+          <Button variant="primary" onClick={onStart}>
             {view === 'failed' ? t('auth_login.restart_login') : text('oauth_button')}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -99,7 +118,7 @@ function FlowBody(props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'succe
 
   return (
     <div className={styles.stack}>
-      <ProviderHint text={text} />
+      {hint}
       <ol className={styles.steps}>
         <OpenStep {...props} />
         {state.userCode && (
@@ -122,31 +141,12 @@ function FlowBody(props: OAuthFlowDialogProps & { view: Exclude<FlowView, 'succe
   );
 }
 
-function Step({
-  title,
-  titleFor,
-  aside,
-  children,
-}: {
-  title: string;
-  titleFor?: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
+/** One numbered step. A step that is a field brings its own label instead of a title. */
+function Step({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <li className={styles.step}>
-      <span className={styles.stepIndex} aria-hidden="true" />
       <div className={styles.stepBody}>
-        <div className={styles.stepHead}>
-          {titleFor ? (
-            <label className={styles.stepTitle} htmlFor={titleFor}>
-              {title}
-            </label>
-          ) : (
-            <span className={styles.stepTitle}>{title}</span>
-          )}
-          {aside}
-        </div>
+        {title && <span className={styles.stepTitle}>{title}</span>}
         {children}
       </div>
     </li>
@@ -160,27 +160,31 @@ function OpenStep({ state, text }: OAuthFlowDialogProps) {
 
   return (
     <Step title={t('auth_login.step_open_auth_page')}>
-      <div className={styles.urlField} aria-busy={!url}>
+      <div className={styles.url} aria-busy={!url}>
         {parts ? (
-          <span className={styles.urlText} title={url}>
-            <span className={styles.urlHost}>{parts.host}</span>
-            <span className={styles.urlRest}>{parts.rest}</span>
-          </span>
+          <div className={styles.urlText}>
+            <LineClamp lines={2}>
+              <b>{parts.host}</b>
+              {parts.rest}
+            </LineClamp>
+          </div>
         ) : (
-          <span className={styles.urlSkeleton} aria-label={t('auth_login.generating_link')} />
+          <>
+            <Skeleton height={14} width="80%" />
+            <span className="visually-hidden">{t('auth_login.generating_link')}</span>
+          </>
         )}
-        {url && <CopyButton value={url} label={text('copy_link')} />}
+        {url && <CopyButton size="sm" value={url} label={text('copy_link')} />}
       </div>
       <div>
-        <button
-          type="button"
-          className={styles.primary}
+        <Button
+          variant="primary"
+          iconEnd={<IconExternalLink size={14} />}
           disabled={!url}
           onClick={() => url && window.open(url, '_blank', 'noopener,noreferrer')}
         >
           {text('open_link')}
-          <IconExternalLink size={14} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </Step>
   );
@@ -194,80 +198,67 @@ function CallbackStep({
   onCallbackSubmit,
 }: OAuthFlowDialogProps) {
   const { t } = useTranslation();
-  const inputId = useId();
-  const hintId = useId();
   const feedbackId = useId();
   const { mask } = useEmailMask();
   const isXai = providerId === 'xai';
   const disabled = !state.url;
-  const hintKey = isXai ? 'auth_login.xai_callback_hint' : 'auth_login.oauth_callback_hint';
   const placeholder = isXai
     ? t('auth_login.xai_callback_placeholder')
     : (callbackExampleFromAuthUrl(state.url) ?? t('auth_login.oauth_callback_placeholder'));
 
   const feedback = state.callbackValidation
-    ? { tone: 'error' as const, message: state.callbackValidation }
+    ? { tone: 'danger' as const, message: state.callbackValidation }
     : state.callbackStatus === 'error'
       ? {
-          tone: 'error' as const,
+          tone: 'danger' as const,
           message: `${t('auth_login.oauth_callback_status_error')} ${mask(state.callbackError || '')}`,
         }
       : state.callbackStatus === 'success' && state.status === 'waiting'
-        ? { tone: 'success' as const, message: t('auth_login.oauth_callback_status_success') }
+        ? { tone: 'ok' as const, message: t('auth_login.oauth_callback_status_success') }
         : null;
 
   return (
-    <Step
-      title={t(isXai ? 'auth_login.xai_callback_label' : 'auth_login.oauth_callback_label')}
-      titleFor={inputId}
-      aside={
-        <span className={styles.stepTag} data-required={callbackRequired || undefined}>
-          {t(callbackRequired ? 'auth_login.required_step' : 'auth_login.optional_step')}
-        </span>
-      }
-    >
-      <p className={styles.stepHint} id={hintId}>
-        {t(hintKey)}
-      </p>
+    <Step>
       <form
-        className={styles.callbackRow}
+        className={styles.stack}
         onSubmit={(event) => {
           event.preventDefault();
           onCallbackSubmit();
         }}
       >
-        <input
-          id={inputId}
-          className={`input ${styles.callbackInput}`}
-          value={state.callbackUrl || ''}
-          onChange={(event) => onCallbackChange(event.target.value)}
-          placeholder={placeholder}
-          disabled={disabled}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={feedback?.tone === 'error'}
-          aria-describedby={feedback ? `${feedbackId} ${hintId}` : hintId}
-        />
-        <button
-          type="submit"
-          className={styles.secondary}
-          disabled={disabled || state.callbackSubmitting}
+        <FormField
+          label={t(isXai ? 'auth_login.xai_callback_label' : 'auth_login.oauth_callback_label')}
+          tag={t(callbackRequired ? 'auth_login.required_step' : 'auth_login.optional_step')}
+          hint={t(isXai ? 'auth_login.xai_callback_hint' : 'auth_login.oauth_callback_hint')}
         >
-          {state.callbackSubmitting && (
-            <IconLoader2 size={14} className={styles.spinning} aria-hidden="true" />
-          )}
-          {t('auth_login.oauth_callback_button')}
-        </button>
+          <TextField
+            mono
+            value={state.callbackUrl || ''}
+            onValueChange={onCallbackChange}
+            placeholder={placeholder}
+            disabled={disabled}
+            autoComplete="off"
+            invalid={feedback?.tone === 'danger'}
+            aria-describedby={feedback ? feedbackId : undefined}
+          />
+        </FormField>
+        {feedback && (
+          <div id={feedbackId}>
+            <Callout
+              look="line"
+              tone={feedback.tone}
+              announce={feedback.tone === 'danger' ? 'now' : 'soon'}
+            >
+              {feedback.message}
+            </Callout>
+          </div>
+        )}
+        <div>
+          <Button type="submit" disabled={disabled} busy={state.callbackSubmitting}>
+            {t('auth_login.oauth_callback_button')}
+          </Button>
+        </div>
       </form>
-      {feedback && (
-        <p
-          id={feedbackId}
-          className={feedback.tone === 'error' ? styles.feedbackError : styles.feedbackSuccess}
-          role={feedback.tone === 'error' ? 'alert' : 'status'}
-        >
-          {feedback.message}
-        </p>
-      )}
     </Step>
   );
 }
@@ -280,14 +271,16 @@ function FlowStatusBar({ state, text, onStart }: OAuthFlowDialogProps) {
   const reconnecting = !failed && !generating && state.reconnecting;
 
   return (
-    <div className={styles.statusBar} data-tone={failed ? 'error' : 'waiting'}>
+    <div className={styles.statusBar}>
       <p className={styles.statusText} role="status" aria-live="polite">
-        {generating ? (
-          <IconLoader2 size={13} className={styles.spinning} aria-hidden="true" />
-        ) : (
-          <span className={styles.statusDot} aria-hidden="true" />
-        )}
-        <span className={styles.statusLabel}>
+        <span className={styles.statusMark}>
+          {generating ? (
+            <Spinner size={13} />
+          ) : (
+            <StatusDot tone={failed ? 'danger' : 'neutral'} pulse={!failed} />
+          )}
+        </span>
+        <span>
           {generating
             ? t('auth_login.generating_link')
             : failed
@@ -298,34 +291,12 @@ function FlowStatusBar({ state, text, onStart }: OAuthFlowDialogProps) {
         </span>
       </p>
       {failed ? (
-        <button type="button" className={styles.ghost} onClick={onStart}>
+        <Button size="sm" onClick={onStart}>
           {t('auth_login.restart_login')}
-        </button>
+        </Button>
       ) : (
         <span className={styles.statusAside}>{t('auth_login.waiting_background_hint')}</span>
       )}
-    </div>
-  );
-}
-
-function SuccessView({ text, onStart, onDone }: OAuthFlowDialogProps) {
-  const { t } = useTranslation();
-  return (
-    <div className={styles.result} role="status">
-      <svg className={styles.successMark} viewBox="0 0 52 52" aria-hidden="true">
-        <circle className={styles.successRing} cx="26" cy="26" r="24" />
-        <path className={styles.successCheck} d="M16 27l7 7 14-15" />
-      </svg>
-      <div className={styles.resultTitle}>{text('oauth_status_success')}</div>
-      <p className={styles.resultHint}>{t('auth_login.success_saved_hint')}</p>
-      <div className={styles.resultActions}>
-        <button type="button" className={styles.secondary} onClick={onDone}>
-          {t('auth_login.done')}
-        </button>
-        <button type="button" className={styles.primary} onClick={onStart}>
-          {t('auth_login.login_another_account')}
-        </button>
-      </div>
     </div>
   );
 }

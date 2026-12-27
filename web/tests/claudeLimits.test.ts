@@ -295,7 +295,7 @@ describe('one action per kind', () => {
     const html = renderResets(block, usageB(0));
     expect(html).toContain('No Fable usage this week to give back.');
     expect(html).toMatch(
-      /<button[^>]*disabled=""[^>]*aria-describedby="[^"]+"[^>]*>.*Use Fable reset/
+      /<button[^>]*aria-disabled="true"[^>]*aria-describedby="[^"]+"[^>]*>.*Use Fable reset/
     );
   });
 
@@ -383,7 +383,7 @@ describe('one action per kind', () => {
     expect(activeCooldown(status(cedar()), NOW)).toBeNull();
     const html = renderResets(block, usageB(32));
     expect(html).toContain('Resets available again at 3:52 PM.');
-    expect(html.match(/<button[^>]*disabled=""/g)?.length).toBe(2);
+    expect(html.match(/<button[^>]*aria-disabled="true"/g)?.length).toBe(2);
   });
 });
 
