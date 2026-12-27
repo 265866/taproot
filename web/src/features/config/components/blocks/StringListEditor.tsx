@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
+import { Button } from 'pergola';
 import { makeClientId } from '@/types/visualConfig';
 import { ExpandableInput } from './ExpandableInput';
 import styles from './Blocks.module.scss';
@@ -58,7 +58,7 @@ export const StringListEditor = memo(function StringListEditor({
         </div>
       ))}
       <div className={styles.actionRow}>
-        <Button variant="secondary" size="sm" onClick={addItem} disabled={disabled}>
+        <Button size="sm" onClick={addItem} disabled={disabled}>
           {t('config_management.visual.common.add')}
         </Button>
       </div>

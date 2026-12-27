@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { Button, Dialog } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { RoutingChange, RoutingMember } from '@/types/routing';
 import { SETTING_LABEL_KEYS, formatSettingValue, formatWeightValue } from '../format';
@@ -50,29 +49,28 @@ export function ChangeReviewDialog({
   };
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
-      closeDisabled={saving}
+      busy={saving}
       title={t('routing.review_title')}
-      width={560}
+      description={t('routing.review_hint')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button onClick={onClose} disabled={saving}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={onConfirm} loading={saving}>
+          <Button variant="primary" onClick={onConfirm} busy={saving}>
             {t('routing.confirm_save')}
           </Button>
         </>
       }
     >
-      <p className={styles.dialogHint}>{t('routing.review_hint')}</p>
       <ul className={styles.changeList}>
         {changes.map((change, index) => (
           <li key={index}>{mask(describe(change))}</li>
         ))}
       </ul>
-    </Modal>
+    </Dialog>
   );
 }

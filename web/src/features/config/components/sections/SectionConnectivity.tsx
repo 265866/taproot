@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
-import { CONFIG_TAB_ICONS, SECTION_INDEX_LABELS } from '../../constants';
+import { CONFIG_TAB_ICONS } from '../../constants';
 import type { ConfigSectionProps } from '../../types';
 import { SectionCard } from '../SectionCard';
+import { Collapsible } from '../fields/Collapsible';
 import {
   BlockSetting,
   FieldStack,
@@ -22,7 +22,6 @@ export function SectionConnectivity({
   values,
   validationErrors,
   disabled,
-  animateIn,
   onChange,
 }: ConfigSectionProps) {
   const { t } = useTranslation();
@@ -30,11 +29,9 @@ export function SectionConnectivity({
 
   return (
     <SectionCard
-      indexLabel={SECTION_INDEX_LABELS.connectivity}
       icon={<Icon size={16} />}
       title={t('config_management.visual.sections.connectivity.title')}
       description={t('config_management.visual.sections.connectivity.description')}
-      animateIn={animateIn}
     >
       <SettingList>
         <HostField {...fieldProps} />

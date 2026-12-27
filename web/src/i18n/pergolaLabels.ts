@@ -27,8 +27,6 @@ const KEY_SYMBOLS = {
 export interface LabelFacts {
   /** The sidebar's shortcut on this platform, such as "Ctrl+B". */
   sidebarShortcut: string;
-  /** Everything that needs the user, which the phone menu button says. */
-  attention: number;
 }
 
 /**
@@ -36,10 +34,7 @@ export interface LabelFacts {
  * where they already have one. The return type names them all, so a release that adds one does not
  * compile until it has a text here.
  */
-export function pergolaLabels(
-  t: TFunction,
-  { sidebarShortcut, attention }: LabelFacts
-): PergolaLabels {
+export function pergolaLabels(t: TFunction, { sidebarShortcut }: LabelFacts): PergolaLabels {
   const own = (key: string, values?: Record<string, unknown>) =>
     t(`pergola.${key}`, values ?? {}) as string;
   return {
@@ -48,8 +43,7 @@ export function pergolaLabels(
     mainNavigation: t('shell.main_navigation'),
     openMenu: t('sidebar.open_navigation'),
     closeMenu: t('sidebar.close_navigation'),
-    // Pergola counts the red badges only. The words give the whole number.
-    needAttention: () => t('sidebar.attention', { count: attention }),
+    needAttention: (count) => t('sidebar.attention', { count }),
     collapseSidebar: `${t('sidebar.collapse')} (${sidebarShortcut})`,
     expandSidebar: `${t('sidebar.expand')} (${sidebarShortcut})`,
     back: t('common.back'),

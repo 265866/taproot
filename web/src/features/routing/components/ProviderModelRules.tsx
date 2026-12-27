@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { Section } from 'pergola';
 import { OAuthExcludedCard } from '@/features/authFiles/components/OAuthExcludedCard';
 import { OAuthModelAliasCard } from '@/features/authFiles/components/OAuthModelAliasCard';
 import { useAuthFilesOauth } from '@/features/authFiles/hooks/useAuthFilesOauth';
@@ -50,14 +51,12 @@ export function ProviderModelRules({ disableControls }: { disableControls: boole
   );
 
   return (
-    <section className={styles.section} aria-labelledby="provider-model-rules">
-      <header className={styles.head}>
-        <h2 id="provider-model-rules" className={styles.title}>
-          {t('routing.model_rules.title')}
-        </h2>
-        <p className={styles.description}>{t('routing.model_rules.description')}</p>
-      </header>
-      <div className={styles.grid}>
+    <Section
+      title={t('routing.model_rules.title')}
+      caption={t('routing.model_rules.description')}
+      frame="none"
+    >
+      <div className={viewMode === 'diagram' ? styles.stacked : styles.grid}>
         <OAuthExcludedCard
           disableControls={disableControls}
           excludedError={oauth.excludedError}
@@ -85,6 +84,6 @@ export function ProviderModelRules({ disableControls }: { disableControls: boole
           onDeleteAlias={oauth.handleDeleteAlias}
         />
       </div>
-    </section>
+    </Section>
   );
 }

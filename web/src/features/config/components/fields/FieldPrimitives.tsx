@@ -8,8 +8,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Select, type SelectOption } from '@/components/ui/Select';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Select, SettingRow, Switch, TextField, type SelectOption } from 'pergola';
+import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import { configFieldDomId } from '../../searchIndex';
 import { resolveRowSpans } from './rowSpans';
 import styles from './Field.module.scss';
@@ -35,110 +35,46 @@ type SettingCopy = {
   wide?: boolean;
 };
 
-type SettingIds = { controlId: string; labelId: string; hintId: string; errorId: string };
-
-function useSettingIds(fieldId: string): SettingIds {
-  const controlId = useId();
-  return {
-    controlId,
-    labelId: `${controlId}-${fieldId}-label`,
-    hintId: `${controlId}-hint`,
-    errorId: `${controlId}-error`,
-  };
-}
-
-function describedBy(ids: SettingIds, description: ReactNode, error?: string) {
-  return (
-    [error ? ids.errorId : '', description ? ids.hintId : ''].filter(Boolean).join(' ') || undefined
-  );
-}
-
-type RowKind = 'toggle' | 'input' | 'block';
 type ControlSize = 'sm' | 'md' | 'lg';
 
-function SettingRow({
+/** 行的单元格：搜索锚点与脉冲高亮的宿主，两列网格的占位也由它决定。 */
+function Row({
   fieldId,
-  label,
-  description,
-  error,
   wide,
-  ids,
-  kind,
-  size,
-  labelFor,
-  control,
-}: SettingCopy & {
-  ids: SettingIds;
-  kind: RowKind;
-  size?: ControlSize;
-  /** 有单一控件时标题即 <label htmlFor>；区块编辑器无单一控件，标题只作分组名。 */
-  labelFor?: string;
-  control: ReactNode;
+  children,
+}: {
+  fieldId: string;
+  wide?: boolean;
+  children: ReactNode;
 }) {
   return (
-    <div
-      id={configFieldDomId(fieldId)}
-      className={cx(
-        styles.row,
-        kind === 'toggle' && styles.rowToggle,
-        kind === 'block' && styles.rowBlock,
-        size && styles[`size_${size}`],
-        (wide || kind === 'block') && styles.rowWide
-      )}
-    >
-      <div className={styles.rowCopy}>
-        {labelFor ? (
-          <label id={ids.labelId} htmlFor={labelFor} className={styles.rowLabel}>
-            {label}
-          </label>
-        ) : (
-          <span id={ids.labelId} className={styles.rowLabel}>
-            {label}
-          </span>
-        )}
-        {description ? (
-          <div id={ids.hintId} className={styles.rowDescription}>
-            {description}
-          </div>
-        ) : null}
-        {error ? (
-          <div id={ids.errorId} className={styles.rowError}>
-            {error}
-          </div>
-        ) : null}
-      </div>
-      <div className={styles.rowControl}>{control}</div>
+    <div id={configFieldDomId(fieldId)} className={cx(styles.row, wide && styles.rowWide)}>
+      {children}
     </div>
   );
 }
 
 export function ToggleSetting({
+  fieldId,
+  label,
+  description,
+  wide,
   checked,
-  disabled,
+  disabled = false,
   onChange,
-  ...copy
 }: Omit<SettingCopy, 'error'> & {
   checked: boolean;
   disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
-  const ids = useSettingIds(copy.fieldId);
   return (
-    <SettingRow
-      {...copy}
-      ids={ids}
-      kind="toggle"
-      labelFor={ids.controlId}
-      control={
-        <ToggleSwitch
-          id={ids.controlId}
-          checked={checked}
-          disabled={disabled}
-          onChange={onChange}
-          ariaDescribedBy={describedBy(ids, copy.description)}
-        />
-      }
-    />
+    <Row fieldId={fieldId} wide={wide}>
+      <BlockedGroup blocked={disabled}>
+        <SettingRow label={label} description={description}>
+          <Switch hideLabel label={label} checked={checked} onChange={onChange} />
+        </SettingRow>
+      </BlockedGroup>
+    </Row>
   );
 }
 
@@ -148,17 +84,16 @@ type NativeInputProps = Pick<
 >;
 
 export function TextSetting({
+  fieldId,
+  label,
+  description,
+  error,
+  wide,
   value,
-  disabled,
   onChange,
   size = 'md',
   adornment,
-  type = 'text',
-  placeholder,
-  min,
-  max,
-  autoComplete,
-  ...copy
+  ...input
 }: SettingCopy &
   NativeInputProps & {
     value: string;
@@ -169,75 +104,51 @@ export function TextSetting({
     /** 输入框内右侧的状态标记（如 keepalive 为 0 时的「已禁用」）。 */
     adornment?: ReactNode;
   }) {
-  const ids = useSettingIds(copy.fieldId);
   return (
-    <SettingRow
-      {...copy}
-      ids={ids}
-      kind="input"
-      size={size}
-      labelFor={ids.controlId}
-      control={
-        <>
-          <input
-            id={ids.controlId}
-            className={cx('input', adornment ? styles.inputWithAdornment : undefined)}
-            type={type}
-            value={value}
-            placeholder={placeholder}
-            min={min}
-            max={max}
-            autoComplete={autoComplete}
-            spellCheck={false}
-            disabled={disabled}
-            aria-invalid={Boolean(copy.error)}
-            aria-describedby={describedBy(ids, copy.description, copy.error)}
-            onChange={(event) => onChange(event.target.value)}
-          />
-          {adornment ? <span className={styles.adornment}>{adornment}</span> : null}
-        </>
-      }
-    />
+    <Row fieldId={fieldId} wide={wide}>
+      <SettingRow label={label} description={description} error={error} controlWidth={size}>
+        <TextField
+          {...input}
+          value={value}
+          onValueChange={onChange}
+          suffix={adornment}
+          spellCheck={false}
+        />
+      </SettingRow>
+    </Row>
   );
 }
 
 export function SelectSetting<T extends string>({
+  fieldId,
+  label,
+  description,
+  error,
+  wide,
   value,
   options,
   disabled,
   onChange,
   size = 'md',
-  ...copy
 }: SettingCopy & {
   value: T;
-  options: ReadonlyArray<SelectOption & { value: T }>;
+  options: ReadonlyArray<SelectOption<T>>;
   disabled?: boolean;
   onChange: (value: T) => void;
   size?: ControlSize;
 }) {
-  const ids = useSettingIds(copy.fieldId);
   return (
-    <SettingRow
-      {...copy}
-      ids={ids}
-      kind="input"
-      size={size}
-      labelFor={ids.controlId}
-      control={
+    <Row fieldId={fieldId} wide={wide}>
+      <SettingRow label={label} description={description} error={error} controlWidth={size}>
         <Select
-          id={ids.controlId}
-          className={styles.selectControl}
-          fullWidth
+          width="full"
           value={value}
           options={options}
           disabled={disabled}
-          ariaLabelledBy={ids.labelId}
-          ariaDescribedBy={describedBy(ids, copy.description, copy.error)}
-          ariaInvalid={copy.error ? true : undefined}
-          onChange={(next) => onChange(next as T)}
+          onChange={onChange}
         />
-      }
-    />
+      </SettingRow>
+    </Row>
   );
 }
 
@@ -249,41 +160,60 @@ export type BlockSettingA11y = { describedBy?: string; invalid: boolean };
  * children 传函数时可拿到 describedBy 自行挂到内部控件上。
  */
 export function BlockSetting({
+  fieldId,
+  label,
+  description,
+  error,
   children,
-  ...copy
 }: Omit<SettingCopy, 'wide'> & {
   children: ReactNode | ((a11y: BlockSettingA11y) => ReactNode);
 }) {
-  const ids = useSettingIds(copy.fieldId);
+  const id = useId();
+  const labelId = `${id}-${fieldId}-label`;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
   const a11y = {
-    describedBy: describedBy(ids, copy.description, copy.error),
-    invalid: Boolean(copy.error),
+    describedBy:
+      [error ? errorId : '', description ? hintId : ''].filter(Boolean).join(' ') || undefined,
+    invalid: Boolean(error),
   };
   return (
-    <SettingRow
-      {...copy}
-      ids={ids}
-      kind="block"
-      control={
+    <Row fieldId={fieldId} wide>
+      <div className={styles.block}>
+        <div className={styles.blockCopy}>
+          <span id={labelId} className={styles.blockTitle}>
+            {label}
+          </span>
+          {description ? (
+            <div id={hintId} className={styles.fieldHint}>
+              {description}
+            </div>
+          ) : null}
+          {error ? (
+            <div id={errorId} className={styles.fieldError} role="alert">
+              {error}
+            </div>
+          ) : null}
+        </div>
         <div
           role="group"
-          aria-labelledby={ids.labelId}
+          aria-labelledby={labelId}
           aria-describedby={a11y.describedBy}
           aria-invalid={a11y.invalid || undefined}
         >
           {typeof children === 'function' ? children(a11y) : children}
         </div>
-      }
-    />
+      </div>
+    </Row>
   );
 }
 
 /** 自带标题区的区块（如 API 密钥卡片编辑器）：只提供锚点与整行单元格，不渲染标题。 */
 export function SettingCell({ fieldId, children }: { fieldId: string; children: ReactNode }) {
   return (
-    <div id={configFieldDomId(fieldId)} className={cx(styles.row, styles.rowCell, styles.rowWide)}>
-      {children}
-    </div>
+    <Row fieldId={fieldId} wide>
+      <div className={styles.block}>{children}</div>
+    </Row>
   );
 }
 
@@ -364,46 +294,6 @@ export function FieldHint({ id, children }: { id?: string; children: ReactNode }
   return (
     <div id={id} className={styles.fieldHint}>
       {children}
-    </div>
-  );
-}
-
-/** 区块编辑器内部的「标签在上」字段（载荷规则等多控件表单）。 */
-export function FieldShell({
-  label,
-  labelId,
-  htmlFor,
-  hint,
-  hintId,
-  error,
-  errorId,
-  children,
-}: {
-  label: string;
-  labelId?: string;
-  htmlFor?: string;
-  hint?: string;
-  hintId?: string;
-  error?: string;
-  errorId?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={styles.fieldShell}>
-      <label id={labelId} htmlFor={htmlFor} className={styles.fieldLabel}>
-        {label}
-      </label>
-      {children}
-      {error ? (
-        <div id={errorId} className="error-box">
-          {error}
-        </div>
-      ) : null}
-      {hint ? (
-        <div id={hintId} className={styles.fieldHint}>
-          {hint}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
 import type { ConfigSectionProps } from '../../types';
 import { CodexLiveICEServersEditor } from '../blocks/CodexLiveICEServersEditor';
 import { getValidationMessage } from '../blocks/shared';
+import { Collapsible } from '../fields/Collapsible';
 import {
   BlockSetting,
   FieldStack,

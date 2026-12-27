@@ -1,4 +1,5 @@
 import type { DragEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
+import { IconChevronDown, IconChevronRight } from 'pergola';
 import type { AliasNode, ProviderNode, SourceNode } from './ModelMappingDiagramTypes';
 import styles from './ModelMappingDiagram.module.scss';
 
@@ -66,7 +67,7 @@ export function ProviderColumn({
                 aria-label={collapsed ? expandLabel : collapseLabel}
                 title={collapsed ? expandLabel : collapseLabel}
               >
-                <span className={collapsed ? styles.chevronRight : styles.chevronDown} />
+                {collapsed ? <IconChevronRight size={14} /> : <IconChevronDown size={14} />}
               </button>
               <span className={styles.providerLabel} style={{ color: getProviderColor(provider) }}>
                 {provider}

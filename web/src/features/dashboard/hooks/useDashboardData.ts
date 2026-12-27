@@ -46,11 +46,14 @@ export function sharedError(errors: (string | null)[]): string | null {
 
 export const quietRead = <R extends Read<unknown>>(read: R): R => ({ ...read, quiet: true });
 
-/** A `Section`'s loading, error, and stale props for a read. */
+/**
+ * A `Section`'s loading, error, and stale props for a read. One that failed is no longer loading: a
+ * section that is loading keeps its Retry busy.
+ */
 export const sectionState = (read: Read<unknown>, loading: boolean) =>
   read.quiet
     ? { loading: false, error: null, stale: read.error !== null, unavailable: true }
-    : { loading, error: read.error };
+    : { loading: loading && read.error === null, error: read.error };
 
 const EMPTY: Read<never> = { data: null, error: null };
 

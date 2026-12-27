@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { Section, SettingRow, Switch, TextField } from 'pergola';
 import { ROUTING_STRATEGIES, type RoutingSettings, type RoutingStrategy } from '@/types/routing';
 import { parseCount } from '../logic';
+import { BlockedGroup } from './BlockedGroup';
 import styles from '../RoutingPage.module.scss';
 
 const strategyKey = (strategy: RoutingStrategy) => strategy.replace(/-/g, '_');
@@ -24,20 +25,22 @@ function CountInput({
     if (parseCount(text) !== value) setText(String(value));
   }
   return (
-    <input
-      type="number"
-      inputMode="numeric"
-      min={0}
-      step={1}
-      value={text}
-      disabled={disabled}
-      onChange={(event) => {
-        setText(event.target.value);
-        const next = parseCount(event.target.value);
-        if (next !== null && next !== value) onChange(next);
-      }}
-      onBlur={() => setText(String(value))}
-    />
+    <div className={styles.count}>
+      <TextField
+        type="number"
+        inputMode="numeric"
+        min={0}
+        step={1}
+        value={text}
+        disabled={disabled}
+        onValueChange={(typed) => {
+          setText(typed);
+          const next = parseCount(typed);
+          if (next !== null && next !== value) onChange(next);
+        }}
+        onBlur={() => setText(String(value))}
+      />
+    </div>
   );
 }
 
@@ -80,124 +83,126 @@ function StrategyMark({ strategy }: { strategy: RoutingStrategy }) {
   );
 }
 
-export function PolicyPanel({ settings, disabled = false, onChange }: PolicyPanelProps) {
+/** One name per line: four of them side by side would break by letter in so narrow a panel. */
+function StrategyPicker({
+  labelledBy,
+  value,
+  onChange,
+}: {
+  labelledBy: string;
+  value: RoutingStrategy;
+  onChange: (strategy: RoutingStrategy) => void;
+}) {
   const { t } = useTranslation();
-  const id = useId();
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const update = (patch: Partial<RoutingSettings>) => onChange({ ...settings, ...patch });
 
-  const selectStrategy = (index: number) => {
-    const strategy =
-      ROUTING_STRATEGIES[(index + ROUTING_STRATEGIES.length) % ROUTING_STRATEGIES.length];
-    update({ strategy });
-    optionRefs.current[ROUTING_STRATEGIES.indexOf(strategy)]?.focus();
+  const select = (index: number) => {
+    const next = (index + ROUTING_STRATEGIES.length) % ROUTING_STRATEGIES.length;
+    onChange(ROUTING_STRATEGIES[next]);
+    optionRefs.current[next]?.focus();
   };
 
-  const handleStrategyKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const current = ROUTING_STRATEGIES.indexOf(settings.strategy);
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const current = ROUTING_STRATEGIES.indexOf(value);
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
       event.preventDefault();
-      selectStrategy(current + 1);
+      select(current + 1);
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      selectStrategy(current - 1);
+      select(current - 1);
     }
   };
 
   return (
-    <aside
-      className={styles.policy}
-      aria-labelledby={`${id}-title`}
-      // The floating save bar lines up with this column (see RoutingSaveBar).
-      data-routing-policy-column=""
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      className={styles.strategies}
+      onKeyDown={handleKeyDown}
     >
-      <div className={styles.policyHead}>
-        <h2 id={`${id}-title`} className={styles.policyTitle}>
-          {t('routing.policy_title')}
-        </h2>
-        <p className={styles.policySubtitle}>{t('routing.policy_subtitle')}</p>
-      </div>
-
-      <section className={styles.policySection}>
-        <h3 id={`${id}-strategy`} className={styles.policyLabel}>
-          {t('routing.strategy_label')}
-        </h3>
-        <div
-          role="radiogroup"
-          aria-labelledby={`${id}-strategy`}
-          className={styles.strategyGroup}
-          onKeyDown={handleStrategyKeyDown}
+      {ROUTING_STRATEGIES.map((strategy, index) => (
+        <button
+          key={strategy}
+          ref={(node) => {
+            optionRefs.current[index] = node;
+          }}
+          type="button"
+          role="radio"
+          aria-checked={value === strategy}
+          tabIndex={value === strategy ? 0 : -1}
+          className={styles.strategy}
+          onClick={() => onChange(strategy)}
         >
-          {ROUTING_STRATEGIES.map((strategy, index) => {
-            const checked = settings.strategy === strategy;
-            return (
-              <button
-                key={strategy}
-                ref={(node) => {
-                  optionRefs.current[index] = node;
-                }}
-                type="button"
-                role="radio"
-                aria-checked={checked}
-                tabIndex={checked ? 0 : -1}
+          <StrategyMark strategy={strategy} />
+          {t(`routing.strategy_${strategyKey(strategy)}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function PolicyPanel({ settings, disabled = false, onChange }: PolicyPanelProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const update = (patch: Partial<RoutingSettings>) => onChange({ ...settings, ...patch });
+
+  return (
+    <aside className={styles.policy}>
+      <Section title={t('routing.policy_title')} caption={t('routing.policy_subtitle')}>
+        <BlockedGroup blocked={disabled}>
+          <div className={styles.policyPart}>
+            <h3 id={`${id}-strategy`} className={styles.policyLabel}>
+              {t('routing.strategy_label')}
+            </h3>
+            <StrategyPicker
+              labelledBy={`${id}-strategy`}
+              value={settings.strategy}
+              onChange={(strategy) => update({ strategy })}
+            />
+            <p className={styles.policyHint}>
+              {t(`routing.strategy_${strategyKey(settings.strategy)}_desc`)}
+            </p>
+          </div>
+
+          <div className={styles.policyRow}>
+            <SettingRow
+              label={t('routing.affinity_label')}
+              description={t('routing.affinity_desc')}
+            >
+              <Switch
+                hideLabel
+                label={t('routing.affinity_label')}
+                checked={settings.sessionAffinity}
+                onChange={(sessionAffinity) => update({ sessionAffinity })}
+              />
+            </SettingRow>
+          </div>
+
+          <div className={styles.policyRow}>
+            <h3 className={styles.policyRowsLabel}>{t('routing.retry_label')}</h3>
+            <SettingRow
+              label={t('routing.request_retry')}
+              description={t('routing.request_retry_desc')}
+            >
+              <CountInput
+                value={settings.requestRetry}
                 disabled={disabled}
-                className={checked ? styles.strategyOptionActive : styles.strategyOption}
-                onClick={() => update({ strategy })}
-              >
-                <StrategyMark strategy={strategy} />
-                {t(`routing.strategy_${strategyKey(strategy)}`)}
-              </button>
-            );
-          })}
-        </div>
-        <p className={styles.policyHint}>
-          {t(`routing.strategy_${strategyKey(settings.strategy)}_desc`)}
-        </p>
-      </section>
-
-      <section className={styles.policyRow}>
-        <div className={styles.policyRowText}>
-          <span id={`${id}-affinity`} className={styles.policyRowLabel}>
-            {t('routing.affinity_label')}
-          </span>
-          <span id={`${id}-affinity-desc`} className={styles.policyHint}>
-            {t('routing.affinity_desc')}
-          </span>
-        </div>
-        <ToggleSwitch
-          checked={settings.sessionAffinity}
-          disabled={disabled}
-          onChange={(sessionAffinity) => update({ sessionAffinity })}
-          ariaLabel={t('routing.affinity_label')}
-          ariaDescribedBy={`${id}-affinity-desc`}
-        />
-      </section>
-
-      <section className={styles.policySection}>
-        <h3 className={styles.policyLabel}>{t('routing.retry_label')}</h3>
-        <label className={styles.numberField}>
-          <span className={styles.policyRowText}>
-            <span className={styles.policyRowLabel}>{t('routing.request_retry')}</span>
-            <span className={styles.policyHint}>{t('routing.request_retry_desc')}</span>
-          </span>
-          <CountInput
-            value={settings.requestRetry}
-            disabled={disabled}
-            onChange={(requestRetry) => update({ requestRetry })}
-          />
-        </label>
-        <label className={styles.numberField}>
-          <span className={styles.policyRowText}>
-            <span className={styles.policyRowLabel}>{t('routing.max_retry_credentials')}</span>
-            <span className={styles.policyHint}>{t('routing.max_retry_credentials_desc')}</span>
-          </span>
-          <CountInput
-            value={settings.maxRetryCredentials}
-            disabled={disabled}
-            onChange={(maxRetryCredentials) => update({ maxRetryCredentials })}
-          />
-        </label>
-      </section>
+                onChange={(requestRetry) => update({ requestRetry })}
+              />
+            </SettingRow>
+            <SettingRow
+              label={t('routing.max_retry_credentials')}
+              description={t('routing.max_retry_credentials_desc')}
+            >
+              <CountInput
+                value={settings.maxRetryCredentials}
+                disabled={disabled}
+                onChange={(maxRetryCredentials) => update({ maxRetryCredentials })}
+              />
+            </SettingRow>
+          </div>
+        </BlockedGroup>
+      </Section>
     </aside>
   );
 }
