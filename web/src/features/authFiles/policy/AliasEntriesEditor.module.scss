@@ -28,6 +28,12 @@
   }
 }
 
+.hint {
+  margin: 0;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
+}
+
 .actions {
   display: flex;
   align-items: center;

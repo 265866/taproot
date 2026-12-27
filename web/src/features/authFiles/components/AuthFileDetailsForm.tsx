@@ -18,6 +18,7 @@ import { AuthFilePolicyFields } from './AuthFilePolicyFields';
 import { TextArea } from './TextArea';
 import { errorWithHint } from './fieldError';
 import { readCredentialPolicy } from '../credentialPolicy';
+import { useMaskedField } from '../hooks/useMaskedField';
 import { maskCredentialSecrets } from '../secretMask';
 import styles from './AuthFileDetailsForm.module.scss';
 
@@ -48,11 +49,7 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   const { mask, showEmails } = useEmailMask();
   const navigate = useNavigate();
   const { disableControls, editor, updatedText, onChange } = props;
-  // A field holding an email shows it masked and read-only until emails are shown.
-  const hides = (value: string) => !showEmails && mask(value) !== value;
-  const shown = (value: string) => (hides(value) ? mask(value) : value);
-  const hiddenHint = (value: string, hint?: string) =>
-    hides(value) ? t('common.email_hidden_field') : hint;
+  const { shown, hint: hiddenHint } = useMaskedField();
   // The raw credential holds its access and refresh tokens. Privacy mode is for screen sharing,
   // so it hides them along with the emails.
   const shownRaw = (text: string) => (showEmails ? text : maskCredentialSecrets(mask(text)));
@@ -104,8 +101,7 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   ) => (
     <FormField label={t(`auth_files.${name}_label`)} hint={hiddenHint(editor[field], hint)}>
       <TextField
-        value={shown(editor[field])}
-        readOnly={hides(editor[field])}
+        {...shown(editor[field])}
         placeholder={placeholder}
         disabled={disabled}
         onValueChange={(value) => onChange(field, value)}
@@ -216,8 +212,7 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
                 <TextArea
                   mono
                   rows={4}
-                  value={shown(editor.headersText)}
-                  readOnly={hides(editor.headersText)}
+                  {...shown(editor.headersText)}
                   placeholder={t('auth_files.headers_placeholder')}
                   disabled={disabled}
                   onValueChange={(value) => onChange('headersText', value)}

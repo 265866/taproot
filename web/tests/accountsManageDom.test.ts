@@ -96,6 +96,41 @@ describe('the credential policy', () => {
     expect(rules()).toBe(2);
   });
 
+  test('hides an address in every field, says how to unlock it, and saves the real one', async () => {
+    const address = 'alice@example.com';
+    await advanced({
+      model_aliases: [{ name: address, alias: `for ${address}`, 'display-name': address }],
+      request_scoped_errors: [
+        { status: 429, match: [address], 'match-regexr': [`^${address}$`], action: 'stop' },
+      ],
+    });
+    await press(button('Expand'));
+    const values = () =>
+      [...document.querySelectorAll<HTMLInputElement>('input, textarea')].map((el) => el.value);
+    const locked = () =>
+      [...document.querySelectorAll<HTMLInputElement>('input, textarea')].filter(
+        (el) => el.value.includes('a•••e@') && !el.value.startsWith('{')
+      );
+    expect(values().join(' ') + document.body.innerHTML).not.toContain('alice');
+    expect(locked()).toHaveLength(5);
+    for (const el of locked()) {
+      expect(el.readOnly).toBe(true);
+      expect(described(el)).toContain('Turn on Show emails');
+    }
+    await type(field(/^Prefix/), 'team');
+    await press(button('Add model'));
+    const [, name] = document.querySelectorAll<HTMLInputElement>('[aria-label="Model name"]');
+    const [, alias] = document.querySelectorAll<HTMLInputElement>('[aria-label="Alias"]');
+    await type(name, 'm');
+    await type(alias, 'n');
+    await press(button('Save'));
+    expect((server.writes()[0].body as { model_aliases: unknown[] }).model_aliases[0]).toEqual({
+      name: address,
+      alias: `for ${address}`,
+      'display-name': address,
+    });
+  });
+
   test('nothing in it changes while a save runs', async () => {
     await advanced(policy);
     await type(field(/^Prefix/), 'team');
