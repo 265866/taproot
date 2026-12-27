@@ -94,6 +94,8 @@ export type UseAuthFilesPrefixProxyEditorOptions = {
   disableControls: boolean;
   loadFiles: () => Promise<unknown>;
   onFilesMutated?: (names: string[]) => void;
+  /** The settings are saved, and nothing is unsaved any more. */
+  onSaved?: () => void;
 };
 
 export type UseAuthFilesPrefixProxyEditorResult = {
@@ -475,7 +477,7 @@ const isUnreadablePriority = (text = ''): boolean =>
 export function useAuthFilesPrefixProxyEditor(
   options: UseAuthFilesPrefixProxyEditorOptions
 ): UseAuthFilesPrefixProxyEditorResult {
-  const { disableControls, loadFiles, onFilesMutated } = options;
+  const { disableControls, loadFiles, onFilesMutated, onSaved } = options;
   const checkAccount = useAccountCheck();
   const editorConnectionRef = useRef(apiClient.getConnectionRevision());
   const editorRequestRef = useRef(0);
@@ -769,7 +771,9 @@ export function useAuthFilesPrefixProxyEditor(
       notifyAuthFilesChanged();
       showNotification(t('auth_files.prefix_proxy_saved_success', { name }), 'success');
       await loadFiles();
-      if (isCurrentEditor()) closePrefixProxyEditor();
+      if (!isCurrentEditor()) return;
+      onSaved?.();
+      closePrefixProxyEditor();
     } catch (err: unknown) {
       if (!isCurrentEditor()) return;
       const errorMessage = err instanceof Error ? err.message : '';

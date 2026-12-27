@@ -185,10 +185,13 @@ export function AccountsPage() {
   } = fileActions;
   const loadFilesInBackground = useCallback(() => loadFiles({ background: true }), [loadFiles]);
   const disableControls = connectionStatus !== 'connected' || refreshingAllCredentials;
+  // What to do once the settings are saved; it needs the guard below, which needs the editor.
+  const savedRef = useRef(() => {});
   const editor = useAuthFilesPrefixProxyEditor({
     disableControls,
     loadFiles: loadFilesInBackground,
     onFilesMutated: invalidateDerivedCaches,
+    onSaved: () => savedRef.current(),
   });
   const statusBarCache = useAuthFilesStatusBarCache(files);
 
@@ -420,22 +423,33 @@ export function AccountsPage() {
   };
 
   // `?manage=<auth index>`, as the Resets page links: open that account's sheet once. An account
-  // that isn't there closes it again through `managedGone`.
+  // that isn't there closes it again through `managedGone`. The guard below has asked about a draft,
+  // so the one of another account goes.
   const manageLink = readAccountsLink(searchParams).manage;
+  const opensAnother = orphaned || manageLink !== manageKey;
+  const handledLink = useRef<string | null>(null);
   useEffect(() => {
-    if (!manageLink) return;
+    const isHandled = handledLink.current === (manageLink ?? null);
+    handledLink.current = manageLink ?? null;
+    if (!manageLink || isHandled) return;
+    if (opensAnother) {
+      closePrefixProxyEditor();
+      setSeen(null);
+    }
     setManageKey(manageLink);
     setManageOpen(true);
     clearDeepLink();
-  }, [clearDeepLink, manageLink]);
+  }, [clearDeepLink, closePrefixProxyEditor, manageLink, opensAnother]);
 
   const shouldBlock = useCallback<BlockerFunction>(
-    ({ currentLocation, nextLocation }) =>
-      hasDraft &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        // A link to an account's Manage takes the place of the one that is open.
-        Boolean(readAccountsLink(new URLSearchParams(nextLocation.search)).manage)),
-    [hasDraft]
+    ({ currentLocation, nextLocation }) => {
+      if (!hasDraft) return false;
+      if (currentLocation.pathname !== nextLocation.pathname) return true;
+      // A link to another account's Manage takes the place of the one that is open.
+      const { manage } = readAccountsLink(new URLSearchParams(nextLocation.search));
+      return Boolean(manage) && (orphaned || manage !== manageKey);
+    },
+    [hasDraft, manageKey, orphaned]
   );
   const unsavedDialog = useMemo(
     () => ({
@@ -446,7 +460,7 @@ export function AccountsPage() {
     }),
     [t]
   );
-  useUnsavedChangesGuard({ shouldBlock, dialog: unsavedDialog });
+  const { leaveAfterSave } = useUnsavedChangesGuard({ shouldBlock, dialog: unsavedDialog });
 
   // An account that disappears while managed (deleted from the sheet, or elsewhere) closes the
   // sheet for good: the same credential uploaded again must not reopen it. Its Manage button is
@@ -464,6 +478,12 @@ export function AccountsPage() {
   }, [closeModels, closePrefixProxyEditor, managedGone, manageOpen]);
   // The question that deleted it holds the focus until it has closed.
   const asking = useNotificationStore((state) => state.confirmation.isOpen);
+  // Someone who is being asked about leaving goes there: nothing is left to discard.
+  useEffect(() => {
+    savedRef.current = () => {
+      if (asking) leaveAfterSave(() => {});
+    };
+  }, [asking, leaveAfterSave]);
   useEffect(() => {
     if (asking || !titleTakesFocus.current) return;
     titleTakesFocus.current = false;

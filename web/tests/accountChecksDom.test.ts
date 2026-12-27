@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test
 import * as page from './helpers/accountsDom';
 import type { ServerFile } from './helpers/accountsDom';
 
-const { button, field, find, openAccounts, press, server, settle, toasts, top, type } = page;
+const { button, field, find, key, openAccounts, press, server, settle, toasts, top, type } = page;
 beforeAll(page.setup);
 afterEach(page.close);
 afterAll(page.dispose);
@@ -237,5 +237,126 @@ describe('a check that ends after its page was left', () => {
     await settle(20);
     expect(server.writes()).toEqual([]);
     expect(questions()).toBe(0);
+  });
+});
+
+describe('a draft and a link to Manage', () => {
+  const open = async () => {
+    const router = await openAccounts([file(1), file(2)]);
+    server.content = { 'file-1.json': { type: 'claude' }, 'file-2.json': { type: 'claude' } };
+    await press(button(/^Manage pe•••1/));
+    await press(button(/^Advanced settings/));
+    await type(field(/^Prefix/), 'team');
+    return router;
+  };
+  const go = async (router: Awaited<ReturnType<typeof open>>, to: string | number) => {
+    await page.act(async () => router.navigate(to as string));
+    await settle();
+  };
+  /** Whether leaving the app would ask. */
+  const guards = () => {
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    return leave.defaultPrevented;
+  };
+
+  test('Discard opens the other account, and the draft is gone', async () => {
+    const router = await open();
+    await go(router, '/accounts?manage=a2');
+    await press(button('Discard changes'));
+    await settle(20);
+    expect(top().textContent).toContain('file-2.json');
+    expect(field(/^Prefix/).value).toBe('');
+    expect(guards()).toBe(false);
+    await key('Escape');
+    await settle(20);
+    expect(questions()).toBe(0);
+    // Nor does it wait in the first account.
+    await press(button(/^Manage pe•••1/));
+    expect(field(/^Prefix/).value).toBe('');
+    expect(server.writes()).toEqual([]);
+  });
+
+  test('Keep editing, and then Discard for the same link', async () => {
+    const router = await open();
+    await go(router, '/accounts?manage=a2');
+    await press(button('Keep editing'));
+    expect(field(/^Prefix/).value).toBe('team');
+    await go(router, '/accounts?manage=a2');
+    await press(button('Discard changes'));
+    await settle(20);
+    expect(top().textContent).toContain('file-2.json');
+    expect(guards()).toBe(false);
+  });
+
+  test('a link to the same account asks nothing and keeps the draft', async () => {
+    const router = await open();
+    await go(router, '/accounts?manage=a1');
+    expect(questions()).toBe(0);
+    expect(field(/^Prefix/).value).toBe('team');
+    expect(router.state.location.search).toBe('');
+  });
+
+  test('a link to an account that is gone closes Manage', async () => {
+    const router = await open();
+    await go(router, '/accounts?manage=nobody');
+    await press(button('Discard changes'));
+    await settle(20);
+    expect(document.querySelectorAll('[role="dialog"]').length).toBe(0);
+    expect(guards()).toBe(false);
+  });
+
+  test('a link to the account that took the place of the first opens that one', async () => {
+    const router = await open();
+    server.files = [file(1, { email: 'zoe@example.com' }), file(2)];
+    await page.refresh();
+    await go(router, '/accounts?manage=a1');
+    expect(questions()).toBe(1);
+    await press(button('Discard changes'));
+    await settle(20);
+    expect(top().textContent).not.toContain('can be saved only if');
+    expect(field(/^Prefix/).value).toBe('');
+    expect(guards()).toBe(false);
+  });
+
+  test('deleting after Discard, and then Cancel, does not bring it back', async () => {
+    await open();
+    await press(button('Delete'));
+    await press(button('Discard changes'));
+    await press(button('Cancel'));
+    await settle(20);
+    expect(field(/^Prefix/).value).toBe('');
+    expect(guards()).toBe(false);
+  });
+
+  test('a save that ends while leaving is being asked about goes there', async () => {
+    const router = await open();
+    let answer = () => {};
+    server.on = ({ method }) =>
+      method === 'PATCH'
+        ? new Promise((resolve) => (answer = () => resolve({ status: 'ok' })))
+        : undefined;
+    await press(button('Save'));
+    await go(router, -1);
+    expect(questions()).toBe(1);
+    await page.act(async () => answer());
+    await settle(20);
+    expect(questions()).toBe(0);
+    expect(router.state.location.pathname).toBe('/system');
+    expect(server.writes()).toHaveLength(1);
+  });
+
+  test('a save that fails while leaving is being asked about keeps the question', async () => {
+    const router = await open();
+    let answer = () => {};
+    server.on = ({ method }) =>
+      method === 'PATCH' ? new Promise((resolve) => (answer = () => resolve({}))) : undefined;
+    await press(button('Save'));
+    await go(router, -1);
+    await page.act(async () => answer());
+    await settle(20);
+    expect(questions()).toBe(1);
+    await press(button('Keep editing'));
+    expect(field(/^Prefix/).value).toBe('team');
   });
 });
