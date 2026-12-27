@@ -10,7 +10,7 @@ import {
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
-import { isOkAnswer, orLost } from '@/features/authFiles/answers';
+import { isOkAnswer, orLost, sortedJson } from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { useAccountCheck } from '@/features/authFiles/hooks/useAccountCheck';
 import type { AuthFileItem } from '@/types';
@@ -488,8 +488,17 @@ const pathsOf = (patch: AuthFileFieldsPatch): string[][] =>
   );
 const valueAt = (json: Record<string, unknown>, [field, header]: string[]): unknown =>
   header === undefined
-    ? readCredentialPolicyValue(json, field)
+    ? readCredentialPolicyValue(json, field.replace(/-/g, '_'))
     : normalizeHeaders(json.headers)[header];
+
+/** Whether a field is as good as not there. A save clears one with a value like these. */
+const isCleared = (value: unknown, field: string): boolean =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  value === false ||
+  (value === 0 && field === 'priority') ||
+  (Array.isArray(value) && value.length === 0);
 
 /**
  * The fields of `patch` that hold something else now than when they were read here, and `json` with
@@ -500,10 +509,12 @@ function readTheirs(
   now: Record<string, unknown>,
   patch: AuthFileFieldsPatch
 ): { json: Record<string, unknown>; theirs: Record<string, unknown> } | null {
-  const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const changed = pathsOf(patch).filter((path) => {
-    const value = valueAt(now, path);
-    return !isSame(value, valueAt(json, path)) && !isSame(value, valueAt({ ...patch }, path));
+    const keyIn = (source: Record<string, unknown>) => {
+      const value = valueAt(source, path);
+      return isCleared(value, path[0]) ? '' : sortedJson(value);
+    };
+    return keyIn(now) !== keyIn(json) && keyIn(now) !== keyIn({ ...patch });
   });
   if (changed.length === 0) return null;
   const next = { ...json };
@@ -810,7 +821,9 @@ export function useAuthFilesPrefixProxyEditor(
       }
       const stored = parseJson(await authFilesApi.downloadText(name));
       if (!isCurrentEditor()) return;
-      if (!isRecordObject(stored)) throw new Error(t('common.answer_unreadable'));
+      if (!isRecordObject(stored) || !hasKeys(stored)) {
+        throw new Error(t('common.answer_unreadable'));
+      }
       const changed = readTheirs(read, stored, payload);
       if (changed) {
         showNotification(t('taproot_settings.changed_meanwhile'), 'warning');
