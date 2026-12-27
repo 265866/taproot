@@ -611,7 +611,7 @@ describe('the Claude tab', () => {
     load: async () => null,
     refreshGrants: async () => undefined,
     saveSettings: async () => overview.settings,
-    saveChoice: async () => undefined,
+    saveChoices: async () => undefined,
   } as unknown as ResetsData;
   const render = () =>
     renderToStaticMarkup(

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useVisit } from '@/features/authFiles/hooks/useVisit';
 import { outcomeFromError, REFRESH_CANCELLED } from '@/hooks/useHeaderRefresh';
 import type {
   ResetAccount,
@@ -98,9 +99,21 @@ export function useResetsData(api: ResetsApi = taprootApi) {
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const loadSeq = useRef(0);
+  const visit = useVisit();
   const unconfirmed = t('resets.unconfirmed', {
     defaultValue: 'The server did not confirm it. The page shows what it says now.',
   });
+
+  /** The API client fills in what is missing; the server dates every answer and names a provider. */
+  const complete = useCallback(
+    (next: ResetsOverview): ResetsOverview => {
+      if (next.at !== null && next.providers.length > 0) return next;
+      throw new Error(
+        t('resets.incomplete_answer', { defaultValue: 'The server sent an incomplete answer.' })
+      );
+    },
+    [t]
+  );
 
   const accept = useCallback((next: ResetsOverview) => {
     loadSeq.current += 1;
@@ -114,7 +127,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
     if (!connected) return null;
     const seq = ++loadSeq.current;
     try {
-      const next = await api.resets();
+      const next = complete(await api.resets());
       if (seq === loadSeq.current) {
         setData(next);
         setError(null);
@@ -126,7 +139,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
       if (seq === loadSeq.current) setError(message);
       return message;
     }
-  }, [api, connected]);
+  }, [api, complete, connected]);
 
   useEffect(() => {
     if (!connected) return;
@@ -141,11 +154,8 @@ export function useResetsData(api: ResetsApi = taprootApi) {
 
   /** Reads every account's grants now; the server's answer replaces the overview. */
   const refreshGrants = useCallback(async () => {
-    const next = await api.refreshResets();
-    // The server stamps every overview it makes.
-    if (next.at === null) throw new Error(unconfirmed);
-    accept(next);
-  }, [accept, api, unconfirmed]);
+    accept(complete(await api.refreshResets()));
+  }, [accept, api, complete]);
 
   const saveSettings = useCallback(
     async (update: ResetSettingsUpdate): Promise<ResetSettings> => {
@@ -162,31 +172,46 @@ export function useResetsData(api: ResetsApi = taprootApi) {
     [api, load, unconfirmed]
   );
 
-  const saveChoice = useCallback(
-    async (update: ResetChoiceUpdate) => {
-      // The index alone does not name the account: another one's file may have taken its place.
-      const now = await api.resets();
-      if (!isSameReset(data, now, update)) {
-        accept(now);
-        throw new Error(
-          t('resets.account_changed', {
-            defaultValue:
-              'This account or reset changed in the meantime. Check it and choose again.',
-          })
-        );
+  /** Saves the choices of one card, one after the other, and reads the overview once at the end. */
+  const saveChoices = useCallback(
+    async (updates: ResetChoiceUpdate[]) => {
+      const isHere = visit();
+      let sent = false;
+      try {
+        for (const update of updates) {
+          // The index alone does not name the account: another one's file may have taken its place.
+          const now = complete(await api.resets());
+          if (!isHere()) {
+            throw new Error(
+              t('auth_files.left_not_sent', {
+                defaultValue:
+                  'You left the page before the account was checked, so nothing was sent.',
+              })
+            );
+          }
+          if (!isSameReset(data, now, update)) {
+            accept(now);
+            sent = false;
+            throw new Error(
+              t('resets.account_changed', {
+                defaultValue:
+                  'This account or reset changed in the meantime. Check it and choose again.',
+              })
+            );
+          }
+          const choice = await api.putResetChoice(update);
+          sent = true;
+          loadSeq.current += 1;
+          if (!holdsChoice(choice, update)) throw new Error(unconfirmed);
+          setData(
+            (current) => current && withChoice(current, update.authIndex, update.grantId, choice)
+          );
+        }
+      } finally {
+        if (sent) void load();
       }
-      const choice = await api.putResetChoice(update);
-      loadSeq.current += 1;
-      if (!holdsChoice(choice, update)) {
-        void load();
-        throw new Error(unconfirmed);
-      }
-      setData(
-        (current) => current && withChoice(current, update.authIndex, update.grantId, choice)
-      );
-      void load();
     },
-    [accept, api, data, load, t, unconfirmed]
+    [accept, api, complete, data, load, t, unconfirmed, visit]
   );
 
   return {
@@ -198,7 +223,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
     refresh,
     refreshGrants,
     saveSettings,
-    saveChoice,
+    saveChoices,
   };
 }
 

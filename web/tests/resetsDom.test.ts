@@ -59,7 +59,7 @@ function mount(
     load: async () => null,
     refreshGrants: async () => undefined,
     saveSettings,
-    saveChoice: async () => undefined,
+    saveChoices: async () => undefined,
   } as unknown as ResetsData;
   const container = document.createElement('div');
   document.body.append(container);
@@ -224,8 +224,8 @@ describe('a reset row', () => {
       load: async () => null,
       refreshGrants: async () => undefined,
       saveSettings: async () => shown.settings,
-      saveChoice: async (update: ResetChoiceUpdate) => {
-        sent.push(update);
+      saveChoices: async (updates: ResetChoiceUpdate[]) => {
+        sent.push(...updates);
       },
     } as unknown as ResetsData;
     const container = document.createElement('div');

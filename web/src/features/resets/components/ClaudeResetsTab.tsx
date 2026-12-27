@@ -141,7 +141,7 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
   const changeChoice = async (key: string, updates: ResetChoiceUpdate[]) => {
     setBusyChoices((current) => new Set(current).add(key));
     try {
-      for (const update of updates) await data.saveChoice(update);
+      await data.saveChoices(updates);
     } catch (error: unknown) {
       notifyFailure(error);
     } finally {

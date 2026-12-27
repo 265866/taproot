@@ -4,7 +4,7 @@ import * as page from './helpers/accountsDom';
 import type { AuthFileItem } from '@/types';
 
 const { act, server, toasts, top } = page;
-const { createElement } = await import('react');
+const { createElement, Fragment } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { useClaudeResetGrants } =
@@ -16,6 +16,8 @@ const { QUOTA_ADAPTERS } = await import('@/features/taproot-quota/live/providers
 const { useResetsData } = await import('@/features/resets/useResetsData');
 const { normalizeResetsOverview } = await import('@/services/api/resets');
 const { useAuthStore } = await import('@/stores');
+const { PAGE_TRANSITION_LAYER_CONTEXT_VALUES, PageTransitionLayerContext } =
+  await import('@/components/common/PageTransitionLayer');
 
 type Grants = ReturnType<typeof useClaudeResetGrants>;
 type ResetsApi = NonNullable<Parameters<typeof useResetsData>[0]>;
@@ -31,15 +33,29 @@ let unmount = () => {};
 const FILE = { name: 'one.json', type: 'claude', auth_index: 'a1', email: 'one@example.com' };
 const asked: AuthFileItem = { ...FILE, authIndex: 'a1' };
 
-/** Runs a hook in a component beside the app's questions and toasts. */
-async function run<T>(useIt: () => T): Promise<{ readonly now: T }> {
+/** Runs a hook in a page beside the app's questions and toasts. `leave` lets the page slide out. */
+async function run<T>(useIt: () => T): Promise<{ readonly now: T; leave: () => Promise<void> }> {
   Object.assign(server, { files: [FILE], sent: [], on: null });
   useAuthStore.setState({ connectionStatus: 'connected' });
-  const result = {} as { now: T };
+  const result = {} as { now: T; leave: () => Promise<void> };
   const Probe = () => {
     result.now = useIt();
-    return createElement(AppNotices);
+    return null;
   };
+  const draw = (status: 'current' | 'exiting') =>
+    root.render(
+      createElement(
+        Fragment,
+        null,
+        createElement(
+          PageTransitionLayerContext.Provider,
+          { value: PAGE_TRANSITION_LAYER_CONTEXT_VALUES[status] },
+          createElement(Probe)
+        ),
+        createElement(AppNotices)
+      )
+    );
+  result.leave = () => act(async () => draw('exiting'));
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -47,7 +63,7 @@ async function run<T>(useIt: () => T): Promise<{ readonly now: T }> {
     root.unmount();
     host.remove();
   };
-  await act(async () => root.render(createElement(Probe)));
+  await act(async () => draw('current'));
   await page.settle();
   return result;
 }
@@ -57,6 +73,18 @@ const confirm = () =>
       /Use|Reset/.test(b.textContent!)
     )!
   );
+
+/** Holds the reads of the credentials. */
+const holdReads = () => {
+  let answer = () => {};
+  server.on = ({ path }) =>
+    path === '/credentials'
+      ? new Promise((resolve) => {
+          answer = () => resolve({ observed_at: '2026-11-10T12:00:00Z', files: server.files });
+        })
+      : undefined;
+  return () => act(async () => answer());
+};
 
 describe('a Claude reset', () => {
   const grant = {
@@ -106,6 +134,27 @@ describe('a Claude reset', () => {
     });
   }
 
+  test('is not spent once the page is left, or without a list to check against', async () => {
+    const claim = spyOn(resetGrantOperations, 'run').mockResolvedValue({} as never);
+    try {
+      const grants = await run(() => useClaudeResetGrants(asked, true, false, 0, () => {}, source));
+      await act(async () => grants.now.confirm(group, 'one', null, null));
+      server.on = ({ path }) => (path === '/credentials' ? {} : undefined);
+      await confirm();
+      await page.settle();
+      await act(async () => grants.now.confirm(group, 'one', null, null));
+      const answer = holdReads();
+      await confirm();
+      await grants.leave();
+      await answer();
+      await page.settle();
+      expect(claim).toHaveBeenCalledTimes(0);
+      expect(toasts()).toContain('You left the page');
+    } finally {
+      claim.mockRestore();
+    }
+  });
+
   test('its question closes when the account is no longer shown', async () => {
     const grants = await run(() => useClaudeResetGrants(asked, true, false, 0, () => {}, source));
     await act(async () => grants.now.confirm(group, 'one', null, null));
@@ -138,17 +187,28 @@ describe('a Codex reset credit', () => {
     await act(async () => actions.now.resetQuota(asked, adapter));
     await confirm();
     expect(spent).toBe(1);
+    await act(async () => actions.now.resetQuota(asked, adapter));
+    const answer = holdReads();
+    await confirm();
+    await actions.leave();
+    await answer();
+    await page.settle();
+    expect(spent).toBe(1);
+    expect(toasts()).toContain('You left the page');
   });
 });
 
 describe("a reset's choice", () => {
-  const overview = (email: string, kind = 'weekly') =>
+  const overview = (email: string, kind = 'weekly', ids = ['g1']) =>
     normalizeResetsOverview({
+      at: '2026-11-10T12:00:00Z',
       settings: { mode: 'off' },
       providers: [
         {
           provider: 'claude',
-          accounts: [{ authIndex: 'a1', label: email, email, grants: [{ id: 'g1', kind }] }],
+          accounts: [
+            { authIndex: 'a1', label: email, email, grants: ids.map((id) => ({ id, kind })) },
+          ],
         },
       ],
     });
@@ -173,7 +233,7 @@ describe("a reset's choice", () => {
       answer = now;
       let failure = '';
       await act(async () => {
-        await data.now.saveChoice(update).catch((error: Error) => (failure = error.message));
+        await data.now.saveChoices([update]).catch((error: Error) => (failure = error.message));
       });
       expect(choices).toBe(sent);
       expect(failure.includes('changed in the meantime')).toBe(!sent);
@@ -183,4 +243,66 @@ describe("a reset's choice", () => {
       );
     });
   }
+
+  /** The page's API, which writes down what it was asked. */
+  const open = async (first: ReturnType<typeof overview>) => {
+    const asks: string[] = [];
+    const state = { answer: first, hold: null as Promise<void> | null };
+    const api = {
+      resets: async () => {
+        asks.push('GET');
+        await state.hold;
+        return state.answer;
+      },
+      putResetChoice: async () => {
+        asks.push('PUT');
+        return { mode: 'hold', until: null, default: false };
+      },
+    } as unknown as ResetsApi;
+    const data = await run(() => useResetsData(api));
+    asks.length = 0;
+    const save = (...ids: string[]) =>
+      data.now.saveChoices(ids.map((grantId) => ({ ...update, grantId }))).then(
+        () => 'saved',
+        (error: Error) => error.message
+      );
+    return { asks, state, data, save };
+  };
+
+  test('on two resets of one card reads before each, and once at the end', async () => {
+    const { asks, save } = await open(overview('one@example.com', 'weekly', ['g1', 'g2']));
+    await act(async () => void (await save('g1', 'g2')));
+    expect(asks).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET']);
+  });
+
+  test('pressed twice, does not reach the account that has just appeared', async () => {
+    const { asks, state, save } = await open(overview('one@example.com'));
+    state.answer = overview('two@example.com');
+    const said = await act(async () => Promise.all([save('g1'), save('g1')]));
+    expect(asks).not.toContain('PUT');
+    expect(said.every((text) => text.includes('changed in the meantime'))).toBe(true);
+  });
+
+  test('with an answer that lacks the accounts, sends nothing and keeps the page', async () => {
+    const { asks, state, data, save } = await open(overview('one@example.com'));
+    for (const raw of [{}, { at: '2026-11-10T12:00:00Z' }]) {
+      state.answer = normalizeResetsOverview(raw);
+      expect(await act(async () => save('g1'))).toContain('incomplete');
+      await act(async () => void (await data.now.load()));
+      expect(data.now.error).toContain('incomplete');
+      expect(data.now.data?.providers[0].accounts[0].email).toBe('one@example.com');
+    }
+    expect(asks).not.toContain('PUT');
+  });
+
+  test('sends nothing once the page is left', async () => {
+    const { asks, state, data, save } = await open(overview('one@example.com'));
+    let answer = () => {};
+    state.hold = new Promise((resolve) => (answer = resolve));
+    const said = save('g1');
+    await data.leave();
+    await act(async () => answer());
+    expect(await said).toContain('You left the page');
+    expect(asks).toEqual(['GET']);
+  });
 });
