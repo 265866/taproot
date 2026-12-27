@@ -1,0 +1,14 @@
+.logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--pg-text-muted);
+
+  img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+  }
+}

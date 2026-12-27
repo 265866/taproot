@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
+import { FormField } from 'pergola';
 import { SecretFieldInput } from '../src/features/plugins/components/SecretFieldInput';
 import { en } from '../src/i18n/resources';
 import {
@@ -172,17 +173,23 @@ describe('masked plugin field', () => {
       createElement(
         I18nextProvider,
         { i18n },
-        createElement(SecretFieldInput, {
-          id: 'plugin-field-api_key',
+        createElement(FormField, {
           label: 'api_key',
-          value: 'sk-example',
-          onChange: () => {},
+          children: createElement(SecretFieldInput, {
+            name: 'api_key',
+            value: 'sk-example',
+            onValueChange: () => {},
+          }),
         })
       )
     );
     expect(markup).toContain('type="password"');
     expect(markup).toContain('aria-label="Show api_key"');
     expect(markup).toContain('aria-pressed="false"');
-    expect(markup).toContain('aria-controls="plugin-field-api_key"');
+    const id = markup.match(/<input\b[^>]* id="([^"]+)"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(markup).toContain(`aria-controls="${id}"`);
+    // The value is only in the field itself, never in the page's HTML.
+    expect(markup).not.toContain('sk-example');
   });
 });

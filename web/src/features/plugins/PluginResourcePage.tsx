@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { EmptyState, Page, Spinner } from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginsApi } from '@/services/api';
 import { useAuthStore } from '@/stores';
@@ -30,8 +31,12 @@ const parseMenuIndex = (value = '') => {
   return Number.isInteger(index) && index >= 0 ? index : -1;
 };
 
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
+
 export function PluginResourcePage() {
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const { mask } = useEmailMask();
   const params = useParams<{ pluginId: string; menuIndex: string }>();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
@@ -92,38 +97,41 @@ export function PluginResourcePage() {
   const iframeSrc = resource ? resolvePluginAssetURL(resource.menu.path, apiBase) : '';
 
   return (
-    <div className={styles.page}>
-      {loading ? (
-        <div className={styles.stateShell}>
-          <div className={styles.statusPanel}>{t('common.loading')}</div>
-        </div>
-      ) : error ? (
-        <div className={styles.stateShell}>
-          <EmptyState title={t('plugin_resource.unavailable')} description={mask(error)} />
-        </div>
-      ) : !resource ? (
-        <div className={styles.stateShell}>
-          <EmptyState
-            title={t('plugin_resource.not_found')}
-            description={t('plugin_resource.not_found_desc')}
+    // The plugin draws its own heading, and its page reaches every edge under the strip.
+    <Page {...frame} headline={false} width="bleed">
+      <div className={styles.page}>
+        {loading ? (
+          <div className={styles.state} role="status">
+            <Spinner label={t('common.loading')} />
+          </div>
+        ) : error ? (
+          <div className={styles.state}>
+            <EmptyState look="page" kind="not-loaded" title={t('plugin_resource.unavailable')}>
+              {mask(error)}
+            </EmptyState>
+          </div>
+        ) : !resource ? (
+          <div className={styles.state}>
+            <EmptyState look="page" title={t('plugin_resource.not_found')}>
+              {t('plugin_resource.not_found_desc')}
+            </EmptyState>
+          </div>
+        ) : !iframeSrc ? (
+          <div className={styles.state}>
+            <EmptyState look="page" title={t('plugin_resource.empty_src')}>
+              {t('plugin_resource.empty_src_desc')}
+            </EmptyState>
+          </div>
+        ) : (
+          <iframe
+            className={styles.frame}
+            src={iframeSrc}
+            title={resource.label}
+            referrerPolicy="no-referrer"
+            allow="clipboard-read; clipboard-write"
           />
-        </div>
-      ) : !iframeSrc ? (
-        <div className={styles.stateShell}>
-          <EmptyState
-            title={t('plugin_resource.empty_src')}
-            description={t('plugin_resource.empty_src_desc')}
-          />
-        </div>
-      ) : (
-        <iframe
-          className={styles.frame}
-          src={iframeSrc}
-          title={resource.label}
-          referrerPolicy="no-referrer"
-          allow="clipboard-read; clipboard-write"
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </Page>
   );
 }

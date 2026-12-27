@@ -1,22 +1,34 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEmailMask } from '@/hooks/useEmailMask';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Sheet } from '@/components/ui/Sheet';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import {
-  IconGithub,
-  IconPlug,
-  IconRefreshCw,
-  IconSearch,
+  Badge,
+  Button,
+  Callout,
+  Dialog,
+  EmptyState,
+  IconButton,
+  IconRefresh,
   IconSettings,
-  IconSidebarStore,
-  IconTrash2,
-} from '@/components/ui/icons';
+  IconTrash,
+  LinkButton,
+  List,
+  ListRow,
+  MetaRow,
+  Page,
+  SearchField,
+  Section,
+  Select,
+  SettingRow,
+  Skeleton,
+  StatusLabel,
+  Switch,
+  TextField,
+} from 'pergola';
+import { IconGithub, IconSidebarStore } from '@/components/ui/icons';
+import { usePageFrame } from '@/components/layout/pageFrame';
+import { TextArea } from '@/features/config/components/fields/TextArea';
+import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
+import { useEmailMask } from '@/hooks/useEmailMask';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginsApi, pluginStoreApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
@@ -41,21 +53,14 @@ import {
 } from './pluginResources';
 import { isPollAbort, waitForPluginState } from './pluginPolling';
 import { getPluginLogo } from './pluginLogo';
+import { PluginLogo } from './components/PluginLogo';
 import { SecretFieldInput } from './components/SecretFieldInput';
 import styles from './PluginsPage.module.scss';
 
 type PluginRuntimeWaitStatus = 'ready' | 'globalDisabled' | 'timeout';
 
-function PluginCardLogo({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  const showImage = Boolean(src) && !failed;
-
-  return showImage ? (
-    <img src={src} alt="" onError={() => setFailed(true)} />
-  ) : (
-    <IconPlug size={18} />
-  );
-}
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
 
 const hasStatus = (error: unknown, status: number) => isRecord(error) && error.status === status;
 
@@ -67,7 +72,7 @@ const hasRestartRequiredError = (error: unknown) =>
 export function PluginsPage() {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
-  const navigate = useNavigate();
+  const frame = usePageFrame();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const apiBase = useAuthStore((state) => state.apiBase);
   const clearConfigCache = useConfigStore((state) => state.clearCache);
@@ -390,18 +395,7 @@ export function PluginsPage() {
     }
   };
 
-  const handleFieldTextChange =
-    (fieldName: string) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const value = event.target.value;
-      updateDraft((current) => ({
-        ...current,
-        values: { ...current.values, [fieldName]: value },
-        errors: { ...current.errors, [fieldName]: '' },
-        touchedFields: { ...current.touchedFields, [fieldName]: true },
-      }));
-    };
-
-  const handleFieldBooleanChange = (fieldName: string, value: boolean) => {
+  const handleFieldChange = (fieldName: string, value: string | boolean) => {
     updateDraft((current) => ({
       ...current,
       values: { ...current.values, [fieldName]: value },
@@ -410,8 +404,7 @@ export function PluginsPage() {
     }));
   };
 
-  const handlePriorityChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
+  const handlePriorityChange = (value: string) => {
     updateDraft((current) => ({
       ...current,
       priority: value,
@@ -427,344 +420,262 @@ export function PluginsPage() {
     const fieldType = normalizePluginConfigFieldType(field);
     const value = draft.values[field.name];
     const textValue = typeof value === 'string' ? value : '';
-    const errorText = draft.errors[field.name];
+    const change = (next: string | boolean) => handleFieldChange(field.name, next);
 
+    let control: ReactNode;
     if (fieldType === 'boolean') {
-      return (
-        <div key={field.name} className={styles.fieldRow}>
-          <div className={styles.fieldText}>
-            <div className={styles.fieldLabel}>{field.name}</div>
-            {field.description ? (
-              <div className={styles.fieldDescription}>{field.description}</div>
+      control = <Switch hideLabel label={field.name} checked={value === true} onChange={change} />;
+    } else if (fieldType === 'enum' && field.enumValues.length > 0) {
+      control = (
+        <Select
+          width="full"
+          value={textValue || null}
+          options={field.enumValues.map((item) => ({ value: item, label: item }))}
+          onChange={change}
+          placeholder={t('plugin_management.select_placeholder')}
+          missingLabel={(missing) => missing}
+          disabled={savingConfig}
+        />
+      );
+    } else if (fieldType === 'array' || fieldType === 'object') {
+      control = (
+        <TextArea
+          value={textValue}
+          onValueChange={change}
+          placeholder={fieldType === 'array' ? '[]' : '{}'}
+          disabled={savingConfig}
+        />
+      );
+    } else if (isSecretPluginField(field)) {
+      control = (
+        <SecretFieldInput
+          name={field.name}
+          value={textValue}
+          onValueChange={change}
+          disabled={savingConfig}
+        />
+      );
+    } else {
+      control = (
+        <TextField
+          value={textValue}
+          onValueChange={change}
+          inputMode={fieldType === 'integer' || fieldType === 'number' ? 'decimal' : undefined}
+          disabled={savingConfig}
+        />
+      );
+    }
+
+    return (
+      <SettingRow
+        key={field.name}
+        label={field.name}
+        description={field.description || undefined}
+        error={draft.errors[field.name] || undefined}
+        controlWidth={fieldType === 'array' || fieldType === 'object' ? 'lg' : 'md'}
+      >
+        {control}
+      </SettingRow>
+    );
+  };
+
+  const actionBusy = Boolean(mutatingID || openingConfigID || deletingID);
+  const canRefresh = connected && !loading && !mutatingID && !deletingID;
+
+  const renderPlugin = (plugin: PluginListEntry) => {
+    const logo = resolvePluginAsset(getPluginLogo(plugin, logoEntries));
+    const github = plugin.metadata?.githubRepository.trim();
+    const toggling = pendingToggle?.id === plugin.id ? pendingToggle : null;
+
+    return (
+      <ListRow
+        key={plugin.id}
+        start={<PluginLogo key={logo} src={logo} />}
+        title={getPluginTitle(plugin)}
+        tags={
+          <>
+            {plugin.effectiveEnabled ? (
+              <StatusLabel tone="ok" look="pill">
+                {t('plugin_management.status_effective')}
+              </StatusLabel>
+            ) : (
+              <Badge>{t('plugin_management.status_inactive')}</Badge>
+            )}
+            {plugin.registered ? (
+              <Badge>{t('plugin_management.registered')}</Badge>
+            ) : (
+              <StatusLabel tone="warning">{t('plugin_management.not_registered')}</StatusLabel>
+            )}
+            <Badge>
+              {plugin.configured
+                ? t('plugin_management.configured')
+                : t('plugin_management.not_configured')}
+            </Badge>
+            {plugin.supportsOAuth ? <Badge>{t('plugin_management.oauth')}</Badge> : null}
+          </>
+        }
+        detail={
+          <MetaRow>
+            <span className={styles.code}>{plugin.id}</span>
+            {plugin.metadata?.version || null}
+            {plugin.metadata?.author || null}
+            {plugin.path ? <span className={styles.code}>{plugin.path}</span> : null}
+          </MetaRow>
+        }
+        actions={
+          <div className={styles.actions}>
+            {toggling ? (
+              <span className={styles.applying} role="status">
+                {t('plugin_management.applying')}
+              </span>
+            ) : null}
+            <BlockedGroup blocked={!connected || (actionBusy && !toggling)}>
+              <Switch
+                hideLabel
+                label={t('plugin_management.enabled')}
+                checked={toggling ? toggling.enabled : plugin.enabled}
+                busy={toggling !== null}
+                onChange={(enabled) => void handleTogglePlugin(plugin, enabled)}
+              />
+            </BlockedGroup>
+            <Button
+              size="sm"
+              icon={<IconSettings size={14} />}
+              onClick={() => void openConfigSheet(plugin)}
+              disabled={!connected || actionBusy}
+              busy={openingConfigID === plugin.id}
+            >
+              {t('plugin_management.edit_config')}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger-quiet"
+              icon={<IconTrash size={14} />}
+              onClick={() => handleDeletePlugin(plugin)}
+              disabled={!connected || actionBusy}
+              busy={deletingID === plugin.id}
+            >
+              {t('plugin_management.delete_plugin')}
+            </Button>
+            {github ? (
+              <IconButton
+                size="sm"
+                variant="secondary"
+                href={github}
+                external
+                icon={<IconGithub size={14} />}
+                label={t('plugin_management.open_repository')}
+              />
             ) : null}
           </div>
-          <ToggleSwitch
-            checked={value === true}
-            onChange={(nextValue) => handleFieldBooleanChange(field.name, nextValue)}
-            ariaLabel={field.name}
-            disabled={savingConfig}
-          />
-        </div>
-      );
-    }
-
-    if (fieldType === 'enum' && field.enumValues.length > 0) {
-      return (
-        <div key={field.name} className={styles.formField}>
-          <label htmlFor={`plugin-field-${field.name}`}>{field.name}</label>
-          <Select
-            id={`plugin-field-${field.name}`}
-            value={textValue}
-            options={field.enumValues.map((item) => ({ value: item, label: item }))}
-            onChange={(nextValue) =>
-              updateDraft((current) => ({
-                ...current,
-                values: { ...current.values, [field.name]: nextValue },
-                errors: { ...current.errors, [field.name]: '' },
-                touchedFields: { ...current.touchedFields, [field.name]: true },
-              }))
-            }
-            placeholder={t('plugin_management.select_placeholder')}
-            disabled={savingConfig}
-          />
-          {field.description ? <div className={styles.fieldHint}>{field.description}</div> : null}
-          {errorText ? <div className={styles.fieldError}>{errorText}</div> : null}
-        </div>
-      );
-    }
-
-    if (fieldType === 'array' || fieldType === 'object') {
-      return (
-        <div key={field.name} className={styles.formField}>
-          <label htmlFor={`plugin-field-${field.name}`}>{field.name}</label>
-          <textarea
-            id={`plugin-field-${field.name}`}
-            className={styles.textarea}
-            value={textValue}
-            onChange={handleFieldTextChange(field.name)}
-            placeholder={fieldType === 'array' ? '[]' : '{}'}
-            spellCheck={false}
-            disabled={savingConfig}
-          />
-          {field.description ? <div className={styles.fieldHint}>{field.description}</div> : null}
-          {errorText ? <div className={styles.fieldError}>{errorText}</div> : null}
-        </div>
-      );
-    }
-
-    const TextInput = isSecretPluginField(field) ? SecretFieldInput : Input;
-    return (
-      <TextInput
-        key={field.name}
-        id={`plugin-field-${field.name}`}
-        label={field.name}
-        value={textValue}
-        onChange={handleFieldTextChange(field.name)}
-        inputMode={fieldType === 'integer' || fieldType === 'number' ? 'decimal' : undefined}
-        hint={field.description || undefined}
-        error={errorText || undefined}
-        disabled={savingConfig}
+        }
       />
     );
   };
 
   return (
-    <div className={styles.page}>
-      {/* ── Page Header ── */}
-      <div className={styles.pageHeader}>
-        <h1 className={styles.title}>{t('plugin_management.title')}</h1>
-        <p className={styles.description}>{t('plugin_management.description')}</p>
-      </div>
-
-      {/* ── Alerts ── */}
-      {error ? <div className={styles.errorBox}>{mask(error)}</div> : null}
-
-      {data && !data.pluginsEnabled ? (
-        <div className={styles.warningBox}>{t('plugin_management.global_disabled_hint')}</div>
-      ) : null}
-
-      {/* ── Status Bar ── */}
+    <Page
+      {...frame}
+      heading={t('plugin_management.title')}
+      meta={t('plugin_management.description')}
+      notice={
+        error || (data && !data.pluginsEnabled) ? (
+          <div className={styles.notices}>
+            {error ? <Callout tone="danger">{mask(error)}</Callout> : null}
+            {data && !data.pluginsEnabled ? (
+              <Callout tone="warning">{t('plugin_management.global_disabled_hint')}</Callout>
+            ) : null}
+          </div>
+        ) : undefined
+      }
+    >
       {data ? (
-        <div className={styles.statusBar}>
-          <div className={styles.statusPill}>
-            <span
-              className={`${styles.statusDot} ${
-                data.pluginsEnabled ? styles.statusDotOn : styles.statusDotOff
-              }`}
-            />
-            <span className={styles.statusLabel}>{t('plugin_management.global_status')}</span>
-            <span className={styles.statusValue}>
-              {data.pluginsEnabled
-                ? t('plugin_management.global_enabled')
-                : t('plugin_management.global_disabled')}
-            </span>
-          </div>
-
-          <span className={styles.statusDivider} />
-
-          <div className={styles.statusPill}>
-            <span className={styles.statusLabel}>{t('plugin_management.plugins_dir')}</span>
-            <span
-              className={`${styles.statusValue} ${styles.statusPathValue}`}
-              title={data.pluginsDir || 'plugins'}
-            >
-              {data.pluginsDir || 'plugins'}
-            </span>
-          </div>
-
-          <span className={styles.statusDivider} />
-
-          <div className={styles.statusPill}>
-            <span className={styles.statusLabel}>{t('plugin_management.discovered')}</span>
-            <span className={styles.statusValue}>{pluginStats.discovered}</span>
-          </div>
-
-          <span className={styles.statusDivider} />
-
-          <div className={styles.statusPill}>
-            <span className={styles.statusLabel}>{t('plugin_management.effective')}</span>
-            <span className={styles.statusValue}>
-              {pluginStats.effective}/{pluginStats.registered}
-            </span>
-          </div>
-        </div>
+        <MetaRow>
+          <StatusLabel tone={data.pluginsEnabled ? 'ok' : 'neutral'} look="dot">
+            {t('plugin_management.global_status')}{' '}
+            {data.pluginsEnabled
+              ? t('plugin_management.global_enabled')
+              : t('plugin_management.global_disabled')}
+          </StatusLabel>
+          <span>
+            {t('plugin_management.plugins_dir')}{' '}
+            <span className={styles.code}>{data.pluginsDir || 'plugins'}</span>
+          </span>
+          <span>
+            {t('plugin_management.discovered')} {pluginStats.discovered}
+          </span>
+          <span>
+            {t('plugin_management.effective')} {pluginStats.effective}/{pluginStats.registered}
+          </span>
+        </MetaRow>
       ) : null}
 
-      {/* ── Toolbar ── */}
       <div className={styles.toolbar}>
-        <Input
-          type="search"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={t('plugin_management.search_placeholder')}
-          aria-label={t('plugin_management.search_label')}
-          rightElement={<IconSearch size={16} />}
-        />
+        <div className={styles.search}>
+          <SearchField
+            value={filter}
+            onChange={setFilter}
+            label={t('plugin_management.search_label')}
+            placeholder={t('plugin_management.search_placeholder')}
+          />
+        </div>
         <Button
-          variant="secondary"
-          size="sm"
-          onClick={loadPlugins}
-          disabled={!connected || loading || Boolean(mutatingID || deletingID)}
-          loading={loading}
+          icon={<IconRefresh size={14} />}
+          onClick={() => void loadPlugins()}
+          disabled={!canRefresh}
+          busy={loading}
         >
-          <IconRefreshCw size={16} />
           {t('plugin_management.refresh')}
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => navigate('/plugin-store')}>
-          <IconSidebarStore size={16} />
+        <LinkButton icon={<IconSidebarStore size={14} />} href="/plugin-store">
           {t('plugin_store.title')}
-        </Button>
+        </LinkButton>
       </div>
 
-      {/* ── Plugin List ── */}
       {loading ? (
-        <div className={styles.pluginList}>
+        <div className={styles.skeletons} aria-busy="true">
           {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className={styles.skeletonRow}>
-              <div className={styles.skeletonAvatar} />
-              <div className={styles.skeletonText}>
-                <div className={styles.skeletonLine} />
-                <div className={styles.skeletonLine} />
-              </div>
-            </div>
+            <Skeleton key={index} height={52} />
           ))}
         </div>
       ) : visiblePlugins.length === 0 && (data?.plugins.length ?? 0) > 0 ? (
         <EmptyState
+          kind="no-match"
           title={t('plugin_management.no_matches')}
-          description={t('plugin_management.no_matches_desc', { query: filter.trim() })}
           action={
-            <Button variant="secondary" size="sm" onClick={() => setFilter('')}>
+            <Button size="sm" onClick={() => setFilter('')}>
               {t('plugin_management.clear_search')}
             </Button>
           }
-        />
+        >
+          {t('plugin_management.no_matches_desc', { query: filter.trim() })}
+        </EmptyState>
       ) : visiblePlugins.length === 0 ? (
         <EmptyState
           title={t('plugin_management.no_plugins')}
-          description={t('plugin_management.no_plugins_desc')}
           action={
-            <Button variant="secondary" size="sm" onClick={loadPlugins} disabled={!connected}>
-              <IconRefreshCw size={16} />
+            <Button
+              size="sm"
+              icon={<IconRefresh size={14} />}
+              onClick={() => void loadPlugins()}
+              disabled={!connected}
+            >
               {t('plugin_management.refresh')}
             </Button>
           }
-        />
+        >
+          {t('plugin_management.no_plugins_desc')}
+        </EmptyState>
       ) : (
-        <div className={styles.pluginList}>
-          {visiblePlugins.map((plugin) => {
-            const logo = resolvePluginAsset(getPluginLogo(plugin, logoEntries));
-            const github = plugin.metadata?.githubRepository.trim();
-            const openingConfig = openingConfigID === plugin.id;
-            const deletingPlugin = deletingID === plugin.id;
-            const actionBusy = Boolean(mutatingID || openingConfigID || deletingID);
-            const version = plugin.metadata?.version;
-            const author = plugin.metadata?.author;
-            const toggling = pendingToggle?.id === plugin.id ? pendingToggle : null;
-
-            return (
-              <article key={plugin.id} className={styles.pluginRow}>
-                {/* Logo */}
-                <div className={styles.logoBox} aria-hidden="true">
-                  <PluginCardLogo key={logo} src={logo} />
-                </div>
-
-                {/* Info */}
-                <div className={styles.pluginInfo}>
-                  <div className={styles.pluginName}>
-                    <h2>{getPluginTitle(plugin)}</h2>
-                    <div className={styles.badgeRow}>
-                      <span
-                        className={
-                          plugin.effectiveEnabled ? styles.badgeSuccess : styles.badgeMuted
-                        }
-                      >
-                        {plugin.effectiveEnabled
-                          ? t('plugin_management.status_effective')
-                          : t('plugin_management.status_inactive')}
-                      </span>
-                      <span className={plugin.registered ? styles.badge : styles.badgeWarning}>
-                        {plugin.registered
-                          ? t('plugin_management.registered')
-                          : t('plugin_management.not_registered')}
-                      </span>
-                      <span className={plugin.configured ? styles.badge : styles.badgeMuted}>
-                        {plugin.configured
-                          ? t('plugin_management.configured')
-                          : t('plugin_management.not_configured')}
-                      </span>
-                      {plugin.supportsOAuth ? (
-                        <span className={styles.badge}>{t('plugin_management.oauth')}</span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <span className={styles.pluginId}>{plugin.id}</span>
-
-                  {version || author || plugin.path ? (
-                    <div className={styles.pluginMeta}>
-                      {version ? (
-                        <span className={styles.metaItem}>
-                          <strong>{version}</strong>
-                        </span>
-                      ) : null}
-                      {version && author ? (
-                        <span className={styles.metaDot} aria-hidden="true" />
-                      ) : null}
-                      {author ? <span className={styles.metaItem}>{author}</span> : null}
-                      {(version || author) && plugin.path ? (
-                        <span className={styles.metaDot} aria-hidden="true" />
-                      ) : null}
-                      {plugin.path ? (
-                        <span
-                          className={`${styles.metaItem} ${styles.metaPath}`}
-                          title={plugin.path}
-                        >
-                          {plugin.path}
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-
-                {/* Actions */}
-                <div className={styles.rowActions}>
-                  {toggling ? (
-                    <span className={styles.applying} role="status">
-                      {t('plugin_management.applying')}
-                    </span>
-                  ) : null}
-                  <ToggleSwitch
-                    checked={toggling ? toggling.enabled : plugin.enabled}
-                    onChange={(enabled) => handleTogglePlugin(plugin, enabled)}
-                    disabled={!connected || actionBusy}
-                    ariaLabel={t('plugin_management.enabled')}
-                  />
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => openConfigSheet(plugin)}
-                    disabled={!connected || actionBusy}
-                    loading={openingConfig}
-                  >
-                    <IconSettings size={14} />
-                    {t('plugin_management.edit_config')}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleDeletePlugin(plugin)}
-                    disabled={!connected || actionBusy}
-                    loading={deletingPlugin}
-                    title={t('plugin_management.delete_plugin')}
-                    aria-label={t('plugin_management.delete_plugin')}
-                  >
-                    <IconTrash2 size={14} />
-                    {t('plugin_management.delete_plugin')}
-                  </Button>
-                  {github ? (
-                    <a
-                      className={styles.iconLink}
-                      href={github}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={t('plugin_management.open_repository')}
-                      aria-label={t('plugin_management.open_repository')}
-                    >
-                      <IconGithub size={14} />
-                    </a>
-                  ) : null}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        <List framed label={t('plugin_management.title')}>
+          {visiblePlugins.map(renderPlugin)}
+        </List>
       )}
 
-      {/* ── Config Sheet ── */}
-      <Sheet
+      <Dialog
         open={Boolean(editingPlugin && draft)}
         onClose={closeConfigSheet}
+        closeOnOutside
         size="lg"
         title={
           editingPlugin
@@ -772,63 +683,59 @@ export function PluginsPage() {
             : t('plugin_management.edit_config')
         }
         description={editingPlugin?.id}
-        closeDisabled={savingConfig}
+        busy={savingConfig}
         footer={
-          <div className={styles.sheetFooter}>
-            <Button variant="secondary" onClick={closeConfigSheet} disabled={savingConfig}>
+          <>
+            <Button onClick={closeConfigSheet} disabled={savingConfig}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleSaveConfig} loading={savingConfig}>
+            <Button variant="primary" onClick={() => void handleSaveConfig()} busy={savingConfig}>
               {t('common.save')}
             </Button>
-          </div>
+          </>
         }
       >
         {draft && editingPlugin ? (
-          <div className={styles.configForm}>
-            <section className={styles.formSection}>
-              <h3>{t('plugin_management.base_settings')}</h3>
-              <div className={styles.fieldRow}>
-                <div className={styles.fieldText}>
-                  <div className={styles.fieldLabel}>{t('plugin_management.enabled')}</div>
-                  <div className={styles.fieldDescription}>
-                    {t('plugin_management.enabled_hint')}
-                  </div>
-                </div>
-                <ToggleSwitch
-                  checked={draft.enabled}
-                  onChange={(enabled) =>
-                    updateDraft((current) => ({
-                      ...current,
-                      enabled,
-                      enabledTouched: true,
-                    }))
-                  }
-                  ariaLabel={t('plugin_management.enabled')}
-                  disabled={savingConfig}
-                />
-              </div>
-              <Input
-                label={t('plugin_management.priority')}
-                value={draft.priority}
-                onChange={handlePriorityChange}
-                inputMode="numeric"
-                error={draft.errors.priority || undefined}
-                disabled={savingConfig}
-              />
-            </section>
-
-            <section className={styles.formSection}>
-              <h3>{t('plugin_management.config_fields')}</h3>
-              {editingPlugin.configFields.length > 0 ? (
-                editingPlugin.configFields.map((field) => renderFieldEditor(field))
-              ) : (
-                <div className={styles.emptyConfig}>{t('plugin_management.no_config_fields')}</div>
-              )}
-            </section>
-          </div>
+          <BlockedGroup blocked={savingConfig}>
+            <div className={styles.form}>
+              <Section headingLevel={3} title={t('plugin_management.base_settings')}>
+                <SettingRow
+                  label={t('plugin_management.enabled')}
+                  description={t('plugin_management.enabled_hint')}
+                >
+                  <Switch
+                    hideLabel
+                    label={t('plugin_management.enabled')}
+                    checked={draft.enabled}
+                    onChange={(enabled) =>
+                      updateDraft((current) => ({ ...current, enabled, enabledTouched: true }))
+                    }
+                  />
+                </SettingRow>
+                <SettingRow
+                  label={t('plugin_management.priority')}
+                  error={draft.errors.priority || undefined}
+                  controlWidth="md"
+                >
+                  <TextField
+                    value={draft.priority}
+                    onValueChange={handlePriorityChange}
+                    inputMode="numeric"
+                    disabled={savingConfig}
+                  />
+                </SettingRow>
+              </Section>
+              <Section headingLevel={3} title={t('plugin_management.config_fields')}>
+                {editingPlugin.configFields.length > 0 ? (
+                  editingPlugin.configFields.map((field) => renderFieldEditor(field))
+                ) : (
+                  <EmptyState look="line" title={t('plugin_management.no_config_fields')} />
+                )}
+              </Section>
+            </div>
+          </BlockedGroup>
         ) : null}
-      </Sheet>
-    </div>
+      </Dialog>
+    </Page>
   );
 }
