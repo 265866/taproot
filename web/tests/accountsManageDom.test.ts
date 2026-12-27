@@ -15,12 +15,14 @@ const CLAUDE = {
 };
 
 /** Opens Manage's Advanced settings for the first account. */
-async function advanced(content: Record<string, unknown> = {}) {
-  await openAccounts([CLAUDE]);
+async function open(files = [CLAUDE], content: Record<string, unknown> = {}) {
+  const router = await openAccounts(files);
   server.content[CLAUDE.name] = { type: 'claude', email: CLAUDE.email, ...content };
-  await press(button(/^Manage /));
+  await press(button(/^Manage a/));
   await press(button(/^Advanced settings/));
+  return router;
 }
+const advanced = (content?: Record<string, unknown>) => open([CLAUDE], content);
 const described = (el: Element) =>
   (el.getAttribute('aria-describedby') ?? '')
     .split(' ')
@@ -134,5 +136,132 @@ describe('the page on a phone', () => {
     } finally {
       viewport(1024);
     }
+  });
+});
+
+describe("Manage's draft", () => {
+  const OTHER = {
+    ...CLAUDE,
+    name: 'codex-9f-bob@example.com.json',
+    type: 'codex',
+    auth_index: 'c1',
+  };
+  const asks = () => page.top().textContent?.includes('Discard unsaved changes?') ?? false;
+  const leaves = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return !event.defaultPrevented;
+  };
+
+  test('Back asks, and keeping it stays on the page with what was typed', async () => {
+    const router = await open();
+    await type(field(/^Prefix/), 'team');
+    expect(leaves()).toBe(false);
+    await page.act(async () => router.navigate(-1));
+    await page.settle();
+    expect(asks()).toBe(true);
+    await press(button('Keep editing'));
+    expect(router.state.location.pathname).toBe('/accounts');
+    expect(field(/^Prefix/).value).toBe('team');
+    await page.act(async () => router.navigate(-1));
+    await page.settle();
+    await press(button('Discard changes'));
+    expect(router.state.location.pathname).toBe('/system');
+  });
+
+  test('without one, Back and closing ask nothing', async () => {
+    const router = await open();
+    expect(leaves()).toBe(true);
+    await page.act(async () => router.navigate(-1));
+    await page.settle();
+    expect(router.state.location.pathname).toBe('/system');
+  });
+
+  for (const [what, label, text] of [
+    ['a weight that is too high', /weight/i, '1000001'],
+    ['a priority that is no number', /^Priority/, 'high'],
+    ['headers that are not JSON', /headers/i, '{"a"'],
+  ] as const) {
+    test(`Escape asks after ${what}`, async () => {
+      await open();
+      await type(field(label), text);
+      await key('Escape');
+      expect(asks()).toBe(true);
+      await press(button('Keep editing'));
+      expect(field(label).value).toBe(text);
+      expect(button('Save').getAttribute('aria-disabled')).toBe('true');
+    });
+  }
+
+  test('the link to the routing settings asks once', async () => {
+    const router = await open();
+    await type(field(/^Prefix/), 'team');
+    await press(find('a', 'weighted round robin'));
+    expect(asks()).toBe(true);
+    await press(button('Discard changes'));
+    expect(router.state.location.pathname).toBe('/config');
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  test("a link to another account's Manage asks before it takes the draft's place", async () => {
+    const router = await open([CLAUDE, OTHER]);
+    await type(field(/^Prefix/), 'team');
+    await page.act(async () => router.navigate('/accounts?manage=c1'));
+    await page.settle();
+    expect(asks()).toBe(true);
+    await press(button('Keep editing'));
+    expect(field(/^Prefix/).value).toBe('team');
+  });
+
+  test('stays while the account is gone, can be copied, and can be saved once it is back', async () => {
+    await open([CLAUDE, OTHER]);
+    await type(field(/^Prefix/), 'team');
+    server.files = [OTHER];
+    await page.refresh();
+    expect(page.top().textContent).toContain('can be saved only if the account comes back');
+    expect(field(/^Prefix/).value).toBe('team');
+    for (const name of ['Save', 'Delete', 'Refresh OAuth credential'])
+      expect(button(name).getAttribute('aria-disabled')).toBe('true');
+    expect(button('Copy').getAttribute('aria-disabled')).toBeNull();
+    await press(button('Save'));
+    expect(server.writes()).toEqual([]);
+    server.files = [CLAUDE, OTHER];
+    await page.refresh();
+    expect(page.top().textContent).not.toContain('can be saved only if the account comes back');
+    await press(button('Save'));
+    expect(server.writes().map((w) => w.body)).toEqual([{ name: CLAUDE.name, prefix: 'team' }]);
+  });
+
+  test("is not offered to an account that took the first one's place", async () => {
+    await open();
+    await type(field(/^Prefix/), 'team');
+    server.files = [{ ...CLAUDE, email: 'bob@example.com' }];
+    await page.refresh();
+    expect(page.top().textContent).toContain('can be saved only if the account comes back');
+    expect(button('Save').getAttribute('aria-disabled')).toBe('true');
+    await key('Escape');
+    await press(button('Discard changes'));
+    await page.settle(20);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  test('without one, Manage closes when the account goes', async () => {
+    await open([CLAUDE, OTHER]);
+    server.files = [OTHER];
+    await page.refresh();
+    await page.settle(20);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  test('Delete asks about the draft first, and then about the account', async () => {
+    await open();
+    await type(field(/^Prefix/), 'team');
+    await press(button('Delete'));
+    expect(asks()).toBe(true);
+    await press(button('Discard changes'));
+    expect(page.top().textContent).toContain('Are you sure you want to delete');
+    expect(server.writes()).toEqual([]);
+    await press(button('Confirm'));
+    expect(server.writes()).toHaveLength(1);
   });
 });

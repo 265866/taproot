@@ -43,7 +43,7 @@ import {
 } from '@/features/taproot-quota/model/ledger';
 import type { QuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
 import { useEmailMask } from '@/hooks/useEmailMask';
-import { useNotificationStore } from '@/stores';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import type { AuthFileItem } from '@/types';
 import { formatFileSize } from '@/utils/format';
 import type { StatusBarData } from '@/utils/recentRequests';
@@ -110,7 +110,7 @@ export function AccountSheet(props: AccountSheetProps) {
   const { t, i18n } = useTranslation();
   const disableControls = disabled || orphaned;
   const { mask, showEmails } = useEmailMask();
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
 
   const editorState = editor.prefixProxyEditor;
   const editing = Boolean(file && editorState?.fileName === file.name);
@@ -241,7 +241,7 @@ export function AccountSheet(props: AccountSheetProps) {
           <Callout tone="warning" announce="now">
             {t('accounts.sheet.orphaned', {
               defaultValue:
-                'This account changed or was removed. Your unsaved settings are kept here so you can copy them, but they can no longer be saved.',
+                'This account changed or was removed. Your unsaved settings are kept here so you can copy them. They can be saved only if the account comes back.',
             })}
           </Callout>
         )}
