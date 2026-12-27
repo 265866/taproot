@@ -54,7 +54,8 @@ export function ResetSettingsForm({ settings, onSave, busy }: ResetSettingsFormP
     setSaving(true);
     try {
       await onSave(result.update);
-      setEdited(null);
+      // What was typed since is not saved, so it stays.
+      setEdited((current) => (current === edited ? null : current));
       setError(null);
       showNotification(t('resets.settings.saved'), 'success');
     } catch (err: unknown) {

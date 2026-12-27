@@ -32,6 +32,30 @@ function isSameReset(shown: ResetsOverview | null, now: ResetsOverview, update: 
   );
 }
 
+/** Whether the settings the server sent back hold what was sent. It always sends all of them. */
+function holdsUpdate(settings: ResetSettings, update: ResetSettingsUpdate): boolean {
+  if (settings.marginMinutes === null || settings.leadMinutes === null) return false;
+  return Object.entries(update).every(([field, value]) => {
+    const now = settings[field as keyof ResetSettings];
+    return typeof value === 'number' && typeof now === 'number'
+      ? Math.abs(now - value) < 1e-9
+      : now === value;
+  });
+}
+
+const sameInstant = (a: string | null, b: string | null) =>
+  a === b || (a !== null && b !== null && Date.parse(a) === Date.parse(b));
+
+/** Whether the choice the server sent back is the one that was made. */
+const holdsChoice = (
+  choice: ResetChoice | null,
+  { mode, until }: ResetChoiceUpdate
+): choice is ResetChoice =>
+  choice !== null &&
+  (mode === 'default'
+    ? choice.default
+    : choice.mode === mode && !choice.default && sameInstant(choice.until, until));
+
 /** The API calls the page makes; tests pass their own. */
 export type ResetsApi = Pick<
   typeof taprootApi,
@@ -74,6 +98,9 @@ export function useResetsData(api: ResetsApi = taprootApi) {
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const loadSeq = useRef(0);
+  const unconfirmed = t('resets.unconfirmed', {
+    defaultValue: 'The server did not confirm it. The page shows what it says now.',
+  });
 
   const accept = useCallback((next: ResetsOverview) => {
     loadSeq.current += 1;
@@ -114,18 +141,25 @@ export function useResetsData(api: ResetsApi = taprootApi) {
 
   /** Reads every account's grants now; the server's answer replaces the overview. */
   const refreshGrants = useCallback(async () => {
-    accept(await api.refreshResets());
-  }, [accept, api]);
+    const next = await api.refreshResets();
+    // The server stamps every overview it makes.
+    if (next.at === null) throw new Error(unconfirmed);
+    accept(next);
+  }, [accept, api, unconfirmed]);
 
   const saveSettings = useCallback(
     async (update: ResetSettingsUpdate): Promise<ResetSettings> => {
       const settings = await api.putResetSettings(update);
       loadSeq.current += 1;
+      if (!holdsUpdate(settings, update)) {
+        void load();
+        throw new Error(unconfirmed);
+      }
       setData((current) => current && { ...current, settings });
       void load();
       return settings;
     },
-    [api, load]
+    [api, load, unconfirmed]
   );
 
   const saveChoice = useCallback(
@@ -143,13 +177,16 @@ export function useResetsData(api: ResetsApi = taprootApi) {
       }
       const choice = await api.putResetChoice(update);
       loadSeq.current += 1;
-      if (choice)
-        setData(
-          (current) => current && withChoice(current, update.authIndex, update.grantId, choice)
-        );
+      if (!holdsChoice(choice, update)) {
+        void load();
+        throw new Error(unconfirmed);
+      }
+      setData(
+        (current) => current && withChoice(current, update.authIndex, update.grantId, choice)
+      );
       void load();
     },
-    [accept, api, data, load, t]
+    [accept, api, data, load, t, unconfirmed]
   );
 
   return {
