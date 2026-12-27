@@ -426,7 +426,9 @@ export function AccountsPage() {
       titleRef={titleRef}
       className={styles.page}
       meta={
-        firstLoad ? undefined : (
+        firstLoad ? (
+          '\u00a0' // Keeps the line, so that nothing moves as the numbers come.
+        ) : (
           <>
             {t('accounts.meta', { count: counts.all, reporting })}
             {problems > 0 && (
