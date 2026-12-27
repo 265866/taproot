@@ -2,6 +2,18 @@
 
 Notable changes to taproot. Releases are tagged `taproot-vX.Y.Z`. From v0.2.0 on, the `changelog` job of `.github/workflows/release-please.yml` writes each release's section in the release PR, from the Conventional Commit messages of taproot's own commits since the previous release. Notes that need more than a commit message wait under Unreleased until the release PR; see "Releases" in `CONTRIBUTING.md`.
 
+## [0.16.0](https://github.com/265866/taproot/compare/taproot-v0.15.0...taproot-v0.16.0) (2026-12-27)
+
+### Added
+
+* **web:** draw the whole dashboard with Pergola ([#131](https://github.com/265866/taproot/pull/131)) ([c998e4a](https://github.com/265866/taproot/commit/c998e4a65ecd30cb02a8f16580c9734470c3a168))
+
+### Fixed
+
+* **web:** changes that reach the wrong account, device, or plugin, and other older dashboard faults ([#133](https://github.com/265866/taproot/pull/133)) ([0bb1f6c](https://github.com/265866/taproot/commit/0bb1f6cbe0d224e98027c6b9efe023ec57e22000))
+* **web:** clearer messages when the connection drops during a save, and more room for a finger ([#134](https://github.com/265866/taproot/pull/134)) ([53618d7](https://github.com/265866/taproot/commit/53618d722c7bf2d28fa790e3165a5ea89ea2074c))
+* **web:** one clear message when the server did not confirm a change, and notices that never cover a menu ([#135](https://github.com/265866/taproot/pull/135)) ([f63e416](https://github.com/265866/taproot/commit/f63e41633a1734d057ada344665b550e8f5de924))
+
 ## [0.15.0](https://github.com/265866/taproot/compare/taproot-v0.14.3...taproot-v0.15.0) (2026-12-23)
 
 ### Upgrading from 0.14
