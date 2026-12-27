@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { BlockerFunction, Location } from 'react-router';
 import { NavigationType, useBlocker, useLocation, useNavigate } from 'react-router';
+import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { useNotificationStore } from '@/stores';
 
 type ConfirmationVariant = 'danger' | 'primary' | 'secondary';
@@ -69,11 +70,24 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const allowNextNavigation = useCallback(() => {
-    // Allow one programmatic navigation after successful save.
+  // Whether the user is still on this page. A page that slides out stays mounted for a moment.
+  const isHereRef = useRef(true);
+  const isCurrentLayer = usePageTransitionLayer()?.isCurrentLayer ?? true;
+  useEffect(() => {
+    isHereRef.current = isCurrentLayer;
+    return () => {
+      isHereRef.current = false;
+    };
+  }, [isCurrentLayer]);
+
+  /** Leaves the page once its changes are saved, unless the user has left it already. */
+  const leaveAfterSave = useCallback((leave: () => void) => {
+    if (!isHereRef.current) return;
+    // Allow one navigation: the page still counts as changed until it is gone.
     // A short window is used to avoid stale flags lingering when no navigation happens.
     allowNextNavigationUntilRef.current = Date.now() + 2_000;
     allowNextNavigationKeyRef.current = '';
+    leave();
   }, []);
 
   const allowNavigationTo = useCallback((nextLocationKey: string) => {
@@ -207,5 +221,5 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
     showConfirmation,
   ]);
 
-  return { allowNextNavigation, allowNavigationTo };
+  return { leaveAfterSave, allowNavigationTo };
 }
