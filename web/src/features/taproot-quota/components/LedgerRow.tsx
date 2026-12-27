@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Meter } from 'pergola';
 import { getTypeLabel } from '@/features/authFiles/constants';
 import {
   formatElapsed,
@@ -38,35 +39,28 @@ export function WindowCell({
       </div>
     );
   }
-  const level =
+  const tone =
     cell.remainingPercent >= QUOTA_PROGRESS_HIGH_THRESHOLD
-      ? 'high'
+      ? 'ok'
       : cell.remainingPercent >= QUOTA_PROGRESS_MEDIUM_THRESHOLD
-        ? 'medium'
-        : 'low';
+        ? 'warning'
+        : 'danger';
   return (
     <div className={styles.cell} data-limiting={cell.limiting || undefined}>
       <div className={styles.cellHead}>
         <span className={styles.cellLabel}>{title}</span>
         <span className={styles.cellValue}>{cell.remainingPercent}%</span>
       </div>
-      <div
-        className={styles.bar}
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={cell.remainingPercent}
-        aria-label={t('taproot_quota.ledger.remaining_aria', {
+      <Meter
+        label={t('taproot_quota.ledger.remaining_aria', {
           window: title,
           value: cell.remainingPercent,
         })}
-      >
-        <span
-          className={styles.barFill}
-          data-level={level}
-          style={{ width: `${cell.remainingPercent}%` }}
-        />
-      </div>
+        hideLabel
+        value={cell.remainingPercent}
+        max={100}
+        tone={tone}
+      />
       <div className={styles.cellFoot}>
         {cell.nextReset === null
           ? t('taproot_quota.ledger.no_reset')

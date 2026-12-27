@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AppShell, isLayerOpen, RouteFocus, toast } from 'pergola';
+import { AppShell, RouteFocus, toast } from 'pergola';
 import { PageTransition } from '@/components/common/PageTransition';
 import { TaprootMark } from '@/components/common/TaprootMark';
 import { NeedsYouRunsContext, useFixRuns } from '@/features/dashboard/hooks/needsYouRuns';
@@ -68,14 +68,14 @@ function usePluginPages() {
 }
 
 /**
- * Pergola folds the sidebar on Ctrl+B or ⌘B wherever the key is pressed. Behind a dialog and in a
- * text field the key is not for the sidebar, so it is stopped before Pergola hears it.
+ * Pergola folds the sidebar on Ctrl+B or ⌘B also in a text field, where the key is not for the
+ * sidebar. So it is stopped before Pergola hears it.
  */
 function useSidebarKeyGuard() {
   useEffect(() => {
     const guard = (event: KeyboardEvent) => {
       const isKey = isSidebarToggleShortcut({ ...pick(event), target: null });
-      if (isKey && (isLayerOpen() || !isSidebarToggleShortcut(event))) event.stopPropagation();
+      if (isKey && !isSidebarToggleShortcut(event)) event.stopPropagation();
     };
     window.addEventListener('keydown', guard, true);
     return () => window.removeEventListener('keydown', guard, true);
