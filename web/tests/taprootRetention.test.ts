@@ -51,18 +51,21 @@ const render = (
     )
   );
 
-/** The visible text of each checked radio's label, in order. */
+/** The visible text of each chosen option, in order. */
 const checkedOptions = (html: string) =>
-  [...html.matchAll(/<input type="radio"[^>]*checked=""[^>]*\/><span>([^<]+)<\/span>/g)].map(
-    (match) => match[1]
+  [...html.matchAll(/<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*>(.*?)<\/button>/g)].map(
+    (match) => match[1].replace(/<[^>]+>/g, '')
   );
+/** The opening tag of the recording switch. */
+const recordSwitch = (html: string) =>
+  /<button[^>]*role="switch"[^>]*aria-label="Record requests"[^>]*>/.exec(html)?.[0] ?? '';
 
 describe('request logs card', () => {
   test('is named for request logs and shows the recording switch', () => {
     const html = render(limited, true);
     expect(html).toContain('Request logs');
     expect(html).not.toContain('Request log retention');
-    expect(html).toMatch(/<input type="checkbox" checked=""[^>]*\/>.*Record requests/);
+    expect(recordSwitch(html)).toContain('aria-checked="true"');
     expect(html).toContain('observability.logs.request-log');
     expect(html).not.toContain('Recording is off');
   });
@@ -95,17 +98,18 @@ describe('request logs card', () => {
 
   test('says plainly when recording is off and dims the limits', () => {
     const html = render(forever, false);
-    expect(html).toMatch(/<input type="checkbox"(?![^>]*checked)[^>]*\/>.*Record requests/);
+    expect(recordSwitch(html)).toContain('aria-checked="false"');
+    expect(recordSwitch(html)).not.toContain('disabled');
     expect(html).toContain('Recording is off.');
     expect(html).toContain('data-dimmed=""');
     // The limits still prune stored logs, so they stay editable.
-    expect(html).not.toMatch(/type="radio"[^>]*disabled/);
+    expect(html).not.toMatch(/role="radio"[^>]*disabled/);
     expect(render(forever, true)).not.toContain('data-dimmed');
   });
 
   test('disables the switch when config.yaml could not be read', () => {
     const html = render(limited, null);
-    expect(html).toMatch(/<input type="checkbox"[^>]*disabled=""[^>]*\/>.*Record requests/);
+    expect(recordSwitch(html)).toContain('aria-disabled="true"');
     expect(html).toContain('could not read config.yaml');
     expect(html).not.toContain('Recording is off');
     expect(html).not.toContain('data-dimmed');

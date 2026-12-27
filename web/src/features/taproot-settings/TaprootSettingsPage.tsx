@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import {
+  Callout,
+  Card,
+  CodeText,
+  FieldGroup,
+  FormField,
+  KeyValue,
+  KeyValueRow,
+  Page,
+  SegmentedControl,
+  Skeleton,
+  Switch,
+  TextField,
+} from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { readSettingsSection } from '@/router/deepLinks';
-import { Button } from '@/components/ui/Button';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import {
   REFRESH_CANCELLED,
   REFRESH_OK,
   refreshFailed,
   useHeaderRefresh,
 } from '@/hooks/useHeaderRefresh';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { NextBackup } from '@/features/taproot-backups/NextBackup';
 import { serverZoneLabel, type ServerZone } from '@/features/taproot-backups/model/schedule';
 import {
@@ -35,14 +49,22 @@ import {
   type RetentionForm,
   type Validation,
 } from './model/settingsForm';
-import styles from './TaprootSettingsPage.module.scss';
+import { UnclearAnswer, isSettings } from './answers';
+import { SectionCard } from './SectionCard';
+import { UnsavedSections, useDraft, useUnsavedSection } from './useDraft';
+import { useLeftPage } from './useLeftPage';
 import { saveRecording } from './recording';
 import { AlertsSection } from './AlertsSection';
+import styles from './TaprootSettingsPage.module.scss';
+
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
 
 type Save = (update: TaprootSettingsUpdate) => Promise<void>;
 
 export function TaprootSettingsPage() {
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const [searchParams] = useSearchParams();
   const [settings, setSettings] = useState<TaprootSettings | null>(null);
   const [me, setMe] = useState<TaprootMe | null>(null);
@@ -71,6 +93,11 @@ export function TaprootSettingsPage() {
         ),
       ]);
       if (!isCurrent()) return REFRESH_CANCELLED;
+      if (!isSettings(next)) {
+        throw new Error(
+          t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' })
+        );
+      }
       setSettings(next);
       setMe(who);
       setDiskBytes(stats?.bytesOnDisk ?? null);
@@ -82,18 +109,29 @@ export function TaprootSettingsPage() {
       setError(getErrorMessage(err));
       return refreshFailed(err);
     }
-  }, [fetchConfig, loads]);
+  }, [fetchConfig, loads, t]);
   useEffect(() => {
     void load();
   }, [load]);
   useHeaderRefresh(load);
 
   const putSettings = useCallback(
-    (update: TaprootSettingsUpdate) => {
+    async (update: TaprootSettingsUpdate) => {
       loads.invalidate();
-      return taprootApi.putSettings(update);
+      let saved: TaprootSettings;
+      try {
+        saved = await taprootApi.putSettings(update);
+      } finally {
+        // A read that began while this ran may hold the state from before it.
+        loads.invalidate();
+      }
+      if (!isSettings(saved)) {
+        void load();
+        throw new UnclearAnswer(t);
+      }
+      return saved;
     },
-    [loads]
+    [load, loads, t]
   );
   const save: Save = useCallback(
     async (update) => {
@@ -102,45 +140,66 @@ export function TaprootSettingsPage() {
     [putSettings]
   );
 
+  const [unsaved, setUnsaved] = useState<Record<string, boolean>>({});
+  const reportUnsaved = useCallback(
+    (id: string, dirty: boolean) =>
+      setUnsaved((now) => ((now[id] ?? false) === dirty ? now : { ...now, [id]: dirty })),
+    []
+  );
+  useUnsavedChangesGuard({
+    shouldBlock: Object.values(unsaved).some(Boolean),
+    dialog: {
+      title: t('common.unsaved_changes_title'),
+      message: t('common.unsaved_changes_message'),
+      confirmText: t('common.leave'),
+      cancelText: t('common.stay'),
+    },
+  });
+
   return (
-    <div className={styles.page}>
-      <header>
-        <h1 className={styles.title}>{t('taproot_settings.title')}</h1>
-        <p className={styles.description}>{t('taproot_settings.description')}</p>
-      </header>
+    <Page {...frame} heading={t('taproot_settings.title')} meta={t('taproot_settings.description')}>
       {error && (
-        <div className="error-box" role="alert">
-          {t('taproot_settings.load_failed', { message: error })}
-        </div>
+        <Callout tone="danger">{t('taproot_settings.load_failed', { message: error })}</Callout>
       )}
       {!settings && !error && (
-        <div className={styles.loading} role="status">
-          {t('taproot_settings.loading')}
-        </div>
+        <>
+          <span className="visually-hidden" role="status">
+            {t('taproot_settings.loading')}
+          </span>
+          <div className={styles.sections} aria-hidden="true">
+            {[9, 6, 5, 5].map((lines, index) => (
+              <Card key={index} as="div">
+                <Skeleton lines={lines} />
+              </Card>
+            ))}
+          </div>
+        </>
       )}
       {settings && (
-        <div className={styles.sections}>
-          <RetentionSection
-            settings={settings.requestLogs}
-            recording={recording}
-            diskBytes={diskBytes}
-            putSettings={putSettings}
-            applySettings={setSettings}
-            saveRecording={saveRecording}
-          />
-          <BackupsSection settings={settings.backups} zone={settings.info} save={save} />
-          <IngestSection settings={settings.ingest} save={save} />
-          {settings.alerts && (
-            <AlertsSection
-              settings={settings.alerts}
-              save={save}
-              focused={readSettingsSection(searchParams) === 'alerts'}
+        <UnsavedSections.Provider value={reportUnsaved}>
+          <div className={styles.sections}>
+            <RetentionSection
+              settings={settings.requestLogs}
+              recording={recording}
+              diskBytes={diskBytes}
+              putSettings={putSettings}
+              applySettings={setSettings}
+              saveRecording={saveRecording}
             />
-          )}
-          <AboutSection settings={settings} me={me} />
-        </div>
+            <BackupsSection settings={settings.backups} zone={settings.info} save={save} />
+            <IngestSection settings={settings.ingest} save={save} />
+            {settings.alerts && (
+              <AlertsSection
+                settings={settings.alerts}
+                save={save}
+                focused={readSettingsSection(searchParams) === 'alerts'}
+              />
+            )}
+            <AboutSection settings={settings} me={me} />
+          </div>
+        </UnsavedSections.Provider>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -155,9 +214,9 @@ function SectionForm<T>({
   dirty,
   validate,
   save,
+  onSaved,
   onReset,
   children,
-  disabled,
 }: {
   id: string;
   title: string;
@@ -165,17 +224,21 @@ function SectionForm<T>({
   dirty: boolean;
   validate: () => Validation<T>;
   save: (update: T) => Promise<void>;
+  /** The save that began with this render's fields is done. */
+  onSaved: () => void;
   onReset: () => void;
   children: ReactNode;
-  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const left = useLeftPage();
+  useUnsavedSection(id, dirty);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!dirty || busy) return;
     const result = validate();
     if (!result.ok) {
       setError(t(`taproot_settings.errors.${result.error}`, { detail: result.detail ?? '' }));
@@ -185,58 +248,33 @@ function SectionForm<T>({
     setError('');
     try {
       await save(result.update);
+      onSaved();
       showNotification(t('taproot_settings.saved', { section: title }), 'success');
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      setError(message);
+      if (left.current) showNotification(`${title}: ${message}`, 'error');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form className={styles.card} aria-labelledby={`${id}-title`} onSubmit={(e) => void submit(e)}>
-      <div className={styles.cardHead}>
-        <h2 id={`${id}-title`} className={styles.cardTitle}>
-          {title}
-        </h2>
-        <p className={styles.cardDescription}>{description}</p>
-      </div>
-      <div className={styles.fields}>{children}</div>
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
-      <div className={styles.cardActions}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setError('');
-            onReset();
-          }}
-          disabled={!dirty || busy}
-        >
-          {t('taproot_settings.reset')}
-        </Button>
-        <Button type="submit" size="sm" loading={busy} disabled={!dirty || disabled}>
-          {t('taproot_settings.save')}
-        </Button>
-      </div>
-    </form>
+    <SectionCard
+      title={title}
+      description={description}
+      error={error}
+      saving={busy}
+      blocked={{ reset: !dirty || busy, save: !dirty }}
+      onReset={() => {
+        setError('');
+        onReset();
+      }}
+      onSubmit={(event) => void submit(event)}
+    >
+      {children}
+    </SectionCard>
   );
-}
-
-/** Keeps a section's draft until the saved value it came from changes. */
-function useDraft<T>(source: T): [T, (next: T) => void, boolean, () => void] {
-  const key = JSON.stringify(source);
-  const [state, setState] = useState<{ key: string; draft: T }>({ key, draft: source });
-  const current = state.key === key ? state : { key, draft: source };
-  if (current !== state) setState(current);
-  const setDraft = (draft: T) => setState({ key, draft });
-  const dirty = JSON.stringify(current.draft) !== key;
-  return [current.draft, setDraft, dirty, () => setState({ key, draft: source })];
 }
 
 export function RetentionSection({
@@ -256,18 +294,18 @@ export function RetentionSection({
   saveRecording: (enabled: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const ids = { days: useId(), size: useId(), exclude: useId() };
   const saved = retentionForm(settings, recording);
-  const [form, setForm, dirty, reset] = useDraft<RetentionForm>(saved);
-  const set = <K extends keyof RetentionForm>(key: K, value: RetentionForm[K]) =>
-    setForm({ ...form, [key]: value });
+  const draft = useDraft<RetentionForm>(saved);
+  // An unknown switch is left alone, also when it was moved before config.yaml became unreadable.
+  const form = recording === null ? { ...draft.form, recording } : draft.form;
+  const { set } = draft;
 
   return (
     <SectionForm
-      id="settings-retention"
+      id="retention"
       title={t('taproot_settings.retention.title')}
       description={t('taproot_settings.retention.description')}
-      dirty={dirty}
+      dirty={JSON.stringify(form) !== JSON.stringify(saved)}
       validate={() => retentionUpdate(form)}
       save={(update) =>
         saveRetention(update, recording, {
@@ -281,123 +319,127 @@ export function RetentionSection({
           apply: applySettings,
         })
       }
-      onReset={reset}
+      onSaved={() => draft.settle(form)}
+      onReset={draft.reset}
     >
-      <ToggleSwitch
+      <Switch
+        size="sm"
         checked={form.recording ?? false}
-        onChange={(value) => set('recording', value)}
+        onChange={(value) => set({ recording: value })}
         label={t('taproot_settings.retention.record')}
-        disabled={form.recording === null}
+        description={form.recording ? t('taproot_settings.retention.record_hint') : undefined}
+        lockedReason={
+          form.recording === null ? t('taproot_settings.retention.record_unknown') : undefined
+        }
       />
-      {form.recording === null ? (
-        <p className={styles.hint}>{t('taproot_settings.retention.record_unknown')}</p>
-      ) : form.recording ? (
-        <p className={styles.hint}>{t('taproot_settings.retention.record_hint')}</p>
-      ) : (
-        <p className={styles.notice}>{t('taproot_settings.retention.record_off')}</p>
+      {form.recording === false && (
+        <Callout tone="warning">{t('taproot_settings.retention.record_off')}</Callout>
       )}
       <div className={styles.limits} data-dimmed={form.recording === false ? '' : undefined}>
         <LimitChoice
           legend={t('taproot_settings.retention.age_legend')}
           limited={form.daysLimited}
-          onChange={(value) => set('daysLimited', value)}
+          onChange={(daysLimited) => set({ daysLimited })}
           limitLabel={t('taproot_settings.retention.delete_after')}
-        >
-          <label htmlFor={ids.days} className={styles.srOnly}>
-            {t('taproot_settings.retention.days_label')}
-          </label>
-          <input
-            id={ids.days}
-            className={`input ${styles.short}`}
-            inputMode="numeric"
-            value={form.days}
-            onChange={(event) => set('days', event.target.value)}
-            disabled={!form.daysLimited}
-          />
-          <span>{t('taproot_settings.retention.days_unit')}</span>
-        </LimitChoice>
+          fieldLabel={t('taproot_settings.retention.days_label')}
+          value={form.days}
+          onValueChange={(days) => set({ days })}
+          unit={t('taproot_settings.retention.days_unit')}
+          numeric
+        />
         <LimitChoice
           legend={t('taproot_settings.retention.size_legend')}
           limited={form.sizeLimited}
-          onChange={(value) => set('sizeLimited', value)}
+          onChange={(sizeLimited) => set({ sizeLimited })}
           limitLabel={t('taproot_settings.retention.cap_at')}
-        >
-          <label htmlFor={ids.size} className={styles.srOnly}>
-            {t('taproot_settings.retention.size_label')}
-          </label>
-          <input
-            id={ids.size}
-            className={`input ${styles.short}`}
-            value={form.size}
-            onChange={(event) => set('size', event.target.value)}
-            disabled={!form.sizeLimited}
-            spellCheck={false}
-          />
-        </LimitChoice>
+          fieldLabel={t('taproot_settings.retention.size_label')}
+          value={form.size}
+          onValueChange={(size) => set({ size })}
+        />
         {!keepsForever(form) && (
           <p className={styles.hint}>{t('taproot_settings.retention.limits_hint')}</p>
         )}
       </div>
       {keepsForever(saved) && (
-        <p className={styles.summary}>
+        <p>
           {t('taproot_settings.retention.keeps_all')}
           {diskBytes !== null &&
             ` ${t('taproot_settings.retention.disk_use', { size: formatBytes(diskBytes) })}`}
         </p>
       )}
-      <label htmlFor={ids.exclude} className={styles.label}>
-        {t('taproot_settings.retention.exclude_label')}
-      </label>
-      <textarea
-        id={ids.exclude}
-        className={`input ${styles.textarea}`}
-        rows={3}
-        value={form.excludePaths}
-        onChange={(event) => set('excludePaths', event.target.value)}
-        placeholder={'HEAD /api/hello\n/v1/models'}
-        spellCheck={false}
-      />
-      <p className={styles.hint}>{t('taproot_settings.retention.exclude_hint')}</p>
-      <ToggleSwitch
+      <FormField
+        label={t('taproot_settings.retention.exclude_label')}
+        hint={t('taproot_settings.retention.exclude_hint')}
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            className={styles.textarea}
+            rows={3}
+            value={form.excludePaths}
+            onChange={(event) => set({ excludePaths: event.target.value })}
+            placeholder={'HEAD /api/hello\n/v1/models'}
+            spellCheck={false}
+          />
+        )}
+      </FormField>
+      <Switch
+        size="sm"
         checked={form.keepUnrouted404}
-        onChange={(value) => set('keepUnrouted404', value)}
+        onChange={(value) => set({ keepUnrouted404: value })}
         label={t('taproot_settings.retention.keep_404')}
       />
     </SectionForm>
   );
 }
 
-/** "Keep forever" or a limit, with the limit's own field after its option. */
+/** "Keep forever" or a limit, with the limit's own field after the choice. */
 function LimitChoice({
   legend,
   limited,
   onChange,
   limitLabel,
-  children,
+  fieldLabel,
+  value,
+  onValueChange,
+  unit,
+  numeric = false,
 }: {
   legend: string;
   limited: boolean;
   onChange: (limited: boolean) => void;
   limitLabel: string;
-  children: ReactNode;
+  fieldLabel: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  unit?: string;
+  numeric?: boolean;
 }) {
   const { t } = useTranslation();
-  const name = useId();
   return (
-    <fieldset className={styles.choice}>
-      <legend className={styles.label}>{legend}</legend>
-      <label className={styles.inline}>
-        <input type="radio" name={name} checked={!limited} onChange={() => onChange(false)} />
-        <span>{t('taproot_settings.retention.keep_forever')}</span>
-      </label>
-      <div className={styles.inline}>
-        <label className={styles.inline}>
-          <input type="radio" name={name} checked={limited} onChange={() => onChange(true)} />
-          <span>{limitLabel}</span>
-        </label>
-        {children}
-      </div>
-    </fieldset>
+    <FieldGroup legend={legend} direction="row">
+      <SegmentedControl
+        size="sm"
+        label={legend}
+        value={limited ? 'limit' : 'forever'}
+        onChange={(choice) => onChange(choice === 'limit')}
+        options={[
+          { value: 'forever', label: t('taproot_settings.retention.keep_forever') },
+          { value: 'limit', label: limitLabel },
+        ]}
+      />
+      <TextField
+        size="sm"
+        className={styles.short}
+        aria-label={fieldLabel}
+        inputMode={numeric ? 'numeric' : undefined}
+        value={value}
+        onValueChange={onValueChange}
+        disabled={!limited}
+        suffix={unit}
+        spellCheck={false}
+      />
+    </FieldGroup>
   );
 }
 
@@ -412,53 +454,51 @@ export function BackupsSection({
 }) {
   const { t } = useTranslation();
   const ids = { time: useId(), keep: useId() };
-  const [form, setForm, dirty, reset] = useDraft<BackupsForm>(backupsForm(settings));
-  const set = <K extends keyof BackupsForm>(key: K, value: BackupsForm[K]) =>
-    setForm({ ...form, [key]: value });
+  const { form, set, dirty, reset, settle } = useDraft<BackupsForm>(backupsForm(settings));
 
   return (
     <SectionForm
-      id="settings-backups"
+      id="backups"
       title={t('taproot_settings.backups.title')}
       description={t('taproot_settings.backups.description')}
       dirty={dirty}
       validate={() => backupsUpdate(form)}
       save={(update) => save({ backups: update })}
+      onSaved={() => settle(form)}
       onReset={reset}
     >
-      <div className={styles.row}>
-        <ToggleSwitch
+      <div className={styles.line}>
+        <Switch
+          size="sm"
           checked={form.scheduled}
-          onChange={(value) => set('scheduled', value)}
+          onChange={(scheduled) => set({ scheduled })}
           label={t('taproot_settings.backups.scheduled')}
         />
-        <label htmlFor={ids.time} className={styles.inline}>
-          <span>{t('taproot_settings.backups.at')}</span>
-          <input
-            id={ids.time}
-            type="time"
-            className={`input ${styles.short} ${styles.time}`}
-            value={form.dailyAt}
-            onChange={(event) => set('dailyAt', event.target.value)}
-            disabled={!form.scheduled}
-          />
-          <span className={styles.muted}>
-            {t('taproot_settings.backups.server_time', { zone: serverZoneLabel(zone) })}
-          </span>
-        </label>
+        <label htmlFor={ids.time}>{t('taproot_settings.backups.at')}</label>
+        <TextField
+          id={ids.time}
+          size="sm"
+          type="time"
+          className={styles.time}
+          value={form.dailyAt}
+          onValueChange={(dailyAt) => set({ dailyAt })}
+          disabled={!form.scheduled}
+        />
+        <span>{t('taproot_settings.backups.server_time', { zone: serverZoneLabel(zone) })}</span>
       </div>
       {settings.nextRunAt && <NextBackup nextRunAt={settings.nextRunAt} zone={zone} />}
-      <label htmlFor={ids.keep} className={styles.inline}>
-        <span>{t('taproot_settings.backups.keep')}</span>
-        <input
+      <div className={styles.line}>
+        <label htmlFor={ids.keep}>{t('taproot_settings.backups.keep')}</label>
+        <TextField
           id={ids.keep}
-          className={`input ${styles.short}`}
+          size="sm"
+          className={styles.short}
           inputMode="numeric"
           value={form.keep}
-          onChange={(event) => set('keep', event.target.value)}
+          onValueChange={(keep) => set({ keep })}
         />
-        <span className={styles.muted}>{t('taproot_settings.backups.keep_unit')}</span>
-      </label>
+        <span>{t('taproot_settings.backups.keep_unit')}</span>
+      </div>
       <p className={styles.hint}>{t('taproot_settings.backups.keep_hint')}</p>
     </SectionForm>
   );
@@ -467,36 +507,38 @@ export function BackupsSection({
 function IngestSection({ settings, save }: { settings: TaprootSettings['ingest']; save: Save }) {
   const { t } = useTranslation();
   const inputId = useId();
-  const [interval, setPollInterval, dirty, reset] = useDraft(settings.pollInterval);
+  const { form, set, dirty, reset, settle } = useDraft({ interval: settings.pollInterval });
 
   return (
     <SectionForm
-      id="settings-ingest"
+      id="ingest"
       title={t('taproot_settings.ingest.title')}
       description={t('taproot_settings.ingest.description')}
       dirty={dirty}
-      validate={() => ingestUpdate(interval)}
+      validate={() => ingestUpdate(form.interval)}
       save={(update) => save({ ingest: update })}
+      onSaved={() => settle(form)}
       onReset={reset}
     >
-      <label htmlFor={inputId} className={styles.inline}>
-        <span>{t('taproot_settings.ingest.label')}</span>
-        <input
+      <div className={styles.line}>
+        <label htmlFor={inputId}>{t('taproot_settings.ingest.label')}</label>
+        <TextField
           id={inputId}
-          className={`input ${styles.short}`}
-          value={interval}
-          onChange={(event) => setPollInterval(event.target.value)}
+          size="sm"
+          className={styles.short}
+          value={form.interval}
+          onValueChange={(interval) => set({ interval })}
           spellCheck={false}
         />
-      </label>
+      </div>
       <p className={styles.hint}>{t('taproot_settings.ingest.hint')}</p>
       {settings.restartRequired && (
-        <div className="status-badge warning" role="status">
+        <Callout tone="warning" look="line" announce="soon">
           {t('taproot_settings.ingest.restart_required', {
             active: settings.activePollInterval,
             saved: settings.pollInterval,
           })}
-        </div>
+        </Callout>
       )}
     </SectionForm>
   );
@@ -507,37 +549,40 @@ function AboutSection({ settings, me }: { settings: TaprootSettings; me: Taproot
   const rows: [string, ReactNode][] = [
     [
       t('taproot_settings.about.you'),
-      !me
-        ? '—'
-        : me.via === 'tailnet'
-          ? t('taproot_settings.about.you_tailnet', {
-              name: me.displayName || me.login,
-              login: me.login,
-              node: me.node,
-            })
-          : t(`taproot_settings.about.you_${me.via}`, { node: me.node }),
+      !me ? (
+        '—'
+      ) : (
+        // An element, because the mask leaves it: Settings shows the viewer their own login.
+        <span>
+          {me.via === 'tailnet'
+            ? t('taproot_settings.about.you_tailnet', {
+                name: me.displayName || me.login,
+                login: me.login,
+                node: me.node,
+              })
+            : t(`taproot_settings.about.you_${me.via}`, { node: me.node })}
+        </span>
+      ),
     ],
     [t('taproot_settings.about.server_version'), formatVersion(settings.info)],
     [t('taproot_settings.about.dashboard_version'), __APP_VERSION__ || 'dev'],
-    [t('taproot_settings.about.data_dir'), <code key="data">{settings.info.dataDir}</code>],
-    [t('taproot_settings.about.config_path'), <code key="cfg">{settings.info.configPath}</code>],
+    [t('taproot_settings.about.data_dir'), <CodeText key="data">{settings.info.dataDir}</CodeText>],
+    [
+      t('taproot_settings.about.config_path'),
+      <CodeText key="cfg">{settings.info.configPath}</CodeText>,
+    ],
   ];
+  const title = t('taproot_settings.about.title');
   return (
-    <section className={styles.card} aria-labelledby="settings-about-title">
-      <div className={styles.cardHead}>
-        <h2 id="settings-about-title" className={styles.cardTitle}>
-          {t('taproot_settings.about.title')}
-        </h2>
-      </div>
-      <dl className={styles.about}>
+    <Card headingLevel={2} title={title}>
+      <KeyValue label={title}>
         {rows.map(([label, value]) => (
-          <div key={label} className={styles.aboutRow}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
+          <KeyValueRow key={label} label={label}>
+            {value}
+          </KeyValueRow>
         ))}
-      </dl>
-    </section>
+      </KeyValue>
+    </Card>
   );
 }
 
