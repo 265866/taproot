@@ -90,6 +90,28 @@ test('what was read in the dialog does not come again, and the rest does', async
   expect(toasts()).not.toContain('Closed by hand');
 });
 
+test('a notice in a dialog keeps its time while the browser tab is hidden', async () => {
+  const show = await mount();
+  await show(true);
+  const look = (hidden: boolean) =>
+    act(async () => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  try {
+    await look(true);
+    await say('Saved', 'success', 30);
+    await wait(60);
+    expect(inDialog()).toContain('Saved');
+    await look(false);
+    expect(inDialog()).toContain('Saved');
+    await wait(60);
+    expect(inDialog()).toBe('');
+  } finally {
+    Reflect.deleteProperty(document, 'hidden');
+  }
+});
+
 test('toasts wait for an open panel of the page', async () => {
   const container = document.createElement('div');
   document.body.append(container);

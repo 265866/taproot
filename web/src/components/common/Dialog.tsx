@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Callout, Dialog as PergolaDialog, dismissToast, type DialogProps } from 'pergola';
 import { useNotificationStore } from '@/stores';
 
 /** As long as a toast stays that nobody has to do anything about. */
 const QUIET_MS = 4000;
+
+const onVisibility = (listener: () => void) => {
+  document.addEventListener('visibilitychange', listener);
+  return () => document.removeEventListener('visibilitychange', listener);
+};
 
 /**
  * Pergola's dialog, which also shows the newest notice that came while it was open. Under a dialog
@@ -27,14 +32,20 @@ export function Dialog({ status, ...props }: DialogProps) {
     // It was read here, and must not come again once the dialog closes.
     dismissToast(toast);
   };
+  // As with a toast, time stands still while nobody can see it.
+  const hidden = useSyncExternalStore(
+    onVisibility,
+    () => document.hidden,
+    () => false
+  );
   useEffect(() => {
-    if (!leaves || id === undefined || toast === undefined) return;
+    if (hidden || !leaves || id === undefined || toast === undefined) return;
     const timer = setTimeout(() => {
       setRead(id);
       dismissToast(toast);
     }, duration);
     return () => clearTimeout(timer);
-  }, [leaves, id, toast, duration]);
+  }, [hidden, leaves, id, toast, duration]);
 
   return (
     <PergolaDialog
