@@ -278,6 +278,11 @@
 }
 
 @media (pointer: coarse) {
+  // The field's border is no part of its input, which is what a finger has to meet.
+  .search {
+    --pg-touch: 46px;
+  }
+
   .search[data-masked] {
     min-height: var(--pg-touch);
   }

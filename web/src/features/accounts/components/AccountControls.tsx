@@ -59,13 +59,16 @@ export function AccountControls({
       </div>
       <div className={styles.actions}>
         {enabled !== null && (
-          <Switch
-            label={t('accounts.enable', { name })}
-            hideLabel
-            checked={enabled}
-            busy={toggleDisabled}
-            onChange={onToggle}
-          />
+          // The switch alone is 40px wide; a press anywhere on its label works it too.
+          <label className={styles.enable}>
+            <Switch
+              label={t('accounts.enable', { name })}
+              hideLabel
+              checked={enabled}
+              busy={toggleDisabled}
+              onChange={onToggle}
+            />
+          </label>
         )}
         <Button
           variant="ghost"

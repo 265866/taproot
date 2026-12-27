@@ -18,6 +18,7 @@ const { createRoot } = await import('react-dom/client');
 const { default: i18n } = await import('@/i18n');
 const { usePrivacyStore } = await import('@/stores/usePrivacyStore');
 const { ViewControls } = await import('@/features/accounts/components/ViewControls');
+const { AccountControls } = await import('@/features/accounts/components/AccountControls');
 const { Ledger } = await import('@/features/taproot-quota/components/Ledger');
 const { defaultRange } = await import('@/features/taproot-quota/model/range');
 
@@ -175,6 +176,29 @@ describe('the ledger search', () => {
     click(clear);
     expect(field()!.value).toBe('');
     expect(document.activeElement).toBe(field());
+  });
+});
+
+describe("a row's Enable switch", () => {
+  test('a press beside it, in its own room, works it, and one press counts once', () => {
+    const asked: boolean[] = [];
+    const host = mount(
+      createElement(AccountControls, {
+        health: 'healthy',
+        name: 'an account',
+        statusMessage: '',
+        statusData: null,
+        enabled: true,
+        toggleDisabled: false,
+        onToggle: (enabled) => asked.push(enabled),
+        onManage: () => {},
+      })
+    );
+    const toggle = host.querySelector('[role="switch"]')!;
+    click(toggle.closest('label'));
+    expect(asked).toEqual([false]);
+    click(toggle);
+    expect(asked).toEqual([false, false]);
   });
 });
 

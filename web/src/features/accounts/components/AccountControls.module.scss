@@ -27,6 +27,16 @@
   gap: 12px;
 }
 
+.enable {
+  display: flex;
+  cursor: pointer;
+
+  @media (pointer: coarse) {
+    margin-inline: -2px;
+    padding-inline: 2px;
+  }
+}
+
 .manage {
   margin-left: auto;
   color: var(--pg-text);
