@@ -1,5 +1,5 @@
 /** Leaves a page with unsaved changes in a DOM (happy-dom), more than once at a time. */
-import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
@@ -7,9 +7,12 @@ GlobalRegistrator.register({ url: 'http://localhost/' });
 const { act, createElement } = await import('react');
 const { createRoot } = await import('react-dom/client');
 await import('@/i18n');
-const { useUnsavedChangesGuard } = await import('@/hooks/useUnsavedChangesGuard');
+const { installEditedHashGuard, useUnsavedChangesGuard } =
+  await import('@/hooks/useUnsavedChangesGuard');
 const { useNotificationStore } = await import('@/stores');
 const { createApp } = await import('./helpers/withAppRouter');
+
+installEditedHashGuard(window);
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const cleanups: Array<() => void> = [];
@@ -116,4 +119,47 @@ test('a save that ends under the question takes the way that was chosen', async 
   await answer('Finish saving');
   expect(at()).toBe('/backups');
   expect(questions()).toBe(0);
+});
+
+describe('an edited address', () => {
+  const edit = async (to: string) => {
+    await act(async () => {
+      window.history.pushState(null, '', `#${to}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await settle();
+    expect(questions()).toBe(1);
+    expect(at()).toBe('/editor');
+  };
+
+  test('is where a save that ends under its question goes, as after a click', async () => {
+    await open();
+    await edit('/system');
+    await answer('Finish saving');
+    expect(at()).toBe('/system');
+    expect(questions()).toBe(0);
+  });
+
+  test.each([
+    ['a click and then an address', ['/backups', '#/system'], '/system'],
+    ['an address and then a click', ['#/system', '/backups'], '/backups'],
+    ['two addresses', ['#/system', '#/accounts'], '/accounts'],
+  ])('of %s the later one counts', async (_, ways, expected) => {
+    for (const how of ['Finish saving', 'Leave'] as const) {
+      await open();
+      for (const way of ways) await (way.startsWith('#') ? edit(way.slice(1)) : go(way));
+      await answer(how);
+      expect(at()).toBe(expected);
+      expect(questions()).toBe(0);
+      cleanups.splice(0).forEach((cleanup) => cleanup());
+    }
+  });
+
+  test('that was declined is forgotten', async () => {
+    await open();
+    await edit('/system');
+    await answer('Stay');
+    await answer('Finish saving');
+    expect(at()).toBe('/list');
+  });
 });
