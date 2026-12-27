@@ -1,18 +1,17 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BottomSheet, SheetButton, SheetGroup } from '@/components/ui/BottomSheet';
-import { ChoiceMenu } from '@/components/ui/Dropdown';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { IconSlidersHorizontal } from '@/components/ui/icons';
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  FieldGroup,
+  IconFilter,
+  Page,
+  SegmentedControl,
+  Tabs,
+  TextField,
+} from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { REFRESH_STARTED, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -35,6 +34,8 @@ import {
 import { NONE_GROUP } from './logic/summary';
 import { accountName, indexAccounts, providerName } from './logic/accounts';
 import { sessionLabel } from './logic/sessions';
+import { ChoiceButton } from './components/ChoiceButton';
+import { LoadingBar } from './components/LoadingBar';
 import { Overview } from './components/Overview';
 import type { TimeAxis } from './components/Charts';
 import { SessionsView } from './components/SessionsView';
@@ -43,30 +44,26 @@ import { DevicesView } from './components/DevicesView';
 import { deviceFilterKey } from './logic/devices';
 import { PricingEditor } from './components/PricingEditor';
 import { QueryError } from './components/QueryError';
-import styles from './TaprootUsage.module.scss';
+import styles from './Usage.module.scss';
+
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
 
 export function TaprootUsagePage() {
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const [params, setParams] = useUsageParams();
   const [anchorMs, setAnchorMs] = useState(() => Date.now());
   const [refreshKey, setRefreshKey] = useState(0);
   const showEmails = useShowEmails();
   // `$breakpoint-mobile`: phones choose the view from a menu and the rest from the Options sheet.
   const phone = useMediaQuery('(max-width: 767.98px)');
-  const rangeLabelId = useId();
-  const groupLabelId = useId();
+  const dateIds = { from: useId(), to: useId() };
   const { mask: maskEmails } = useEmailMask();
   const [customDraft, setCustomDraft] = useState(() => ({
     from: params.from || toLocalDateInput(Date.now() - 6 * 86_400_000),
     to: params.to || toLocalDateInput(Date.now()),
   }));
-  const tabRefs = useRef<Record<UsageTab, HTMLButtonElement | null>>({
-    overview: null,
-    sessions: null,
-    requests: null,
-    devices: null,
-    pricing: null,
-  });
 
   const { window: validWindow, error: rangeError } = useMemo(
     () => resolveWindow(params.range, params.from, params.to, anchorMs),
@@ -193,37 +190,9 @@ export function TaprootUsagePage() {
   }, [params.range, params.from, params.to]);
 
   // A tab opened later shows the range up to now, not up to when the page was opened.
-  const selectTab = useCallback(
-    (tab: UsageTab, focus = false) => {
-      setAnchorMs(Date.now());
-      setParams({ tab });
-      if (focus) tabRefs.current[tab]?.focus();
-    },
-    [setParams]
-  );
-  // On a phone the tablist scrolls; keep the selected tab in view.
-  useEffect(() => {
-    tabRefs.current[params.tab]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [params.tab]);
-  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = USAGE_TABS.length - 1;
-    const target =
-      event.key === 'ArrowRight'
-        ? index === last
-          ? 0
-          : index + 1
-        : event.key === 'ArrowLeft'
-          ? index === 0
-            ? last
-            : index - 1
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : null;
-    if (target === null) return;
-    event.preventDefault();
-    selectTab(USAGE_TABS[target], true);
+  const selectTab = (tab: UsageTab) => {
+    setAnchorMs(Date.now());
+    setParams({ tab });
   };
 
   const selectRange = (preset: RangePreset) => {
@@ -240,12 +209,37 @@ export function TaprootUsagePage() {
     [params.group, setGroup]
   );
 
+  const viewSession = useCallback(
+    (sessionId: string) =>
+      setParams({
+        tab: 'requests',
+        account: '',
+        model: '',
+        session: sessionId,
+        device: '',
+        failed: '',
+      }),
+    [setParams]
+  );
+  const viewDevice = useCallback(
+    (deviceId: string) =>
+      setParams({
+        tab: 'requests',
+        account: '',
+        model: '',
+        session: '',
+        device: deviceFilterKey(deviceId),
+        failed: '',
+      }),
+    [setParams]
+  );
+
   const showGroup = params.tab === 'overview';
   // On the Overview the note describes the charts on screen, which change only when data lands.
   const shownBucket = (showGroup ? overview.data?.axis.bucket : undefined) ?? bucket;
   const rangeErrorText = rangeError ? t(`taproot_usage.range.error_${rangeError}`) : null;
   const bucketNote = rangeError ? null : (
-    <span className={styles.bucketNote}>
+    <span className={styles.note}>
       {t(
         shownBucket === '1d' && overview.data?.axis.dayZone === 'utc'
           ? 'taproot_usage.range.bucket_1d_utc'
@@ -253,12 +247,10 @@ export function TaprootUsagePage() {
       )}
     </span>
   );
-  const rangeControl = (large: boolean) => (
+  const rangeControl = (
     <SegmentedControl<RangePreset>
-      ariaLabel={large ? undefined : t('taproot_usage.range.label')}
-      ariaLabelledBy={large ? rangeLabelId : undefined}
-      size={large ? 'large' : 'default'}
-      fullWidth={large}
+      size="sm"
+      label={t('taproot_usage.range.label')}
       value={params.range}
       onChange={selectRange}
       options={RANGE_PRESETS.map((preset) => ({
@@ -270,40 +262,33 @@ export function TaprootUsagePage() {
   const customRange =
     params.range === 'custom' ? (
       <form
-        className={styles.customRange}
+        className={styles.controls}
         onSubmit={(e) => {
           e.preventDefault();
           setAnchorMs(Date.now());
           setParams({ from: customDraft.from, to: customDraft.to });
         }}
       >
-        <label>
-          {t('taproot_usage.range.from')}
-          <input
-            type="date"
-            className={styles.dateInput}
-            value={customDraft.from}
-            max={toLocalDateInput(anchorMs)}
-            aria-invalid={rangeError !== null}
-            onChange={(e) => setCustomDraft((d) => ({ ...d, from: e.target.value }))}
-          />
-        </label>
-        <label>
-          {t('taproot_usage.range.to')}
-          <input
-            type="date"
-            className={styles.dateInput}
-            value={customDraft.to}
-            max={toLocalDateInput(anchorMs)}
-            aria-invalid={rangeError !== null}
-            onChange={(e) => setCustomDraft((d) => ({ ...d, to: e.target.value }))}
-          />
-        </label>
-        <button type="submit" className={styles.ghostButton}>
+        {(['from', 'to'] as const).map((end) => (
+          <span key={end} className={styles.controls}>
+            <label htmlFor={dateIds[end]}>{t(`taproot_usage.range.${end}`)}</label>
+            <TextField
+              id={dateIds[end]}
+              size="sm"
+              type="date"
+              className={styles.dateField}
+              value={customDraft[end]}
+              max={toLocalDateInput(anchorMs)}
+              invalid={rangeError !== null}
+              onValueChange={(value) => setCustomDraft((d) => ({ ...d, [end]: value }))}
+            />
+          </span>
+        ))}
+        <Button type="submit" size="sm">
           {t('taproot_usage.range.apply')}
-        </button>
+        </Button>
         {rangeErrorText ? (
-          <span className={styles.fieldError} role="alert">
+          <span className={styles.error} role="alert">
             {rangeErrorText}
           </span>
         ) : null}
@@ -320,182 +305,139 @@ export function TaprootUsagePage() {
       : []),
   ];
 
+  const views = USAGE_TABS.map((tab) => ({ id: tab, label: t(`taproot_usage.tabs.${tab}`) }));
+  const view = (
+    <>
+      {rangeError && params.tab !== 'pricing' ? (
+        <EmptyState title={t('taproot_usage.range_invalid')} />
+      ) : null}
+      {params.tab === 'overview' && !rangeError ? (
+        <>
+          <QueryError query={overview} />
+          {overview.loading ? <LoadingBar /> : null}
+          {overview.data ? (
+            <div
+              className={`${styles.stack} ${overview.current ? '' : styles.stale}`}
+              aria-busy={overview.loading}
+            >
+              <Overview
+                summary={overview.data.summary}
+                byProvider={overview.data.byProvider}
+                groupBy={overview.data.groupBy}
+                axis={overview.data.axis}
+                accountOrder={accountOrder}
+                labelFor={labelFor}
+                onViewRequests={viewRequests}
+                stackBy={phone ? undefined : stackBy}
+              />
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {params.tab === 'sessions' && !rangeError ? (
+        <SessionsView
+          window={window}
+          refreshKey={refreshKey}
+          accountLabel={accountLabel}
+          onViewRequests={viewSession}
+        />
+      ) : null}
+      {params.tab === 'requests' && !rangeError ? (
+        <RequestsView
+          window={window}
+          rangeSelection={rangeSelection}
+          refreshKey={refreshKey}
+          filters={{
+            account: params.account,
+            model: params.model,
+            session: params.session,
+            device: params.device,
+            failed: params.failed,
+          }}
+          onFiltersChange={setParams}
+          accounts={accounts}
+          models={models}
+          devices={devices}
+          accountLabel={accountLabel}
+          deviceLabel={deviceLabel}
+          showEmails={showEmails}
+        />
+      ) : null}
+      {params.tab === 'devices' && !rangeError ? (
+        <DevicesView
+          window={window}
+          rangeSelection={rangeSelection}
+          refreshKey={refreshKey}
+          showEmails={showEmails}
+          onViewRequests={viewDevice}
+        />
+      ) : null}
+      {params.tab === 'pricing' ? <PricingEditor models={models} onSaved={refresh} /> : null}
+    </>
+  );
+
   return (
-    <div className={`${styles.page} ${styles.vizRoot}`}>
-      <header className={styles.header}>
-        <div className={styles.titleRow}>
-          <h1 className={styles.title}>{t('taproot_usage.title')}</h1>
-          <span className={styles.subtitle}>{t('taproot_usage.subtitle')}</span>
-        </div>
-      </header>
-
+    <Page {...frame} heading={t('taproot_usage.title')} meta={t('taproot_usage.subtitle')}>
       {phone ? (
-        <>
-          <div className={styles.phoneControls}>
-            <ChoiceMenu<UsageTab>
-              size="large"
-              className={styles.viewMenu}
-              ariaLabel={t('taproot_usage.tabs.label')}
-              heading={t('taproot_usage.tabs.view')}
-              value={params.tab}
-              onChange={(tab) => selectTab(tab)}
-              options={USAGE_TABS.map((tab) => ({
-                value: tab,
-                label: t(`taproot_usage.tabs.${tab}`),
-              }))}
-            />
-            <OptionsSheet summary={optionsSummary}>
-              <SheetGroup label={t('taproot_usage.range.label')} labelId={rangeLabelId}>
-                {rangeControl(true)}
-                {customRange}
-              </SheetGroup>
-              <SheetGroup
+        <div className={styles.phoneControls}>
+          <ChoiceButton<UsageTab>
+            block
+            align="start"
+            label={t('taproot_usage.tabs.label')}
+            heading={t('taproot_usage.tabs.view')}
+            value={params.tab}
+            onChange={selectTab}
+            options={views.map(({ id, label }) => ({ value: id, label }))}
+          />
+          <OptionsSheet summary={optionsSummary}>
+            <FieldGroup legend={t('taproot_usage.range.label')}>
+              {rangeControl}
+              {customRange}
+            </FieldGroup>
+            <FieldGroup
+              legend={t('taproot_usage.group.sheet_label')}
+              hint={t('taproot_usage.group.overview_only')}
+            >
+              <SegmentedControl<UsageGroupBy>
                 label={t('taproot_usage.group.sheet_label')}
-                note={t('taproot_usage.group.overview_only')}
-                labelId={groupLabelId}
-              >
-                <SegmentedControl<UsageGroupBy>
-                  ariaLabelledBy={groupLabelId}
-                  size="large"
-                  className={styles.groupGrid}
-                  value={params.group}
-                  onChange={setGroup}
-                  options={GROUP_BYS.map((group) => ({
-                    value: group,
-                    label: t(`taproot_usage.group.${group}`),
-                  }))}
-                />
-              </SheetGroup>
-            </OptionsSheet>
-          </div>
-          {bucketNote}
-        </>
+                value={params.group}
+                onChange={setGroup}
+                options={GROUP_BYS.map((group) => ({
+                  value: group,
+                  label: t(`taproot_usage.group.${group}`),
+                }))}
+              />
+            </FieldGroup>
+          </OptionsSheet>
+        </div>
       ) : (
-        <>
-          <div className={styles.tabsRow}>
-            <div className={styles.tabs} role="tablist" aria-label={t('taproot_usage.tabs.label')}>
-              {USAGE_TABS.map((tab, index) => (
-                <button
-                  key={tab}
-                  ref={(el) => {
-                    tabRefs.current[tab] = el;
-                  }}
-                  id={`usage-tab-${tab}`}
-                  type="button"
-                  role="tab"
-                  className={styles.tab}
-                  aria-selected={params.tab === tab}
-                  aria-controls={`usage-panel-${tab}`}
-                  tabIndex={params.tab === tab ? 0 : -1}
-                  onClick={() => selectTab(tab)}
-                  onKeyDown={(e) => onTabKey(e, index)}
-                >
-                  {t(`taproot_usage.tabs.${tab}`)}
-                </button>
-              ))}
-            </div>
-            <div className={styles.tabsAside}>
-              {bucketNote}
-              {rangeControl(false)}
-            </div>
-          </div>
-          {customRange}
-        </>
+        <Tabs
+          label={t('taproot_usage.tabs.label')}
+          tabs={views}
+          current={params.tab}
+          onChange={(tab) => selectTab(tab as UsageTab)}
+        />
       )}
-
-      <div
-        id={`usage-panel-${params.tab}`}
-        role={phone ? 'region' : 'tabpanel'}
-        aria-labelledby={phone ? undefined : `usage-tab-${params.tab}`}
-        aria-label={phone ? t(`taproot_usage.tabs.${params.tab}`) : undefined}
-        className={styles.page}
+      {/* One element at every width, or a resize would make the view anew and lose what was typed. */}
+      <section
+        className={styles.stack}
+        role={phone ? undefined : 'tabpanel'}
+        tabIndex={phone ? undefined : 0}
+        aria-label={t(`taproot_usage.tabs.${params.tab}`)}
         aria-busy={params.tab === 'overview' && overview.loading}
       >
-        {rangeError && params.tab !== 'pricing' ? (
-          <div className={styles.empty}>{t('taproot_usage.range_invalid')}</div>
-        ) : null}
-        {params.tab === 'overview' && !rangeError ? (
-          <>
-            <QueryError query={overview} />
-            {overview.loading ? <div className={styles.loadingBar} /> : null}
-            {overview.data ? (
-              <div
-                className={`${styles.page} ${overview.current ? '' : styles.stale}`}
-                aria-busy={overview.loading}
-              >
-                <Overview
-                  summary={overview.data.summary}
-                  byProvider={overview.data.byProvider}
-                  groupBy={overview.data.groupBy}
-                  axis={overview.data.axis}
-                  accountOrder={accountOrder}
-                  labelFor={labelFor}
-                  onViewRequests={viewRequests}
-                  stackBy={phone ? undefined : stackBy}
-                />
-              </div>
-            ) : null}
-          </>
-        ) : null}
-        {params.tab === 'sessions' && !rangeError ? (
-          <SessionsView
-            window={window}
-            refreshKey={refreshKey}
-            accountLabel={accountLabel}
-            onViewRequests={(sessionId) =>
-              setParams({
-                tab: 'requests',
-                account: '',
-                model: '',
-                session: sessionId,
-                device: '',
-                failed: '',
-              })
-            }
-          />
-        ) : null}
-        {params.tab === 'requests' && !rangeError ? (
-          <RequestsView
-            window={window}
-            rangeSelection={rangeSelection}
-            refreshKey={refreshKey}
-            filters={{
-              account: params.account,
-              model: params.model,
-              session: params.session,
-              device: params.device,
-              failed: params.failed,
-            }}
-            onFiltersChange={setParams}
-            accounts={accounts}
-            models={models}
-            devices={devices}
-            accountLabel={accountLabel}
-            deviceLabel={deviceLabel}
-            showEmails={showEmails}
-          />
-        ) : null}
-        {params.tab === 'devices' && !rangeError ? (
-          <DevicesView
-            window={window}
-            rangeSelection={rangeSelection}
-            refreshKey={refreshKey}
-            showEmails={showEmails}
-            onViewRequests={(deviceId) =>
-              setParams({
-                tab: 'requests',
-                account: '',
-                model: '',
-                session: '',
-                device: deviceFilterKey(deviceId),
-                failed: '',
-              })
-            }
-          />
-        ) : null}
-        {params.tab === 'pricing' ? <PricingEditor models={models} onSaved={refresh} /> : null}
-      </div>
-    </div>
+        {phone ? (
+          bucketNote
+        ) : (
+          <div className={styles.controls}>
+            {rangeControl}
+            {bucketNote}
+            {customRange}
+          </div>
+        )}
+        {view}
+      </section>
+    </Page>
   );
 }
 
@@ -506,25 +448,29 @@ export function TaprootUsagePage() {
 function OptionsSheet({ summary, children }: { summary: string[]; children: ReactNode }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
     <>
-      <SheetButton
-        expanded={open}
-        className={styles.optionsButton}
-        icon={<IconSlidersHorizontal size={16} />}
+      <Button
+        size="sm"
+        block
+        icon={<IconFilter size={14} />}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label={t('taproot_usage.options.button', { summary: summary.join(', ') })}
         onClick={() => setOpen(true)}
       >
-        <b>{summary[0]}</b>
-        {summary.slice(1).map((part) => ` · ${part}`)}
-      </SheetButton>
-      <BottomSheet
+        {summary.join(' · ')}
+      </Button>
+      <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
+        closeOnOutside
         title={t('taproot_usage.options.title')}
+        footer={<Button onClick={close}>{t('common.done')}</Button>}
       >
-        {children}
-      </BottomSheet>
+        <div className={styles.stack}>{children}</div>
+      </Dialog>
     </>
   );
 }

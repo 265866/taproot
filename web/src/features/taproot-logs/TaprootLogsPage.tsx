@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Button, Callout, EmptyState, Page, Section, Tabs } from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { REFRESH_STARTED, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { taprootApi, type TaprootAccount } from '@/services/api/taproot';
@@ -22,7 +22,11 @@ import {
 } from './model/query';
 import styles from './TaprootLogsPage.module.scss';
 
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
+
 type Tab = 'requests' | 'app';
+const TABS = ['requests', 'app'] as const;
 
 /**
  * Request logs (`#/request-logs`, deep links `?requestId=<id>` and the filter params) with the
@@ -30,6 +34,7 @@ type Tab = 'requests' | 'app';
  */
 export function TaprootLogsPage() {
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'app' ? 'app' : 'requests';
 
@@ -42,50 +47,20 @@ export function TaprootLogsPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>{t('taproot_logs.title')}</h1>
-          <p className={styles.description}>{t('taproot_logs.description')}</p>
-        </div>
-        <div className={styles.tabs} role="tablist" aria-label={t('taproot_logs.title')}>
-          {(['requests', 'app'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              id={`logs-tab-${value}`}
-              aria-selected={tab === value}
-              aria-controls={`logs-panel-${value}`}
-              className={`${styles.tab} ${tab === value ? styles.tabActive : ''}`}
-              onClick={() => selectTab(value)}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-                  const other = value === 'requests' ? 'app' : 'requests';
-                  selectTab(other);
-                  document.getElementById(`logs-tab-${other}`)?.focus();
-                }
-              }}
-              tabIndex={tab === value ? 0 : -1}
-            >
-              {t(`taproot_logs.tabs.${value}`)}
-            </button>
-          ))}
-        </div>
-      </header>
-      <div
-        id={`logs-panel-${tab}`}
-        role="tabpanel"
-        aria-labelledby={`logs-tab-${tab}`}
-        className={styles.panel}
+    <Page {...frame} heading={t('taproot_logs.title')} meta={t('taproot_logs.description')}>
+      <Tabs
+        label={t('taproot_logs.title')}
+        tabs={TABS.map((value) => ({ id: value, label: t(`taproot_logs.tabs.${value}`) }))}
+        current={tab}
+        onChange={(next) => selectTab(next as Tab)}
       >
         {tab === 'app' ? (
           <AppLogsPanel />
         ) : (
           <RequestLogsView params={params} setParams={setParams} />
         )}
-      </div>
-    </div>
+      </Tabs>
+    </Page>
   );
 }
 
@@ -215,7 +190,7 @@ function RequestLogsView({
 
   if (requestId) {
     return (
-      <div ref={detailRef} tabIndex={-1} className={styles.detailFocus}>
+      <div ref={detailRef} tabIndex={-1} className={styles.detail}>
         <RequestLogDetail
           key={requestId}
           requestId={requestId}
@@ -228,7 +203,7 @@ function RequestLogsView({
   }
 
   return (
-    <div className={styles.requests}>
+    <div className={styles.stack}>
       <StorageStats reloadKey={statsKey} />
       <RequestLogFilters
         query={query}
@@ -237,23 +212,29 @@ function RequestLogsView({
         models={models}
       />
       {logs.error && (
-        <div className={`error-box ${styles.loadError}`} role="alert">
-          <span>{mask(t('taproot_logs.list.load_failed', { message: logs.error }))}</span>
-          <Button variant="secondary" size="sm" onClick={logs.reload} loading={logs.loading}>
-            {t('taproot_logs.list.retry')}
-          </Button>
-        </div>
+        <Callout
+          tone="danger"
+          action={
+            <Button size="sm" onClick={logs.reload} busy={logs.loading}>
+              {t('taproot_logs.list.retry')}
+            </Button>
+          }
+        >
+          {mask(t('taproot_logs.list.load_failed', { message: logs.error }))}
+        </Callout>
       )}
       {!logs.loaded ? (
-        <div className={styles.loading} role="status">
-          {t('taproot_logs.list.loading')}
-        </div>
+        <>
+          <span className="visually-hidden" role="status">
+            {t('taproot_logs.list.loading')}
+          </span>
+          <Section aria-label={t('taproot_logs.tabs.requests')} loading />
+        </>
       ) : logs.rows.length === 0 ? (
         !logs.error && (
-          <EmptyState
-            title={t('taproot_logs.list.empty_title')}
-            description={t('taproot_logs.list.empty_description')}
-          />
+          <EmptyState kind="no-match" title={t('taproot_logs.list.empty_title')}>
+            {t('taproot_logs.list.empty_description')}
+          </EmptyState>
         )
       ) : (
         <div aria-busy={logs.loading}>
@@ -263,6 +244,7 @@ function RequestLogsView({
             accountLabel={accountLabel}
             hasMore={!!logs.nextCursor}
             loading={logs.loading}
+            stale={logs.stale}
             error={logs.moreError}
             onLoadMore={logs.loadMore}
           />

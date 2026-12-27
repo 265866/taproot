@@ -1,10 +1,5 @@
-/**
- * Renders the loaded Access page as static markup. bun cannot load SCSS modules, so the page's
- * and its controls' stylesheets echo class names.
- */
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+/** Renders the loaded Access page as static markup. */
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
@@ -13,19 +8,9 @@ import { createTaprootClient } from '@/services/api/taproot';
 import type { AccessViewProps } from '@/features/taproot-access/TaprootAccessPage';
 import { data, NOW, onDesktop } from './fixtures/accessDevices';
 
-const classEcho = () => ({
-  default: new Proxy({}, { get: (_, key) => (typeof key === 'string' ? key : undefined) }),
-});
-const src = join(import.meta.dir, '../src');
-for (const sheet of [
-  'features/taproot-access/TaprootAccessPage.module.scss',
-  'components/ui/ToggleSwitch.module.scss',
-  'components/ui/SelectionCheckbox.module.scss',
-]) {
-  mock.module(join(src, sheet), classEcho);
-}
 const { AccessView } = await import('@/features/taproot-access/TaprootAccessPage');
 const { draftFrom } = await import('@/features/taproot-access/model/accessModel');
+const { accessEdits } = await import('./helpers/accessEdits');
 
 const render = (over: Partial<AccessViewProps> = {}) =>
   renderToStaticMarkup(
@@ -38,59 +23,41 @@ const render = (over: Partial<AccessViewProps> = {}) =>
         draft: draftFrom(data),
         setDraft: () => {},
         query: '',
-        setQuery: () => {},
         now: NOW,
         saving: false,
         saveError: '',
         onSave: () => {},
         onReset: () => {},
         onAllow: async () => null,
-        onDeny: () => {},
+        onDeny: async () => {},
         ...over,
       })
     )
   );
 
-/** Each role="row" element's opening tag and the class of every cell in it. */
-function rows(html: string) {
-  const out: { tag: string; cells: string[] }[] = [];
-  const rowRe =
-    /<div class="([^"]*)" role="row">([\s\S]*?)(?=<div class="[^"]*" role="row"|<\/div><\/div>|$)/g;
-  for (const m of html.matchAll(rowRe)) {
-    const cells = [...m[2].matchAll(/<span([^>]*)>/g)]
-      .filter((c) => /role="(?:cell|columnheader)"/.test(c[1]))
-      .map((c) => /class="([^"]*)"/.exec(c[1])?.[1] ?? '');
-    out.push({ tag: m[1], cells });
-  }
-  return out;
-}
+/** Each table row's cells, as their text. */
+const rows = (html: string) =>
+  [...html.matchAll(/<tr[^>]*class="pg-table-row"[^>]*>([\s\S]*?)<\/tr>/g)].map((row) =>
+    [...row[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => cell[1])
+  );
+
+/** The opening tag of a switch, by its name. */
+const switchTag = (html: string, name: string) =>
+  [...html.matchAll(/<button[^>]*role="switch"[^>]*>/g)]
+    .map((match) => match[0])
+    .find((tag) => tag.includes(`aria-label="${name}"`)) ?? '';
 
 describe('the device table', () => {
-  test('the header has the same columns as the rows, and its Stable ID cell hides with theirs', () => {
+  test('every row has the four columns of the header, with a switch under each permission', () => {
     const html = render({ initiallyUnfolded: true });
-    const all = rows(html).filter((r) => r.tag.split(' ').includes('row'));
-    const head = all.find((r) => r.tag.split(' ').includes('head'));
-    expect(head?.cells).toEqual(['', 'id', '', '']);
-    const deviceRows = all.filter((r) => r !== head);
-    expect(deviceRows.length).toBeGreaterThan(10);
-    for (const row of deviceRows) {
-      expect(row.cells[1]).toBe('id');
-      // A removed device's Forget button spans both switch columns.
-      if (row.tag.split(' ').includes('gone'))
-        expect(row.cells).toEqual(['device', 'id', 'forget']);
-      else expect(row.cells.length).toBe(head?.cells.length ?? 0);
+    const all = rows(html);
+    expect(all.length).toBeGreaterThan(10);
+    for (const cells of all) {
+      expect(cells).toHaveLength(4);
+      // A device that left has no switches, only Forget beside its name.
+      const gone = />(Forget|Keep)</.test(cells[0]);
+      for (const cell of cells.slice(2)) expect(cell.includes('role="switch"')).toBe(!gone);
     }
-    const sheetForget =
-      /\.forget \{\s*grid-column: 3 \/ span 2;[\s\S]*?@media \(max-width: 820px\) \{\s*grid-column: auto \/ span 2;/;
-    // At 820px and below, `.row .id` hides: the header row carries .row, so its cell hides too.
-    const sheet = readFileSync(
-      join(src, 'features/taproot-access/TaprootAccessPage.module.scss'),
-      'utf8'
-    );
-    expect(sheet).toMatch(sheetForget);
-    expect(sheet).toMatch(
-      /\.row \{[^}]*@media \(max-width: 820px\) \{\s*grid-template-columns: minmax\(0, 1fr\) 64px 64px;\s*\.id \{\s*display: none;/
-    );
   });
 
   test('sections in order, with the fold closed and its count shown', () => {
@@ -127,13 +94,10 @@ describe('the device table', () => {
     expect(html).toContain('dana&#x27;s device ·0003');
     expect(html).toContain('bob-phone');
     expect(html).not.toContain('from a request');
-    const danaAdmin = html.match(
-      /<input[^>]*aria-label="Admin for dana&#x27;s device · 100\.64\.0\.31"[^>]*>/
-    );
-    expect(danaAdmin?.[0]).toBeDefined();
-    expect(danaAdmin?.[0]).not.toContain('disabled');
-    const serverAdmin = html.match(/<input[^>]*aria-label="Admin for taproot-host"[^>]*>/);
-    expect(serverAdmin?.[0]).toContain('disabled');
+    const danaAdmin = switchTag(html, 'Admin for dana&#x27;s device · 100.64.0.31');
+    expect(danaAdmin).not.toBe('');
+    expect(danaAdmin).not.toContain('disabled');
+    expect(switchTag(html, 'Admin for taproot-host')).toContain('aria-disabled="true"');
   });
 
   test('rows show no presence and keep OS and MagicDNS in the tooltip', () => {
@@ -150,13 +114,21 @@ describe('the device table', () => {
   });
 
   const text = (html: string) => html.replace(/<[^>]+>/g, '');
+  /** The facts of the first request. */
+  const facts = (html: string) => {
+    const [line] = /<div class="pg-row-detail">[\s\S]*?<\/div>/.exec(html) ?? [''];
+    return [...line.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]);
+  };
 
   test('requests show who, which client, when, and how often, with Allow and Deny', () => {
     const html = render();
     expect(html).toContain('Dana&#x27;s PC');
-    expect(text(html)).toContain('d•••a@e•••.com · Claude Code · 14 minutes ago · 7 times');
-    // Each item stays on one line on a phone.
-    expect(html).toContain('<span class="metaItem"> · 7 times</span>');
+    expect(facts(html).slice(0, 4)).toEqual([
+      'd•••a@e•••.com',
+      'Claude Code',
+      '14 minutes ago',
+      '7 times',
+    ]);
     expect(html).toContain('aria-label="Allow Dana&#x27;s PC"');
     expect(html).toContain('aria-label="Deny Dana&#x27;s PC"');
   });
@@ -178,17 +150,17 @@ describe('the device table', () => {
   });
 
   test("a request shows the device's address and ID, and marks a name the device chose", () => {
-    const html = text(render());
+    const html = render();
     // Dana's device is a sharee's, which Tailscale does not name.
-    expect(html).toContain('named by the device');
-    expect(html).toContain('100.64.0.31 · ID nDANA0001CNTRL');
+    expect(text(html)).toContain('named by the device');
+    expect(facts(html).slice(4)).toEqual(['100.64.0.31', 'ID nDANA0001CNTRL']);
     const bob = {
       ...data,
       requests: [{ ...data.requests[0], nodeId: 'nBOBCNTRL', name: 'laptop', outside: false }],
     };
-    const bobHtml = text(render({ data: bob, draft: draftFrom(bob) }));
-    expect(bobHtml).toContain('Tailscale name bob-laptop · ');
-    expect(bobHtml).toContain('ID nBOBCNTRL');
+    const bobFacts = facts(render({ data: bob, draft: draftFrom(bob) }));
+    expect(bobFacts).toContain('Tailscale name bob-laptop');
+    expect(bobFacts).toContain('ID nBOBCNTRL');
     // A request named by its Tailscale name is not marked.
     const plain = { ...bob, requests: [{ ...bob.requests[0], name: 'bob-laptop' }] };
     const plainHtml = text(render({ data: plain, draft: draftFrom(plain) }));
@@ -196,24 +168,30 @@ describe('the device table', () => {
     expect(plainHtml).not.toContain('Tailscale name');
   });
 
-  test('a locked switch is described by its reason', () => {
+  test('a locked switch says so beside it, and the page says why in full', () => {
     const html = render();
-    for (const [label, reason] of [
-      ['Proxy for taproot-host', 'Taproot&#x27;s own server always has Proxy.'],
-      ['Admin for taproot-host', 'Taproot&#x27;s own server never gets Admin.'],
-      ['Admin for alice-desktop', 'This is the device you are using.'],
+    for (const [label, note, reason] of [
+      ['Proxy for taproot-host', 'always', 'Taproot&#x27;s own server always has Proxy.'],
+      ['Admin for taproot-host', 'never', 'Taproot&#x27;s own server never gets Admin.'],
+      ['Admin for alice-desktop', 'needed by you', 'This is the device you are using.'],
       [
         'Admin for 192.0.2.20/32',
+        'never',
         'Addresses without Tailscale can use the proxy but never get Admin.',
       ],
     ]) {
-      const input = new RegExp(`<input[^>]*aria-label="${label}"[^>]*>`).exec(html)?.[0] ?? '';
-      const id = /aria-describedby="([^"]+)"/.exec(input)?.[1];
-      expect({ label, id: id ?? null }).toMatchObject({ label, id: expect.any(String) });
-      expect(html).toMatch(new RegExp(`id="${id}"[^>]*>${reason}`));
+      const tag = switchTag(html, label);
+      expect(tag).toContain('aria-disabled="true"');
+      const text = (/aria-describedby="([^"]+)"/.exec(tag)?.[1] ?? '')
+        .split(' ')
+        .map((id) => new RegExp(`id="${id}">(?:<span[^>]*>)?([^<]*)<`).exec(html)?.[1])
+        .join(' | ');
+      expect(text).toContain(reason);
+      expect(text).toEndWith(` | ${note}`);
     }
-    const free = /<input[^>]*aria-label="Proxy for bob-laptop"[^>]*>/.exec(html)?.[0] ?? '';
+    const free = switchTag(html, 'Proxy for bob-laptop');
     expect(free).not.toContain('aria-describedby');
+    expect(free).not.toContain('disabled');
   });
 
   test('a request for the dashboard says so, and one for Proxy does not', () => {
@@ -241,22 +219,22 @@ describe('the device table', () => {
     // alice-work-laptop has no permission, so a name for it would not be saved.
     expect(html).toContain('aria-label="Proxy for alice-work-laptop"');
     expect(html).not.toContain('aria-label="Rename alice-work-laptop"');
-    const draft = draftFrom(data);
-    draft.labels.nBOBCNTRL = 'Bob laptop';
-    const renamed = render({ draft });
+    const edits = accessEdits(data);
+    edits.rename('nBOBCNTRL', 'Bob laptop');
+    const renamed = render({ draft: edits.draft });
     expect(renamed).toContain('aria-label="Rename Bob laptop"');
     expect(renamed).toContain('aria-label="Proxy for Bob laptop"');
     expect(renamed).toContain('1 unsaved change');
     // Switching the permissions off drops the staged name from the row and the change count.
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    const off = render({ draft });
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    const off = render({ draft: edits.draft });
     expect(off).toContain('aria-label="Proxy for bob-laptop"');
     expect(off).not.toContain('Bob laptop');
     expect(off).not.toContain('aria-label="Rename bob-laptop"');
     expect(off).toContain('1 unsaved change');
     // Switching one on makes the row renamable before the save.
-    draft.devices.nWORKCNTRL = { proxy: true, admin: false };
-    expect(render({ draft })).toContain('aria-label="Rename alice-work-laptop"');
+    edits.set('nWORKCNTRL', { proxy: true, admin: false });
+    expect(render({ draft: edits.draft })).toContain('aria-label="Rename alice-work-laptop"');
   });
 
   test('no explanations, and no save bar until something changes', () => {
@@ -264,9 +242,9 @@ describe('the device table', () => {
     expect(html).not.toContain('New devices start with nothing');
     expect(html).not.toContain('sends model requests through taproot');
     expect(html).not.toContain('unsaved');
-    const draft = draftFrom(data);
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    expect(render({ draft })).toContain('1 unsaved change');
+    const edits = accessEdits(data);
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    expect(render({ draft: edits.draft })).toContain('1 unsaved change');
   });
 });
 

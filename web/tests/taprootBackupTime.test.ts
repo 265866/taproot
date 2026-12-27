@@ -115,8 +115,13 @@ describe('rendered schedule', () => {
       })
     );
     expect(html).toContain('Next backup');
-    expect(html).toContain('<dt>Server time</dt><dd>Nov 9, 2026, 12:00 AM (Etc/UTC)</dd>');
-    expect(html).toContain('<dt>Your time</dt><dd>Nov 9, 2026, 9:00 AM (Asia/Tokyo)</dd>');
+    const facts = [...html.matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map((fact) =>
+      fact.slice(1).map((part) => part.replace(/<[^>]+>/g, ''))
+    );
+    expect(facts).toEqual([
+      ['Server time', 'Nov 9, 2026, 12:00 AM (Etc/UTC)'],
+      ['Your time', 'Nov 9, 2026, 9:00 AM (Asia/Tokyo)'],
+    ]);
   });
 
   test('the Settings field names the server zone and shows the next backup', () => {

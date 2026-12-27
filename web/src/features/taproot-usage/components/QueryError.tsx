@@ -1,8 +1,39 @@
 import { useTranslation } from 'react-i18next';
+import { Button, Callout } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { QueryState } from '../hooks/useTaprootQuery';
 import { formatDateTime } from '../logic/format';
-import styles from '../TaprootUsage.module.scss';
+
+/** A failed load with its reason and Retry. */
+export function LoadError({
+  message,
+  note,
+  onRetry,
+}: {
+  message: string;
+  note?: string | null;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  return (
+    <Callout
+      tone="danger"
+      action={
+        <Button size="sm" onClick={onRetry}>
+          {t('taproot_usage.retry')}
+        </Button>
+      }
+    >
+      <p>{mask(t('taproot_usage.load_failed', { message }))}</p>
+      {note ? (
+        <p>
+          <strong>{note}</strong>
+        </p>
+      ) : null}
+    </Callout>
+  );
+}
 
 /**
  * A failed load, with Retry. When older data stays on screen, the banner says when it loaded and
@@ -10,7 +41,6 @@ import styles from '../TaprootUsage.module.scss';
  */
 export function QueryError({ query }: { query: QueryState<unknown> }) {
   const { t } = useTranslation();
-  const { mask } = useEmailMask();
   if (!query.error) return null;
   const shown =
     query.data !== null && query.updatedAt !== null
@@ -18,15 +48,5 @@ export function QueryError({ query }: { query: QueryState<unknown> }) {
           time: formatDateTime(query.updatedAt),
         })
       : null;
-  return (
-    <div className={styles.error} role="alert">
-      <span>
-        {mask(t('taproot_usage.load_failed', { message: query.error.message }))}
-        {shown ? <strong className={styles.staleNote}>{shown}</strong> : null}
-      </span>
-      <button type="button" className={styles.ghostButton} onClick={query.reload}>
-        {t('taproot_usage.retry')}
-      </button>
-    </div>
-  );
+  return <LoadError message={query.error.message} note={shown} onRetry={query.reload} />;
 }

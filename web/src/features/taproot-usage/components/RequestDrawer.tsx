@@ -1,17 +1,15 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { Sheet } from '@/components/ui/Sheet';
+import { Button, CodeText, Dialog, KeyValue, KeyValueRow, LinkButton, StatusLabel } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { UsageEvent } from '@/services/api/taproot';
 import { requestLogHref } from '../logic/links';
 import { providerName } from '../logic/accounts';
 import { deviceFilterKey, loginLabel } from '../logic/devices';
 import { DASH, formatFullDateTime, formatMs, formatUSDPrecise } from '../logic/format';
-import styles from '../TaprootUsage.module.scss';
 
 interface Props {
-  /** Kept after close so the sheet's exit animation still shows the record. */
+  /** Kept after close so the dialog's exit animation still shows the record. */
   event: UsageEvent | null;
   open: boolean;
   onClose: () => void;
@@ -40,9 +38,9 @@ export function RequestDrawer({
         [
           t('taproot_usage.detail.status'),
           event.failed ? (
-            <span className={`${styles.badge} ${styles.badgeFail}`}>
+            <StatusLabel tone="danger">
               {t('taproot_usage.requests.failed_badge')} {event.statusCode || ''}
-            </span>
+            </StatusLabel>
           ) : (
             event.statusCode || DASH
           ),
@@ -79,57 +77,46 @@ export function RequestDrawer({
           t('taproot_usage.detail.cost'),
           event.priced ? formatUSDPrecise(event.costUSD) : t('taproot_usage.detail.unpriced'),
         ],
-        [
-          t('taproot_usage.detail.session'),
-          <span className={styles.mono}>{mask(event.sessionId) || DASH}</span>,
-        ],
+        [t('taproot_usage.detail.session'), <CodeText>{mask(event.sessionId) || DASH}</CodeText>],
         [
           t('taproot_usage.detail.parent_session'),
-          <span className={styles.mono}>{mask(event.parentSessionId ?? '') || DASH}</span>,
+          <CodeText>{mask(event.parentSessionId ?? '') || DASH}</CodeText>,
         ],
-        [
-          t('taproot_usage.detail.trace'),
-          <span className={styles.mono}>{event.traceId || DASH}</span>,
-        ],
+        [t('taproot_usage.detail.trace'), <CodeText>{event.traceId || DASH}</CodeText>],
         [t('taproot_usage.detail.source'), event.source || DASH],
       ]
     : [];
 
+  const log = event?.requestId ? requestLogHref(event.requestId) : null;
   return (
-    <Sheet
+    <Dialog
       open={open && event !== null}
       onClose={onClose}
-      eyebrow={t('taproot_usage.detail.eyebrow')}
-      title={event ? <span className={styles.mono}>{event.requestId}</span> : undefined}
-    >
-      {event ? (
+      closeOnOutside
+      title={event?.requestId ?? ''}
+      description={t('taproot_usage.detail.eyebrow')}
+      footer={
         <>
-          <dl className={styles.detailGrid}>
-            {rows.map(([label, value]) => (
-              <div key={label} style={{ display: 'contents' }}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className={styles.detailActions}>
-            {event.requestId ? (
-              <Link className="btn btn-primary" to={requestLogHref(event.requestId)}>
-                <span>{t('taproot_usage.detail.open_log')}</span>
-              </Link>
-            ) : null}
-            {event.sessionId ? (
-              <button
-                type="button"
-                className={styles.ghostButton}
-                onClick={() => onFilterSession(event.sessionId)}
-              >
-                {t('taproot_usage.detail.session_requests')}
-              </button>
-            ) : null}
-          </div>
+          {event?.sessionId ? (
+            <Button onClick={() => onFilterSession(event.sessionId)}>
+              {t('taproot_usage.detail.session_requests')}
+            </Button>
+          ) : null}
+          {log ? (
+            <LinkButton variant="primary" href={`${log.pathname}${log.search}`}>
+              {t('taproot_usage.detail.open_log')}
+            </LinkButton>
+          ) : null}
         </>
-      ) : null}
-    </Sheet>
+      }
+    >
+      <KeyValue divided label={t('taproot_usage.detail.eyebrow')}>
+        {rows.map(([label, value]) => (
+          <KeyValueRow key={label} label={label}>
+            {value}
+          </KeyValueRow>
+        ))}
+      </KeyValue>
+    </Dialog>
   );
 }

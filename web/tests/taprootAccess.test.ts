@@ -7,15 +7,18 @@ import {
   canRename,
   changeCount,
   deviceName,
+  draftAddresses,
   draftFrom,
+  draftLabel,
+  draftPermissions,
+  openQuestions,
   isIdle,
   isNew,
   labelFor,
   layoutDevices,
-  enableAddress,
   newAddress,
   proxyLock,
-  rebaseDraft,
+  reconcile,
   runAllow,
 } from '@/features/taproot-access/model/accessModel';
 import { en } from '@/i18n/resources';
@@ -26,6 +29,7 @@ import {
   type AccessRequest,
   type TaprootMe,
 } from '@/services/api/taproot';
+import { accessEdits } from './helpers/accessEdits';
 import { danaRequest, data, daysAgo, NOW, onDesktop } from './fixtures/accessDevices';
 
 const loopback: TaprootMe = {
@@ -198,37 +202,38 @@ describe('saving', () => {
   });
 
   test('switches, forgetting, and address edits each count once', () => {
-    const draft = draftFrom(data);
-    draft.devices.nWORKCNTRL = { proxy: true, admin: false };
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    draft.forget.push('nOLDCNTRL');
-    draft.addresses = [{ cidr: '192.0.2.21', note: '' }];
-    expect(changeCount(data, draft)).toBe(5);
-    const result = accessUpdate(data, draft, onDesktop);
+    const edits = accessEdits(data);
+    edits.set('nWORKCNTRL', { proxy: true, admin: false });
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    edits.forget('nOLDCNTRL');
+    edits.address('192.0.2.20/32', false);
+    edits.address('192.0.2.21', true);
+    expect(changeCount(data, edits.draft)).toBe(5);
+    const result = accessUpdate(data, edits.draft, onDesktop);
     expect(result.ok && result.update.devices.map((d) => d.id)).toEqual([
       'nDESKCNTRL',
       'nWORKCNTRL',
       'nCICNTRL',
       'nALIMBPCNTRL',
     ]);
-    draft.devices.nBOBCNTRL = { proxy: true, admin: false };
-    expect(changeCount(data, draft)).toBe(4);
+    edits.set('nBOBCNTRL', { proxy: true, admin: false });
+    expect(changeCount(data, edits.draft)).toBe(4);
   });
 
   test('never sends the server, and refuses to drop your own Admin', () => {
-    const draft = draftFrom(data);
-    draft.devices.nHOSTCNTRL = { proxy: true, admin: true };
-    const result = accessUpdate(data, draft, onDesktop);
+    const edits = accessEdits(data);
+    edits.set('nHOSTCNTRL', { proxy: true, admin: true });
+    const result = accessUpdate(data, edits.draft, onDesktop);
     expect(result.ok && result.update.devices.some((d) => d.id === 'nHOSTCNTRL')).toBe(false);
-    draft.devices.nDESKCNTRL = { proxy: true, admin: false };
-    expect(accessUpdate(data, draft, onDesktop)).toEqual({ ok: false, error: 'lockout' });
-    expect(accessUpdate(data, draft, loopback).ok).toBe(true);
+    edits.set('nDESKCNTRL', { proxy: true, admin: false });
+    expect(accessUpdate(data, edits.draft, onDesktop)).toEqual({ ok: false, error: 'lockout' });
+    expect(accessUpdate(data, edits.draft, loopback).ok).toBe(true);
   });
 
   test('Allow saves only the request’s device, with the name as its label', () => {
     expect(allowDefaults(danaRequest)).toEqual({ name: "Dana's PC", proxy: true, admin: false });
-    const draft = draftFrom(data);
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
+    const edits = accessEdits(data);
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
     const result = allowUpdate(data, danaRequest, {
       name: " Dana's PC ",
       proxy: true,
@@ -298,16 +303,16 @@ describe('saving', () => {
   });
 
   test('a rename is one change and saves the label with the switches', () => {
-    const draft = draftFrom(data);
-    draft.labels.nBOBCNTRL = 'Bob laptop';
-    expect(changeCount(data, draft)).toBe(1);
+    const edits = accessEdits(data);
+    edits.rename('nBOBCNTRL', 'Bob laptop');
+    expect(changeCount(data, edits.draft)).toBe(1);
     // A switch on the same row is still one changed row.
-    draft.devices.nBOBCNTRL = { proxy: true, admin: true };
-    expect(changeCount(data, draft)).toBe(1);
+    edits.set('nBOBCNTRL', { proxy: true, admin: true });
+    expect(changeCount(data, edits.draft)).toBe(1);
     // Clearing a label falls back to the Tailscale name.
-    draft.labels.nALIMBPCNTRL = '';
-    expect(changeCount(data, draft)).toBe(2);
-    const result = accessUpdate(data, draft, onDesktop);
+    edits.rename('nALIMBPCNTRL', '');
+    expect(changeCount(data, edits.draft)).toBe(2);
+    const result = accessUpdate(data, edits.draft, onDesktop);
     expect(result.ok && result.update.devices.find((d) => d.id === 'nBOBCNTRL')).toEqual({
       id: 'nBOBCNTRL',
       name: 'bob-laptop',
@@ -317,39 +322,39 @@ describe('saving', () => {
     });
     expect(result.ok && result.update.devices.find((d) => d.id === 'nALIMBPCNTRL')?.label).toBe('');
     // A named device without a permission is not saved, so its name is no change.
-    draft.labels.nWORKCNTRL = 'Work Mac';
-    expect(changeCount(data, draft)).toBe(2);
-    const dropped = accessUpdate(data, draft, onDesktop);
+    edits.rename('nWORKCNTRL', 'Work Mac');
+    expect(changeCount(data, edits.draft)).toBe(2);
+    const dropped = accessUpdate(data, edits.draft, onDesktop);
     expect(dropped.ok && dropped.update.devices.some((d) => d.id === 'nWORKCNTRL')).toBe(false);
     // Putting the old name back is no change.
-    draft.labels.nWORKCNTRL = '';
-    draft.labels.nALIMBPCNTRL = 'Work laptop';
-    draft.labels.nBOBCNTRL = '';
-    draft.devices.nBOBCNTRL = { proxy: true, admin: false };
-    expect(changeCount(data, draft)).toBe(0);
+    edits.rename('nWORKCNTRL', '');
+    edits.rename('nALIMBPCNTRL', 'Work laptop');
+    edits.rename('nBOBCNTRL', '');
+    edits.set('nBOBCNTRL', { proxy: true, admin: false });
+    expect(changeCount(data, edits.draft)).toBe(0);
   });
 
   test('only a device the draft gives a permission can be renamed', () => {
     const byId = (id: string) => data.devices.find((d) => d.id === id)!;
-    const draft = draftFrom(data);
-    expect(canRename(byId('nBOBCNTRL'), draft)).toBe(true);
-    expect(canRename(byId('nWORKCNTRL'), draft)).toBe(false);
-    expect(canRename(byId('nHOSTCNTRL'), draft)).toBe(false);
+    const edits = accessEdits(data);
+    expect(canRename(byId('nBOBCNTRL'), edits.draft)).toBe(true);
+    expect(canRename(byId('nWORKCNTRL'), edits.draft)).toBe(false);
+    expect(canRename(byId('nHOSTCNTRL'), edits.draft)).toBe(false);
     // Turning a switch on in the draft makes the row renamable before the save.
-    draft.devices.nWORKCNTRL = { proxy: false, admin: true };
-    expect(canRename(byId('nWORKCNTRL'), draft)).toBe(true);
+    edits.set('nWORKCNTRL', { proxy: false, admin: true });
+    expect(canRename(byId('nWORKCNTRL'), edits.draft)).toBe(true);
     // A staged name on a device switched off is not a change and is not saved; switching it
     // back on brings the name back.
-    draft.devices.nWORKCNTRL = { proxy: false, admin: false };
-    draft.labels.nBOBCNTRL = 'Bob laptop';
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    expect(canRename(byId('nBOBCNTRL'), draft)).toBe(false);
-    expect(changeCount(data, draft)).toBe(1);
-    const off = accessUpdate(data, draft, onDesktop);
+    edits.set('nWORKCNTRL', { proxy: false, admin: false });
+    edits.rename('nBOBCNTRL', 'Bob laptop');
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    expect(canRename(byId('nBOBCNTRL'), edits.draft)).toBe(false);
+    expect(changeCount(data, edits.draft)).toBe(1);
+    const off = accessUpdate(data, edits.draft, onDesktop);
     expect(off.ok && off.update.devices.some((d) => d.id === 'nBOBCNTRL')).toBe(false);
-    draft.devices.nBOBCNTRL = { proxy: true, admin: false };
-    expect(changeCount(data, draft)).toBe(1);
-    const on = accessUpdate(data, draft, onDesktop);
+    edits.set('nBOBCNTRL', { proxy: true, admin: false });
+    expect(changeCount(data, edits.draft)).toBe(1);
+    const on = accessUpdate(data, edits.draft, onDesktop);
     expect(on.ok && on.update.devices.find((d) => d.id === 'nBOBCNTRL')?.label).toBe('Bob laptop');
   });
 
@@ -366,13 +371,9 @@ describe('saving', () => {
     const form = allowDefaults(request, bob);
     expect(form.name).toBe("Dana's work laptop");
     const kept = allowUpdate(labeled, request, form);
-    expect(kept.ok && kept.update.device?.label).toBe(
-      "Dana's work laptop"
-    );
+    expect(kept.ok && kept.update.device?.label).toBe("Dana's work laptop");
     const edited = allowUpdate(labeled, request, { ...form, name: 'Windows PC' });
-    expect(edited.ok && edited.update.device?.label).toBe(
-      'Windows PC'
-    );
+    expect(edited.ok && edited.update.device?.label).toBe('Windows PC');
     // Without a label, the device's own name, then its Tailscale name.
     expect(
       allowDefaults(
@@ -390,9 +391,7 @@ describe('saving', () => {
       same.devices.find((d) => d.id === 'nBOBCNTRL')
     );
     const sameAllow = allowUpdate(same, request, sameForm);
-    expect(sameAllow.ok && sameAllow.update.device?.label).toBe(
-      'bob-laptop'
-    );
+    expect(sameAllow.ok && sameAllow.update.device?.label).toBe('bob-laptop');
   });
 
   test('Allow saves, closes the request, then reloads, even when closing fails', async () => {
@@ -428,9 +427,10 @@ describe('saving', () => {
   });
 
   test('a reload after Allow keeps the switches still being edited', () => {
-    const draft = draftFrom(data);
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    draft.addresses = [];
+    const edits = accessEdits(data);
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    edits.address('192.0.2.20/32', false);
+    edits.rename('nCICNTRL', 'Runner');
     const after: AccessDevices = {
       ...data,
       requests: [],
@@ -438,42 +438,47 @@ describe('saving', () => {
         d.id === 'nDANA0001CNTRL' ? { ...d, proxy: true, label: "Dana's PC" } : d
       ),
     };
-    draft.labels.nCICNTRL = 'Runner';
-    const next = rebaseDraft(data, draft, after);
-    expect(next.labels.nCICNTRL).toBe('Runner');
-    expect(next.labels.nDANA0001CNTRL).toBe("Dana's PC");
-    expect(next.devices.nBOBCNTRL).toEqual({ proxy: false, admin: false });
-    expect(next.devices.nDANA0001CNTRL).toEqual({ proxy: true, admin: false });
-    expect(next.addresses).toEqual([]);
+    const next = reconcile(after, edits.draft);
+    const row = (id: string) => after.devices.find((d) => d.id === id)!;
+    expect(draftLabel(row('nCICNTRL'), next)).toBe('Runner');
+    expect(draftLabel(row('nDANA0001CNTRL'), next)).toBe("Dana's PC");
+    expect(draftPermissions(row('nBOBCNTRL'), next)).toEqual({ proxy: false, admin: false });
+    expect(draftPermissions(row('nDANA0001CNTRL'), next)).toEqual({ proxy: true, admin: false });
+    expect(draftAddresses(after.addresses, next).filter(({ on }) => on)).toEqual([]);
     expect(changeCount(after, next)).toBe(3);
   });
 
-  test('a reload drops edits to anything the server changed in between', () => {
+  test('a reload shows what the server changed, and only edits stay on top of it', () => {
     // The admin turned on Proxy for Dana's device, then allowed its request with Admin too.
-    const draft = draftFrom(data);
-    draft.devices.nDANA0001CNTRL = { proxy: true, admin: false };
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    draft.labels.nCICNTRL = 'Runner';
-    draft.labels.nBOBCNTRL = 'Bob laptop';
-    draft.addresses = [];
+    const edits = accessEdits(data);
+    edits.set('nDANA0001CNTRL', { proxy: true, admin: false });
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    edits.rename('nCICNTRL', 'Runner');
+    edits.rename('nALIMBPCNTRL', 'Travel laptop');
+    edits.address('192.0.2.20/32', false);
     const after: AccessDevices = {
       ...data,
       version: 'fedcba9876543210',
       devices: data.devices.map((d) => {
         if (d.id === 'nDANA0001CNTRL') return { ...d, proxy: true, admin: true };
-        if (d.id === 'nBOBCNTRL') return { ...d, label: 'Bob' };
+        if (d.id === 'nALIMBPCNTRL') return { ...d, label: 'Alice' };
         return d;
       }),
       addresses: [{ cidr: '192.0.2.21/32', note: '' }],
     };
-    const next = rebaseDraft(data, draft, after);
+    const next = reconcile(after, edits.draft);
+    const row = (id: string) => after.devices.find((d) => d.id === id)!;
     // Saving the old edit would take back the Admin just granted.
-    expect(next.devices.nDANA0001CNTRL).toEqual({ proxy: true, admin: true });
-    expect(next.labels.nBOBCNTRL).toBe('Bob');
-    expect(next.addresses).toEqual([{ cidr: '192.0.2.21/32', note: '' }]);
+    expect(draftPermissions(row('nDANA0001CNTRL'), next)).toEqual({ proxy: true, admin: true });
+    // A name somebody else changed too waits for a decision.
+    expect(draftLabel(row('nALIMBPCNTRL'), next)).toBe('Alice');
+    expect(openQuestions(row('nALIMBPCNTRL'), next)).toEqual(['label']);
+    expect(draftAddresses(after.addresses, next)).toMatchObject([
+      { address: { cidr: '192.0.2.21/32' }, on: true },
+    ]);
     // Edits to what nobody else changed stay.
-    expect(next.devices.nBOBCNTRL).toEqual({ proxy: false, admin: false });
-    expect(next.labels.nCICNTRL).toBe('Runner');
+    expect(draftPermissions(row('nBOBCNTRL'), next)).toEqual({ proxy: false, admin: false });
+    expect(draftLabel(row('nCICNTRL'), next)).toBe('Runner');
     expect(changeCount(after, next)).toBe(2);
     const saved = accessUpdate(after, next, onDesktop);
     expect(saved.ok && saved.update.version).toBe('fedcba9876543210');
@@ -484,7 +489,7 @@ describe('saving', () => {
   });
 
   test('a new address may not cover Tailscale addresses', () => {
-    const draft = draftFrom(data);
+    const listed = draftAddresses(data.addresses, draftFrom());
     for (const tailnet of [
       '100.64.0.0/10',
       '100.64.0.2',
@@ -499,25 +504,31 @@ describe('saving', () => {
       '::/0',
       '::ffff:100.64.0.5',
     ]) {
-      expect(newAddress(tailnet, '', draft)).toMatchObject({
+      expect(newAddress(tailnet, '', listed)).toMatchObject({
         ok: false,
         error: 'address_tailnet',
         detail: tailnet,
       });
     }
-    for (const outside of ['100.128.0.0/9', '100.63.255.255', '10.0.0.0/8', 'fd7a:115c:a1e1::/48', 'fd00::/16']) {
-      expect(newAddress(outside, '', draft).ok).toBe(true);
+    for (const outside of [
+      '100.128.0.0/9',
+      '100.63.255.255',
+      '10.0.0.0/8',
+      'fd7a:115c:a1e1::/48',
+      'fd00::/16',
+    ]) {
+      expect(newAddress(outside, '', listed).ok).toBe(true);
     }
   });
 
   test('a new address must look like an address and not repeat one', () => {
-    const draft = draftFrom(data);
-    expect(newAddress(' 192.0.2.30 ', ' agents ', draft)).toEqual({
+    const listed = draftAddresses(data.addresses, draftFrom());
+    expect(newAddress(' 192.0.2.30 ', ' agents ', listed)).toEqual({
       ok: true,
       update: { cidr: '192.0.2.30', note: 'agents' },
     });
-    expect(newAddress('fd00::5/128', '', draft).ok).toBe(true);
-    expect(newAddress('192.0.2.20', '', draft)).toMatchObject({
+    expect(newAddress('fd00::5/128', '', listed).ok).toBe(true);
+    expect(newAddress('192.0.2.20', '', listed)).toMatchObject({
       ok: false,
       error: 'address_duplicate',
     });
@@ -534,38 +545,47 @@ describe('saving', () => {
       '1::2::3',
       '1:2:3:4:5:6:7:8:9',
     ]) {
-      expect(newAddress(bad, '', draft)).toMatchObject({ ok: false, error: 'address_format' });
+      expect(newAddress(bad, '', listed)).toMatchObject({ ok: false, error: 'address_format' });
     }
   });
 
   test('a new address is compared as the server stores it', () => {
-    const draft = { ...draftFrom(data), addresses: [{ cidr: '10.0.0.0/24', note: '' }] };
+    const edits = accessEdits(data);
+    edits.address('10.0.0.0/24', true);
+    const listed = draftAddresses(data.addresses, edits.draft);
     for (const same of ['10.0.0.5/24', '10.0.0.255/24', '::ffff:10.0.0.0/120']) {
-      expect(newAddress(same, '', draft)).toMatchObject({ ok: false, error: 'address_duplicate' });
+      expect(newAddress(same, '', listed)).toMatchObject({ ok: false, error: 'address_duplicate' });
     }
-    expect(newAddress('10.0.0.0/25', '', draft).ok).toBe(true);
-    expect(newAddress('::ffff:192.0.2.20', '', draftFrom(data))).toMatchObject({
+    expect(newAddress('10.0.0.0/25', '', listed).ok).toBe(true);
+    expect(newAddress('::ffff:192.0.2.20', '', listed)).toMatchObject({
       error: 'address_duplicate',
     });
   });
 
   test('a saved address switched off is not added again as a second row', () => {
-    const off = { ...draftFrom(data), addresses: [] };
-    expect(newAddress('192.0.2.20', 'other note', off, data.addresses)).toMatchObject({
+    const edits = accessEdits(data);
+    edits.address('192.0.2.20/32', false);
+    const listed = draftAddresses(data.addresses, edits.draft);
+    expect(newAddress('192.0.2.20', 'other note', listed)).toMatchObject({
       ok: false,
       error: 'address_switched_off',
     });
-    expect(newAddress('192.0.2.21', '', off, data.addresses).ok).toBe(true);
+    expect(newAddress('192.0.2.21', '', listed).ok).toBe(true);
   });
 
   test('switching a saved address back on keeps the saved order', () => {
-    const [a, b, c] = ['192.0.2.1/32', '192.0.2.2/32', '192.0.2.3/32'].map((cidr) => ({
-      cidr,
-      note: '',
-    }));
-    const added = { cidr: '198.51.100.7/32', note: 'new' };
-    expect(enableAddress([a, b, c], [b, c, added], a)).toEqual([a, b, c, added]);
-    expect(enableAddress([a, b, c], [a, added], b)).toEqual([a, b, added]);
+    const saved = ['192.0.2.1/32', '192.0.2.2/32', '192.0.2.3/32'];
+    const lists = { ...data, addresses: saved.map((cidr) => ({ cidr, note: '' })) };
+    const edits = accessEdits(lists);
+    const sent = () => {
+      const result = accessUpdate(lists, edits.draft, onDesktop);
+      return result.ok && result.update.addresses?.map(({ cidr }) => cidr);
+    };
+    edits.address(saved[0], false);
+    edits.address('198.51.100.7/32', true, 'new');
+    expect(sent()).toEqual([saved[1], saved[2], '198.51.100.7/32']);
+    edits.address(saved[0], true);
+    expect(sent()).toEqual([...saved, '198.51.100.7/32']);
   });
 });
 

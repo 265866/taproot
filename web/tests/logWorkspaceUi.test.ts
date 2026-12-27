@@ -5,12 +5,11 @@ import { readFileSync } from 'node:fs';
 const readSource = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = readSource('src/features/taproot-logs/appLogs/AppLogsPanel.tsx');
 const styles = readSource('src/features/taproot-logs/appLogs/AppLogsPanel.module.scss');
-const wrapper = readSource('src/components/layout/LegacyPage.module.scss');
 
 // Structural guards complement the browser viewport/interaction checks. They do not
 // assert browser layout. The contract: the log viewer is the one element that scrolls the
-// log lines, it takes the space left on desktop, and on phones, where the page scrolls, it
-// gets a viewport-sized height of its own.
+// log lines. It takes the space left under what stands above it, and on phones, where that is
+// too little, a viewport-sized height of its own.
 describe('log workspace layout contract', () => {
   test('viewer uses remaining space instead of resolution-specific height budgets', () => {
     const panel = styles.match(/\.logPanel \{([^}]+)\}/)?.[1] ?? '';
@@ -21,30 +20,23 @@ describe('log workspace layout contract', () => {
     expect(styles).not.toContain('resize: vertical');
     expect(styles).not.toMatch(/calc\(100vh\s*-/);
     expect(styles).not.toMatch(/\n\s*(?:height|min-height|max-height):\s*(?:360|420|480)px/);
-    // Desktop: the app log page is a fixed-height workspace and the viewer takes what is left.
-    expect(wrapper).toMatch(
-      /&\[data-fit='screen'\] \{\s*@media \(min-width: 768px\) \{[^}]*height: calc\(100dvh - var\(--pg-sticky-top\)\);[^}]*overflow: hidden;/
-    );
+    // Desktop: the card ends with the window, whatever stands above it.
+    const card = styles.match(/\n\.logCard \{([^}]+)\}/)?.[1] ?? '';
+    expect(card).toContain('height: calc(100dvh - var(--log-top');
+    expect(page).toContain("setProperty('--log-top'");
   });
 
   test('phones scroll the page and give the viewer a viewport-sized height of its own', () => {
     // Under the header, tabs, banner, and filters, the space left on a phone is a few lines.
     const phone = styles.slice(styles.indexOf('@media (max-width: $breakpoint-mobile)'));
     const card = phone.match(/\.logCard:not\(\.logCardFullscreen\) \{([^}]+)\}/)?.[1] ?? '';
-    expect(card).toContain('flex: none');
-    expect(card).toContain('height: calc(100dvh - var(--header-height)');
-    expect(card).toMatch(/min-height: \d+px/);
+    expect(card).toContain('height: calc(100dvh - var(--pg-sticky-top)');
+    expect(styles).toMatch(/\n\.logCard \{[^}]*min-height: \d+px/);
   });
 
-  test('error archive and fullscreen share the flexible viewport contract', () => {
-    const archive = styles.match(/\.errorPanel \{([^}]+)\}/)?.[1] ?? '';
+  test('fullscreen takes the whole viewport', () => {
     const fullscreen = styles.match(/\.logCardFullscreen \{([^}]+)\}/)?.[1] ?? '';
-    expect(archive).toContain('flex: 1');
-    expect(archive).toContain('min-height: 0');
-    expect(archive).not.toMatch(/\bheight:\s*\d+px/);
     expect(fullscreen).toContain('height: 100dvh');
-    expect(styles).not.toMatch(/\.pageHeader\s*\{\s*display: none/);
-    expect(page).toContain('className={styles.errorCard}');
   });
 
   test('advanced controls are closed initially and opened in a focus-managed modal', () => {
@@ -53,14 +45,14 @@ describe('log workspace layout contract', () => {
     );
     expect(page).not.toContain('logsPage.structuredFiltersExpanded');
     expect(page).toContain('aria-haspopup="dialog"');
-    expect(page).toMatch(/<Modal\s+open=\{structuredFiltersExpanded\}/);
+    expect(page).toMatch(/<Dialog\s+open=\{structuredFiltersExpanded\}/);
     expect(page).toContain("'logsPage.showRawLogs'");
     expect(page).toContain("'logsPage.hideManagementLogs'");
     expect(page).not.toContain('!fullscreenLogs &&');
   });
 
   test('row actions do not wrap into an empty line or remove keyboard access', () => {
-    const copy = styles.match(/^\.copyButton:global\(\.btn\) \{([^}]+)\}/m)?.[1] ?? '';
+    const copy = styles.match(/^\.copyButton \{([^}]+)\}/m)?.[1] ?? '';
     expect(copy).toContain('position: sticky');
     expect(page).toContain("useLocalStorage('logsPage.wrapLogs', false)");
     expect(styles).toContain('width: max-content');
@@ -71,7 +63,7 @@ describe('log workspace layout contract', () => {
     expect(page).toContain('tabIndex={stop}');
     expect(page).toContain('onKeyDown={moveLineFocus}');
     expect(page).toContain("aria-label={t('taproot_logs.app.log_content')}");
-    expect(page).toContain('aria-pressed={autoRefresh}');
+    expect(page).toContain('pressed={autoRefresh}');
   });
 
   test('background refresh retains loaded content and compact status stays outside viewer', () => {
@@ -91,15 +83,12 @@ describe('log workspace layout contract', () => {
     expect(page).toContain("t('taproot_logs.app.cursor_reset_notice')");
   });
 
-  test('toolbar controls share one sizing rule rather than mixing small variants', () => {
-    expect(page).toContain('className={styles.levelSelect}');
-    expect(styles).toMatch(
-      /\.searchInput:global\(\.input\),\s*\.levelSelect > button,\s*\.filterPanelToggle:global\(\.btn\),\s*\.actionButton:global\(\.btn\) \{[^}]*height: var\(--log-control-height\)/
-    );
-    expect(styles).toContain('--log-control-height: 40px');
-    expect(styles).toContain('--log-control-height: 36px');
-    expect(styles).toContain('width: var(--log-control-height)');
-    expect(styles).not.toContain('height: 32px');
+  test("toolbar controls are Pergola's own, in one size", () => {
+    const start = page.indexOf('<div className={styles.toolbar}>');
+    const toolbar = page.slice(start, page.indexOf('</div>', start));
+    expect(toolbar.match(/<IconButton/g)).toHaveLength(5);
+    expect(toolbar.match(/size="sm"/g)).toHaveLength(5);
+    expect(styles).not.toContain(':global(');
   });
 
   test('all supported locales describe both filtering and display settings', () => {

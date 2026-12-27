@@ -1,7 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { IconCopy } from '@/components/ui/icons';
+import { Button, IconButton, IconCopy, SegmentedControl } from 'pergola';
 import { useNotificationStore } from '@/stores';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { copyToClipboard } from '@/utils/clipboard';
@@ -85,7 +84,7 @@ export function BodyViewer({
     return (
       <div className={styles.collapsed}>
         <span>{t('taproot_logs.body.large', { size: formatBytes(bytes) })}</span>
-        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        <Button size="sm" onClick={() => setOpen(true)}>
           {t('taproot_logs.body.open')}
         </Button>
       </div>
@@ -96,29 +95,24 @@ export function BodyViewer({
     <div className={styles.viewer}>
       <div className={styles.toolbar}>
         {(kind === 'json' || kind === 'sse') && (
-          <div className={styles.modes} role="group" aria-label={t('taproot_logs.body.view_mode')}>
-            {(['formatted', 'raw'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`${styles.mode} ${mode === value ? styles.modeActive : ''}`}
-                aria-pressed={mode === value}
-                onClick={() => setMode(value)}
-              >
-                {t(`taproot_logs.body.mode_${value}`)}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<Mode>
+            size="sm"
+            label={t('taproot_logs.body.view_mode')}
+            value={mode}
+            onChange={setMode}
+            options={(['formatted', 'raw'] as const).map((value) => ({
+              value,
+              label: t(`taproot_logs.body.mode_${value}`),
+            }))}
+          />
         )}
         <span className={styles.size}>{formatBytes(bytes)}</span>
-        <Button
+        <IconButton
           size="sm"
-          variant="ghost"
+          label={t('taproot_logs.body.copy')}
+          icon={<IconCopy size={14} />}
           onClick={() => void copy()}
-          aria-label={t('taproot_logs.body.copy')}
-        >
-          <IconCopy size={14} />
-        </Button>
+        />
       </div>
       {mode === 'raw' ? (
         <RawText text={raw} />
@@ -167,7 +161,7 @@ function RawText({ text: raw }: { text: string }) {
       {remaining > 0 && (
         <div className={styles.more}>
           <span>{t('taproot_logs.body.truncated', { size: formatBytes(remaining) })}</span>
-          <Button size="sm" variant="secondary" onClick={() => setShown((n) => n + TEXT_CHUNK * 4)}>
+          <Button size="sm" onClick={() => setShown((n) => n + TEXT_CHUNK * 4)}>
             {t('taproot_logs.body.show_more')}
           </Button>
           {text.length <= SHOW_ALL_LIMIT && (
@@ -234,7 +228,7 @@ function EventStream({ text }: { text: string }) {
       ))}
       {total > events.length && (
         <li className={styles.more}>
-          <Button size="sm" variant="secondary" onClick={() => setShown((n) => n + SSE_PAGE)}>
+          <Button size="sm" onClick={() => setShown((n) => n + SSE_PAGE)}>
             {t('taproot_logs.body.show_more_events', { count: total - events.length })}
           </Button>
         </li>

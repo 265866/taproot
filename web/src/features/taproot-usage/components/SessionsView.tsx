@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  CodeText,
+  DataTable,
+  EmptyState,
+  LoadMore,
+  Section,
+  StatTile,
+  StatTiles,
+  StatusLabel,
+  Switch,
+  type TableColumn,
+} from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { taprootApi, type UsageSession } from '@/services/api/taproot';
 import {
@@ -20,7 +33,11 @@ import {
 import { cacheWriteShare } from '../logic/totals';
 import type { TimeWindow } from '../logic/range';
 import { toIso } from '../logic/range';
-import styles from '../TaprootUsage.module.scss';
+import { CONTENT } from './columns';
+import { LoadingBar } from './LoadingBar';
+import { LoadError } from './QueryError';
+import styles from '../Usage.module.scss';
+import tableLink from '../tableLink.module.scss';
 
 const PAGE_SIZE = 100;
 
@@ -36,6 +53,8 @@ interface Loaded {
   sessions: UsageSession[];
   nextCursor: string | null;
 }
+
+const sessionKey = (session: UsageSession) => session.sessionId;
 
 export function SessionsView({ window, refreshKey, accountLabel, onViewRequests }: Props) {
   const { t } = useTranslation();
@@ -85,139 +104,169 @@ export function SessionsView({ window, refreshKey, accountLabel, onViewRequests 
   // Until the first page of this range lands, the range has no answer yet, not an empty one.
   const loading = fetching || (current === null && error === null);
   const stats = useMemo(() => affinityStats(sessions), [sessions]);
-  const visible = onlySwitched ? sessions.filter((s) => s.accountSwitches > 0) : sessions;
+  const visible = useMemo(
+    () => (onlySwitched ? sessions.filter((s) => s.accountSwitches > 0) : sessions),
+    [onlySwitched, sessions]
+  );
   // A failed "Load more" retries from where it stopped, keeping the pages already loaded.
   const retry = () =>
     current ? fetchPage(current.nextCursor, rangeKey, sessions) : fetchPage(null, rangeKey, []);
+
+  const columns = useMemo(
+    (): TableColumn<UsageSession>[] => [
+      {
+        id: 'session',
+        width: '1fr',
+        header: t('taproot_usage.sessions.session'),
+        cell: (s) => (
+          <Button
+            variant="link"
+            className={tableLink.link}
+            size="sm"
+            onClick={() => onViewRequests(s.sessionId)}
+            title={mask(s.sessionId)}
+            aria-label={t('taproot_usage.sessions.view_requests', { id: mask(s.sessionId) })}
+          >
+            <CodeText overflow="nowrap">{sessionLabel(mask(s.sessionId))}</CodeText>
+          </Button>
+        ),
+      },
+      {
+        id: 'last',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.last'),
+        cell: (s) => formatDateTime(s.lastAt),
+      },
+      {
+        id: 'duration',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.duration'),
+        kind: 'number',
+        cell: (s) => formatDuration(sessionDurationMs(s)),
+      },
+      {
+        id: 'requests',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.requests'),
+        kind: 'number',
+        cell: (s) => sessionRequestsLabel(s),
+      },
+      {
+        id: 'accounts',
+        header: t('taproot_usage.sessions.accounts'),
+        width: 'max(150px, 17cqi)',
+        wrap: true,
+        cell: (s) => s.accounts.map(accountLabel).join(', ') || DASH,
+      },
+      {
+        id: 'switches',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.switches'),
+        kind: 'number',
+        cell: (s) =>
+          s.accountSwitches > 0 ? (
+            <StatusLabel tone="warning">
+              {t('taproot_usage.sessions.switched_badge', { count: s.accountSwitches })}
+            </StatusLabel>
+          ) : (
+            <span className={styles.muted}>0</span>
+          ),
+      },
+      {
+        id: 'models',
+        header: t('taproot_usage.sessions.models'),
+        width: 'max(150px, 17cqi)',
+        wrap: true,
+        cell: (s) => s.models.join(', ') || DASH,
+      },
+      {
+        id: 'cost',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.cost'),
+        kind: 'number',
+        cell: (s) => formatUSD(s.totals.costUSD),
+      },
+      {
+        id: 'cache_read',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.cache_read'),
+        kind: 'number',
+        cell: (s) => formatTokens(s.totals.cacheReadTokens),
+      },
+      {
+        id: 'cache_write',
+        width: CONTENT,
+        header: t('taproot_usage.sessions.cache_write'),
+        kind: 'number',
+        cell: (s) => (
+          <>
+            {formatTokens(s.totals.cacheWriteTokens)}{' '}
+            <span className={styles.muted}>({formatRatio(cacheWriteShare(s.totals))})</span>
+          </>
+        ),
+      },
+    ],
+    [t, mask, accountLabel, onViewRequests]
+  );
 
   return (
     <>
       <AffinityPanel stats={stats} loadedCount={sessions.length} hasMore={nextCursor !== null} />
 
-      <section className={styles.panel}>
-        <div className={styles.panelHead}>
-          <h2 className={styles.panelTitle}>{t('taproot_usage.sessions.title')}</h2>
-          <label className={styles.checkboxLabel}>
-            <input
-              type="checkbox"
-              checked={onlySwitched}
-              onChange={(e) => setOnlySwitched(e.target.checked)}
-            />
-            {t('taproot_usage.sessions.only_switched')}
-          </label>
-        </div>
-        {error ? (
-          <div className={styles.error} role="alert">
-            <span>{mask(t('taproot_usage.load_failed', { message: error }))}</span>
-            <button type="button" className={styles.ghostButton} onClick={retry}>
-              {t('taproot_usage.retry')}
-            </button>
-          </div>
-        ) : null}
-        {loading && sessions.length === 0 ? <div className={styles.loadingBar} /> : null}
+      {error ? <LoadError message={error} onRetry={() => void retry()} /> : null}
+      {loading && sessions.length === 0 ? <LoadingBar /> : null}
+      <Section
+        title={t('taproot_usage.sessions.title')}
+        action={
+          <Switch
+            size="sm"
+            labelSide="start"
+            checked={onlySwitched}
+            onChange={setOnlySwitched}
+            label={t('taproot_usage.sessions.only_switched')}
+          />
+        }
+      >
         {!loading && visible.length === 0 && !error ? (
-          <div className={styles.empty}>
-            {onlySwitched && sessions.length > 0
-              ? t(
-                  nextCursor
-                    ? 'taproot_usage.sessions.empty_switched_partial'
-                    : 'taproot_usage.sessions.empty_switched',
-                  { count: sessions.length }
-                )
-              : t('taproot_usage.sessions.empty')}
-          </div>
+          <EmptyState
+            look="line"
+            title={
+              onlySwitched && sessions.length > 0
+                ? t(
+                    nextCursor
+                      ? 'taproot_usage.sessions.empty_switched_partial'
+                      : 'taproot_usage.sessions.empty_switched',
+                    { count: sessions.length }
+                  )
+                : t('taproot_usage.sessions.empty')
+            }
+          />
         ) : null}
         {visible.length > 0 ? (
-          <div className={styles.tableScroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>{t('taproot_usage.sessions.session')}</th>
-                  <th>{t('taproot_usage.sessions.last')}</th>
-                  <th className={styles.num}>{t('taproot_usage.sessions.duration')}</th>
-                  <th className={styles.num}>{t('taproot_usage.sessions.requests')}</th>
-                  <th>{t('taproot_usage.sessions.accounts')}</th>
-                  <th className={styles.num}>{t('taproot_usage.sessions.switches')}</th>
-                  <th>{t('taproot_usage.sessions.models')}</th>
-                  <th className={styles.num}>{t('taproot_usage.sessions.cost')}</th>
-                  <th className={styles.num}>{t('taproot_usage.sessions.cache_read')}</th>
-                  <th className={styles.num}>{t('taproot_usage.sessions.cache_write')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((s) => {
-                  const switched = s.accountSwitches > 0;
-                  const writeShare = cacheWriteShare(s.totals);
-                  return (
-                    <tr key={s.sessionId} className={switched ? styles.switchedRow : undefined}>
-                      <td>
-                        <button
-                          type="button"
-                          className={`${styles.linkButton} ${styles.mono}`}
-                          onClick={() => onViewRequests(s.sessionId)}
-                          title={mask(s.sessionId)}
-                          aria-label={t('taproot_usage.sessions.view_requests', {
-                            id: mask(s.sessionId),
-                          })}
-                        >
-                          {sessionLabel(mask(s.sessionId))}
-                        </button>
-                      </td>
-                      <td>{formatDateTime(s.lastAt)}</td>
-                      <td className={styles.num}>{formatDuration(sessionDurationMs(s))}</td>
-                      <td className={styles.num}>{sessionRequestsLabel(s)}</td>
-                      <td>{s.accounts.map(accountLabel).join(', ') || DASH}</td>
-                      <td className={styles.num}>
-                        {switched ? (
-                          <span className={`${styles.badge} ${styles.badgeWarn}`}>
-                            {t('taproot_usage.sessions.switched_badge', {
-                              count: s.accountSwitches,
-                            })}
-                          </span>
-                        ) : (
-                          <span className={styles.muted}>0</span>
-                        )}
-                      </td>
-                      <td title={s.models.join(', ')}>
-                        {s.models.length > 1
-                          ? `${s.models[0]} +${s.models.length - 1}`
-                          : (s.models[0] ?? DASH)}
-                      </td>
-                      <td className={styles.num}>{formatUSD(s.totals.costUSD)}</td>
-                      <td className={styles.num}>{formatTokens(s.totals.cacheReadTokens)}</td>
-                      <td className={styles.num}>
-                        {formatTokens(s.totals.cacheWriteTokens)}{' '}
-                        <span className={styles.muted}>({formatRatio(writeShare)})</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-        {visible.some((s) => s.truncated) ? (
-          <p className={styles.tableFooter}>{t('taproot_usage.sessions.truncated_note')}</p>
+          <DataTable
+            label={t('taproot_usage.sessions.title')}
+            columns={columns}
+            rows={visible}
+            rowKey={sessionKey}
+            presorted
+            cardsBelow={false}
+          />
         ) : null}
         {nextCursor ? (
-          <div className={styles.tableFooter}>
-            <span>
-              {t('taproot_usage.sessions.switched_of', {
-                switched: stats.switched.sessions.toLocaleString(),
-                total: sessions.length.toLocaleString(),
-              })}
-            </span>
-            <button
-              type="button"
-              className={styles.ghostButton}
-              disabled={loading}
-              onClick={() => fetchPage(nextCursor, rangeKey, sessions)}
-            >
-              {t('taproot_usage.sessions.load_more')}
-            </button>
-          </div>
+          <LoadMore
+            note={t('taproot_usage.sessions.switched_of', {
+              switched: stats.switched.sessions.toLocaleString(),
+              total: sessions.length.toLocaleString(),
+            })}
+            label={t('taproot_usage.sessions.load_more')}
+            busy={loading}
+            onMore={() => void fetchPage(nextCursor, rangeKey, sessions)}
+          />
         ) : null}
-      </section>
+      </Section>
+      {visible.some((s) => s.truncated) ? (
+        <p className={styles.note}>{t('taproot_usage.sessions.truncated_note')}</p>
+      ) : null}
     </>
   );
 }
@@ -237,58 +286,50 @@ export function AffinityPanel({
 }) {
   const { t } = useTranslation();
   return (
-    <section className={styles.panel}>
-      <div className={styles.panelHead}>
-        <div>
-          <h2 className={styles.panelTitle}>{t('taproot_usage.sessions.affinity_title')}</h2>
-          <p className={styles.panelDesc}>{t('taproot_usage.sessions.desc')}</p>
-          {loadedCount > 0 ? (
-            <p className={styles.panelDesc}>
-              {t(
+    <Section
+      title={t('taproot_usage.sessions.affinity_title')}
+      caption={
+        <>
+          {t('taproot_usage.sessions.desc')}
+          {loadedCount > 0
+            ? ` ${t(
                 hasMore
                   ? 'taproot_usage.sessions.scope_partial'
                   : 'taproot_usage.sessions.scope_all',
-                {
-                  count: loadedCount,
-                }
-              )}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      <div className={styles.statRow}>
-        <div className={styles.stat}>
-          <span className={styles.kpiLabel}>{t('taproot_usage.sessions.switched_sessions')}</span>
-          <strong className={styles.kpiValueSm}>{stats.switched.sessions.toLocaleString()}</strong>
-          <span className={styles.kpiHint}>
-            {t('taproot_usage.sessions.switched_of', {
-              switched: stats.switched.sessions.toLocaleString(),
-              total: loadedCount.toLocaleString(),
-            })}
-          </span>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.kpiLabel}>
-            {t('taproot_usage.sessions.write_share_switched')}
-          </span>
-          <strong className={styles.kpiValueSm}>
-            {formatRatio(stats.switched.cacheWriteShare)}
-          </strong>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.kpiLabel}>{t('taproot_usage.sessions.write_share_stable')}</span>
-          <strong className={styles.kpiValueSm}>{formatRatio(stats.stable.cacheWriteShare)}</strong>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.kpiLabel}>{t('taproot_usage.sessions.excess_writes')}</span>
-          <strong className={styles.kpiValueSm}>
-            {stats.excessCacheWriteTokens === null
+                { count: loadedCount }
+              )}`
+            : null}
+        </>
+      }
+      frame="none"
+    >
+      <StatTiles label={t('taproot_usage.sessions.affinity_title')}>
+        <StatTile
+          label={t('taproot_usage.sessions.switched_sessions')}
+          value={stats.switched.sessions.toLocaleString()}
+          note={t('taproot_usage.sessions.switched_of', {
+            switched: stats.switched.sessions.toLocaleString(),
+            total: loadedCount.toLocaleString(),
+          })}
+        />
+        <StatTile
+          label={t('taproot_usage.sessions.write_share_switched')}
+          value={formatRatio(stats.switched.cacheWriteShare)}
+        />
+        <StatTile
+          label={t('taproot_usage.sessions.write_share_stable')}
+          value={formatRatio(stats.stable.cacheWriteShare)}
+        />
+        <StatTile
+          label={t('taproot_usage.sessions.excess_writes')}
+          value={
+            stats.excessCacheWriteTokens === null
               ? DASH
-              : formatTokens(stats.excessCacheWriteTokens)}
-          </strong>
-          <span className={styles.kpiHint}>{t('taproot_usage.sessions.excess_hint')}</span>
-        </div>
-      </div>
-    </section>
+              : formatTokens(stats.excessCacheWriteTokens)
+          }
+          note={t('taproot_usage.sessions.excess_hint')}
+        />
+      </StatTiles>
+    </Section>
   );
 }

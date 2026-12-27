@@ -1,8 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  CodeText,
+  DataTable,
+  EmptyState,
+  FormField,
+  Pagination,
+  Section,
+  Select,
+  StatusLabel,
+  TextField,
+  type TableColumn,
+} from 'pergola';
 import { MaskedValueChip } from '@/components/common/MaskedValueChip';
 import { useHidesValue } from '@/hooks/useEmailMask';
-import { Select } from '@/components/ui/Select';
 import {
   taprootApi,
   type TaprootAccount,
@@ -14,11 +26,15 @@ import type { FailedFilter } from '../hooks/useUsageParams';
 import { requestsSelection, toIso, type TimeWindow } from '../logic/range';
 import { DASH, formatDateTime, formatMs, formatTokens, formatUSDPrecise } from '../logic/format';
 import { deviceFilterKey } from '../logic/devices';
+import { CONTENT } from './columns';
+import { LoadingBar } from './LoadingBar';
 import { QueryError } from './QueryError';
 import { RequestDrawer } from './RequestDrawer';
-import styles from '../TaprootUsage.module.scss';
+import styles from '../Usage.module.scss';
+import tableLink from '../tableLink.module.scss';
 
 const PAGE_SIZE = 50;
+const eventKey = (event: UsageEvent) => String(event.id);
 
 export interface RequestFilters {
   account: string;
@@ -92,7 +108,7 @@ export function RequestsView({
       }),
     requestsSelection(rangeSelection, filterSelection, current.page)
   );
-  const events = query.data?.events ?? [];
+  const events = useMemo(() => query.data?.events ?? [], [query.data]);
   // Only a page that answers this exact request may page on: a cursor from another filter, window,
   // or page would page through the wrong results.
   const nextCursor = query.loading || query.error ? null : (query.data?.nextCursor ?? null);
@@ -147,42 +163,139 @@ export function RequestsView({
     filters.account || filters.model || filters.session || filters.device || filters.failed
   );
 
+  const columns = useMemo(
+    (): TableColumn<UsageEvent>[] => [
+      {
+        id: 'time',
+        width: CONTENT,
+        header: t('taproot_usage.requests.time'),
+        cell: (e) => (
+          <Button
+            variant="link"
+            className={tableLink.link}
+            size="sm"
+            onClick={() => {
+              setSelected(e);
+              setDrawerOpen(true);
+            }}
+            aria-label={t('taproot_usage.requests.open_detail', { id: e.requestId })}
+          >
+            {formatDateTime(e.t)}
+          </Button>
+        ),
+      },
+      {
+        id: 'account',
+        width: '1fr',
+        header: t('taproot_usage.requests.account'),
+        cell: (e) => accountLabel(e.authIndex),
+      },
+      {
+        id: 'device',
+        width: '1fr',
+        header: t('taproot_usage.requests.device'),
+        cell: (e) => deviceLabel(deviceFilterKey(e.deviceId ?? ''), e.deviceName),
+      },
+      {
+        id: 'model',
+        width: '1fr',
+        header: t('taproot_usage.requests.model'),
+        cell: (e) => <CodeText overflow="nowrap">{e.model || DASH}</CodeText>,
+      },
+      {
+        id: 'tokens',
+        width: CONTENT,
+        header: t('taproot_usage.requests.tokens'),
+        kind: 'number',
+        cell: (e) => `${formatTokens(e.inputTokens)} / ${formatTokens(e.outputTokens)}`,
+      },
+      {
+        id: 'cache_read',
+        width: CONTENT,
+        header: t('taproot_usage.kpi.cache_read'),
+        kind: 'number',
+        cell: (e) => formatTokens(e.cacheReadTokens),
+      },
+      {
+        id: 'cache_write',
+        width: CONTENT,
+        header: t('taproot_usage.kpi.cache_write'),
+        kind: 'number',
+        cell: (e) => formatTokens(e.cacheWriteTokens),
+      },
+      {
+        id: 'latency',
+        width: CONTENT,
+        header: t('taproot_usage.requests.latency'),
+        kind: 'number',
+        cell: (e) => formatMs(e.latencyMs),
+      },
+      {
+        id: 'ttft',
+        width: CONTENT,
+        header: t('taproot_usage.requests.ttft'),
+        kind: 'number',
+        cell: (e) => formatMs(e.ttftMs),
+      },
+      {
+        id: 'cost',
+        width: CONTENT,
+        header: t('taproot_usage.requests.cost'),
+        kind: 'number',
+        cell: (e) =>
+          e.priced ? (
+            formatUSDPrecise(e.costUSD)
+          ) : (
+            <span className={styles.muted}>{t('taproot_usage.requests.unpriced')}</span>
+          ),
+      },
+      {
+        id: 'status',
+        width: CONTENT,
+        header: t('taproot_usage.requests.status'),
+        cell: (e) =>
+          e.failed ? (
+            <StatusLabel tone="danger">
+              {t('taproot_usage.requests.failed_badge')} {e.statusCode || ''}
+            </StatusLabel>
+          ) : (
+            <span className={styles.muted}>{e.statusCode || DASH}</span>
+          ),
+      },
+    ],
+    [t, accountLabel, deviceLabel]
+  );
+
   return (
-    <section className={styles.panel}>
-      <div className={styles.panelHead}>
-        <h2 className={styles.panelTitle}>{t('taproot_usage.requests.title')}</h2>
-      </div>
+    <>
       <form
         className={styles.filters}
+        role="search"
         aria-label={t('taproot_usage.requests.filters')}
         onSubmit={(e) => {
           e.preventDefault();
           onFiltersChange({ session: sessionDraft.trim() });
         }}
       >
-        <label>
-          {t('taproot_usage.requests.account')}
+        <FormField label={t('taproot_usage.requests.account')}>
           <Select
+            size="sm"
             value={filters.account}
             options={accountOptions}
             onChange={(value) => onFiltersChange({ account: value })}
-            ariaLabel={t('taproot_usage.requests.account')}
-            size="sm"
           />
-        </label>
-        <label>
-          {t('taproot_usage.requests.model')}
+        </FormField>
+        <FormField label={t('taproot_usage.requests.model')}>
           <Select
+            size="sm"
             value={filters.model}
             options={modelOptions}
             onChange={(value) => onFiltersChange({ model: value })}
-            ariaLabel={t('taproot_usage.requests.model')}
-            size="sm"
           />
-        </label>
-        <label>
-          {t('taproot_usage.requests.session')}
-          {hideSession ? (
+        </FormField>
+        {hideSession ? (
+          <div className={styles.masked}>
+            {t('taproot_usage.requests.session')}
             <MaskedValueChip
               value={filters.session}
               label={t('taproot_usage.requests.session')}
@@ -191,44 +304,41 @@ export function RequestsView({
                 onFiltersChange({ session: '' });
               }}
             />
-          ) : (
-            <input
-              className={`${styles.textInput} ${styles.mono}`}
+          </div>
+        ) : (
+          <FormField label={t('taproot_usage.requests.session')}>
+            <TextField
+              size="sm"
+              mono
               value={sessionDraft}
               placeholder={t('taproot_usage.requests.session_placeholder')}
-              onChange={(e) => setSessionDraft(e.target.value)}
+              onValueChange={setSessionDraft}
               onBlur={() => {
                 if (sessionDraft.trim() !== filters.session) {
                   onFiltersChange({ session: sessionDraft.trim() });
                 }
               }}
-              spellCheck={false}
             />
-          )}
-        </label>
-        <label>
-          {t('taproot_usage.requests.device')}
+          </FormField>
+        )}
+        <FormField label={t('taproot_usage.requests.device')}>
           <Select
+            size="sm"
             value={filters.device}
             options={deviceOptions}
             onChange={(value) => onFiltersChange({ device: value })}
-            ariaLabel={t('taproot_usage.requests.device')}
-            size="sm"
           />
-        </label>
-        <label>
-          {t('taproot_usage.requests.status')}
+        </FormField>
+        <FormField label={t('taproot_usage.requests.status')}>
           <Select
+            size="sm"
             value={filters.failed}
             options={statusOptions}
             onChange={(value) => onFiltersChange({ failed: value as FailedFilter })}
-            ariaLabel={t('taproot_usage.requests.status')}
-            size="sm"
           />
-        </label>
-        <button
-          type="button"
-          className={styles.ghostButton}
+        </FormField>
+        <Button
+          size="sm"
           disabled={!hasFilters}
           onClick={() => {
             setSessionDraft('');
@@ -236,107 +346,35 @@ export function RequestsView({
           }}
         >
           {t('taproot_usage.requests.clear')}
-        </button>
+        </Button>
       </form>
 
       <QueryError query={query} />
-      {query.loading ? <div className={styles.loadingBar} /> : null}
+      {query.loading ? <LoadingBar /> : null}
 
-      {!query.loading && events.length === 0 && !query.error ? (
-        <div className={styles.empty}>{t('taproot_usage.requests.empty')}</div>
-      ) : null}
-
-      {events.length > 0 ? (
-        <div
-          className={`${styles.tableScroll} ${query.current ? '' : styles.stale}`}
-          aria-busy={query.loading}
-        >
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>{t('taproot_usage.requests.time')}</th>
-                <th>{t('taproot_usage.requests.account')}</th>
-                <th>{t('taproot_usage.requests.device')}</th>
-                <th>{t('taproot_usage.requests.model')}</th>
-                <th className={styles.num}>{t('taproot_usage.requests.tokens')}</th>
-                <th className={styles.num}>{t('taproot_usage.kpi.cache_read')}</th>
-                <th className={styles.num}>{t('taproot_usage.kpi.cache_write')}</th>
-                <th className={styles.num}>{t('taproot_usage.requests.latency')}</th>
-                <th className={styles.num}>{t('taproot_usage.requests.ttft')}</th>
-                <th className={styles.num}>{t('taproot_usage.requests.cost')}</th>
-                <th>{t('taproot_usage.requests.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((e) => (
-                <tr key={e.id}>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.linkButton}
-                      onClick={() => {
-                        setSelected(e);
-                        setDrawerOpen(true);
-                      }}
-                      aria-label={t('taproot_usage.requests.open_detail', { id: e.requestId })}
-                    >
-                      {formatDateTime(e.t)}
-                    </button>
-                  </td>
-                  <td>{accountLabel(e.authIndex)}</td>
-                  <td>{deviceLabel(deviceFilterKey(e.deviceId ?? ''), e.deviceName)}</td>
-                  <td>{e.model || DASH}</td>
-                  <td className={styles.num}>
-                    {formatTokens(e.inputTokens)} / {formatTokens(e.outputTokens)}
-                  </td>
-                  <td className={styles.num}>{formatTokens(e.cacheReadTokens)}</td>
-                  <td className={styles.num}>{formatTokens(e.cacheWriteTokens)}</td>
-                  <td className={styles.num}>{formatMs(e.latencyMs)}</td>
-                  <td className={styles.num}>{formatMs(e.ttftMs)}</td>
-                  <td className={styles.num}>
-                    {e.priced ? (
-                      formatUSDPrecise(e.costUSD)
-                    ) : (
-                      <span className={styles.muted}>{t('taproot_usage.requests.unpriced')}</span>
-                    )}
-                  </td>
-                  <td>
-                    {e.failed ? (
-                      <span className={`${styles.badge} ${styles.badgeFail}`}>
-                        {t('taproot_usage.requests.failed_badge')} {e.statusCode || ''}
-                      </span>
-                    ) : (
-                      <span className={styles.muted}>{e.statusCode || DASH}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-
-      <div className={styles.tableFooter}>
-        <span>{t('taproot_usage.requests.page', { page: current.page + 1 })}</span>
-        <div className={styles.pager}>
-          <button
-            type="button"
-            className={styles.ghostButton}
-            onClick={goNewer}
-            disabled={current.page === 0 || query.loading}
-          >
-            {t('taproot_usage.requests.newer')}
-          </button>
-          <button
-            type="button"
-            className={styles.ghostButton}
-            onClick={goOlder}
-            disabled={!nextCursor || query.loading}
-          >
-            {t('taproot_usage.requests.older')}
-          </button>
-        </div>
-      </div>
+      <Section title={t('taproot_usage.requests.title')}>
+        {!query.loading && events.length === 0 && !query.error ? (
+          <EmptyState look="line" kind="no-match" title={t('taproot_usage.requests.empty')} />
+        ) : null}
+        {events.length > 0 ? (
+          <div className={query.current ? undefined : styles.stale} aria-busy={query.loading}>
+            <DataTable
+              label={t('taproot_usage.requests.title')}
+              columns={columns}
+              rows={events}
+              rowKey={eventKey}
+              presorted
+              cardsBelow={false}
+            />
+          </div>
+        ) : null}
+      </Section>
+      <Pagination
+        label={t('taproot_usage.requests.title')}
+        range={t('taproot_usage.requests.page', { page: current.page + 1 })}
+        newer={current.page === 0 || query.loading ? null : { onSelect: goNewer }}
+        older={!nextCursor || query.loading ? null : { onSelect: goOlder }}
+      />
 
       <RequestDrawer
         event={selected}
@@ -350,6 +388,6 @@ export function RequestsView({
           onFiltersChange({ session: sessionId });
         }}
       />
-    </section>
+    </>
   );
 }
