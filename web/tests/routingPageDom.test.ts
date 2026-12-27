@@ -1,6 +1,7 @@
 /** Drives the whole Routing page in a DOM (happy-dom): what becomes of a draft when it is saved or the board is read again. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -12,7 +13,7 @@ const { apiClient } = await import('@/services/api/client');
 const { RoutingPage } = await import('@/features/routing/RoutingPage');
 const { memberDomId } = await import('@/features/routing/format');
 const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
-const { useAuthStore, useConfigStore, usePrivacyStore } = await import('@/stores');
+const { useAuthStore, usePrivacyStore } = await import('@/stores');
 const { createApp } = await import('./helpers/withAppRouter');
 
 type File = {
@@ -79,13 +80,7 @@ afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   Object.assign(apiClient, real);
 });
-afterAll(() => {
-  // Other test files share these stores.
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  useConfigStore.getState().clearCache();
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
 const open = async () => {

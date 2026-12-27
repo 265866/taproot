@@ -6,6 +6,7 @@
 import { mock, spyOn } from 'bun:test';
 import { join } from 'node:path';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -152,13 +153,22 @@ export const settle = (ms = 0) =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+/** What every page shares, and the next test finds. */
+function resetShared() {
+  clearToasts();
+  usePrivacyStore.setState({ showEmails: false });
+  useNotificationStore.setState({
+    confirmation: { id: 0, isOpen: false, answered: false, options: null },
+  });
+}
+
 /** Opens Accounts, with System before it in the history. */
 export async function openAccounts(files: ServerFile[], path = '/accounts', quota = false) {
   await i18n.changeLanguage('en');
   Object.assign(server, { files, content: {}, sent: [], on: null });
   if (!quota) Object.assign(server, { quota: [], windows: [] });
   useAuthStore.setState({ connectionStatus: 'connected' });
-  usePrivacyStore.setState({ showEmails: false });
+  resetShared();
   const page = createElement(AccountsPage);
   const router = createMemoryRouter(
     [
@@ -188,12 +198,7 @@ export async function close() {
   await act(async () => root?.unmount());
   host?.remove();
   root = host = null;
-  act(() => {
-    clearToasts();
-    useNotificationStore.setState({
-      confirmation: { id: 0, isOpen: false, answered: false, options: null },
-    });
-  });
+  act(resetShared);
 }
 let spies: ReturnType<typeof stubAll> = [];
 /** Another file that used this has put everything back, so each one sets it up again. */
@@ -203,16 +208,9 @@ export function setup() {
   applyRealHooks();
   spies = stubAll();
 }
-export function dispose() {
+export async function dispose() {
   for (const spy of spies) spy.mockRestore();
-  // A restored spy leaves the class's method on the client, where a later file's stub of the class is missed.
-  const own = apiClient as unknown as Record<string, unknown>;
-  for (const name of Object.getOwnPropertyNames(own)) {
-    if (typeof own[name] === 'function' && own[name] === Object.getPrototypeOf(apiClient)[name])
-      delete own[name];
-  }
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
+  await leaveDom();
 }
 
 /** A control by its role's elements and its name, in the dialog on top when there is one. */

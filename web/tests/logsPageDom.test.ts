@@ -1,6 +1,7 @@
 /** Drives Request Logs in a DOM (happy-dom): its tabs by keyboard, and rows under another filter. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -18,10 +19,7 @@ beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const row = (id: string, status: number) => ({
   requestId: id,

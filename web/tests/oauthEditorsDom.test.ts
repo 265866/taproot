@@ -1,6 +1,7 @@
 /** Drives the two OAuth rule editors in a DOM (happy-dom), as pages that can be left. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -56,12 +57,7 @@ afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   Object.assign(apiClient, real);
 });
-afterAll(() => {
-  // Other test files share these stores.
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
 /** With `keepRules`, the rules of the Routing page stay under the editor, as they do in the app. */

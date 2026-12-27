@@ -1,9 +1,10 @@
 /** What keeps a page from doing the same work twice as it opens. */
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 beforeAll(() => GlobalRegistrator.register({ url: 'http://localhost/' }));
-afterAll(() => GlobalRegistrator.unregister());
+afterAll(leaveDom);
 
 test('Recharts finds the element it measures in, and a label changes the text it has', async () => {
   const { prepareChartText } = await import('@/components/common/chartText');

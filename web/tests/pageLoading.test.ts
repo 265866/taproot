@@ -1,6 +1,8 @@
 /** A page's code: drawn at once when it is there, and with a placeholder while it is not. */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { join } from 'node:path';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 const realFetch = globalThis.fetch;
@@ -11,18 +13,24 @@ const { act, createElement } = await import('react');
 const { flushSync } = await import('react-dom');
 const { createRoot } = await import('react-dom/client');
 await import('@/i18n');
-const { MainRoutes } = await import('@/router/MainRoutes');
-const { loadPage, loadedPage } = await import('@/router/pageImports');
+// Another file may have opened these pages already, so this one has a memory of its own for them.
+const PAGES = join(import.meta.dir, '../src/router/pageImports.ts');
+const shared = { ...(await import('@/router/pageImports')) };
+const pages: typeof shared = await import('../src/router/pageImports.ts?own');
+mock.module(PAGES, () => pages);
+const { MainRoutes }: typeof import('@/router/MainRoutes') =
+  await import('../src/router/MainRoutes.tsx?own');
+const { loadPage, loadedPage } = pages;
 const { createApp } = await import('./helpers/withAppRouter');
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
+afterAll(async () => {
   globalThis.fetch = realFetch;
-  GlobalRegistrator.unregister();
+  mock.module(PAGES, () => shared);
+  await leaveDom();
 });
 
 /** What the page's heading says right after the first draw, and once its code has come. */

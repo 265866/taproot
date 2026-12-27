@@ -1,6 +1,7 @@
 /** Drives the Config page's search and its jump to a folded setting in a DOM (happy-dom). */
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -20,10 +21,7 @@ beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const mount = async (element: ReturnType<typeof createElement>) => {
   const container = document.createElement('div');

@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -28,10 +29,7 @@ afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
   useBackupRuns.setState(idle, true);
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 /** Replaces one API call. Each call waits until the test answers it. */
 function held(name: 'createBackup' | 'restoreBackup') {

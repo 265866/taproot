@@ -4,6 +4,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { TaprootSettings, TaprootSettingsUpdate } from '@/services/api/taproot';
 import { onDesktop } from './fixtures/accessDevices';
 import { settings as start } from './fixtures/settings';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -22,10 +23,7 @@ beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 async function mount() {
   let stored = structuredClone(start);

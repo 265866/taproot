@@ -1,6 +1,7 @@
 /** Drives the Usage page in a DOM (happy-dom), at a desktop's and a phone's width. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -18,10 +19,9 @@ beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
+afterAll(async () => {
   window.matchMedia = matchMedia;
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
+  await leaveDom();
 });
 
 /** A window whose width the test sets, for the one query the page asks. */

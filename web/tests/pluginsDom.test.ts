@@ -1,6 +1,7 @@
 /** Drives the Plugins page's delete question and a plugin's own page in a DOM (happy-dom). */
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({
   url: 'http://localhost/',
@@ -59,12 +60,7 @@ afterEach(() => {
   usePluginOperationStore.setState({ running: [], missed: [] });
   Object.assign(apiClient, real);
 });
-afterAll(() => {
-  // Other test files share these stores.
-  useAuthStore.setState(useAuthStore.getInitialState(), true);
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 /** The page beside the app's notices, which stay when the page is left. */

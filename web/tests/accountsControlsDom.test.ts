@@ -5,6 +5,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { join } from 'node:path';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 // The live quota card checks its class names as it loads, and bun reads a stylesheet as text.
 mock.module(
@@ -27,10 +28,7 @@ actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(async () => {
   await i18n.changeLanguage('en');
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 let unmount = () => {};
 afterEach(() => {

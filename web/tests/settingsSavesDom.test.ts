@@ -10,6 +10,7 @@ import type { Price, TaprootSettings, TaprootSettingsUpdate } from '@/services/a
 import { onDesktop } from './fixtures/accessDevices';
 import { settings as start } from './fixtures/settings';
 import { random } from './helpers/random';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -34,10 +35,9 @@ beforeAll(() => {
     removeEventListener: () => {},
   })) as never;
 });
-afterAll(() => {
+afterAll(async () => {
   window.matchMedia = matchMedia;
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
+  await leaveDom();
 });
 
 interface Pending<Body> {

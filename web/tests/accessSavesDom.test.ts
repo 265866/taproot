@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { AddressGrant, DeviceGrant } from '@/services/api/taproot';
 import { danaRequest, data } from './fixtures/accessDevices';
+import { leaveDom } from './helpers/leaveDom';
 
 const NativeResponse = Response;
 GlobalRegistrator.register({ url: 'http://localhost/' });
@@ -41,11 +42,10 @@ beforeAll(() => {
     spies.push(spyOn(taprootApi, name).mockImplementation(client[name] as never));
   }
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
+afterAll(async () => {
   globalThis.fetch = domFetch;
   spies.forEach((spy) => spy.mockRestore());
-  GlobalRegistrator.unregister();
+  await leaveDom();
 });
 
 const [DESK, WORK, CI] = ['nDESKCNTRL', 'nWORKCNTRL', 'nCICNTRL'];

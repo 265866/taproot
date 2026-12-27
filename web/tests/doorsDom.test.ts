@@ -1,6 +1,7 @@
 /** Works the two forms in front of the dashboard: the setup code, and asking for access. */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -17,10 +18,7 @@ beforeAll(() => {
 });
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 /** The gate as this device meets it, on a server that answers when it is told to. */
 async function open(claimable: boolean) {

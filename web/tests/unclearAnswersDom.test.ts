@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -26,10 +27,7 @@ afterEach(() => {
   useAuthStore.setState(auth, true);
   useConfigStore.setState(config, true);
 });
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 async function mount(page: ReactNode, path: string) {
   useAuthStore.setState({ connectionStatus: 'connected', serverVersion: '1.0.0' });

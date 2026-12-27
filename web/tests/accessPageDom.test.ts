@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { AccessDevices, TaprootSettingsUpdate } from '@/services/api/taproot';
 import { danaRequest, data, onDesktop } from './fixtures/accessDevices';
+import { leaveDom } from './helpers/leaveDom';
 
 const NativeResponse = Response;
 GlobalRegistrator.register({ url: 'http://localhost/' });
@@ -22,10 +23,7 @@ beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 });
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
-afterAll(() => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 type AccessUpdate = NonNullable<TaprootSettingsUpdate['access']>;
 

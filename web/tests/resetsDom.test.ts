@@ -6,6 +6,7 @@
  */
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { leaveDom } from './helpers/leaveDom';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -28,10 +29,7 @@ actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => {
   act(() => useNotificationStore.getState().hideConfirmation());
 });
-afterAll(async () => {
-  delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
-  await GlobalRegistrator.unregister();
-});
+afterAll(leaveDom);
 
 const offOverview = normalizeResetsOverview({
   settings: {
