@@ -130,7 +130,8 @@ export function windowSummary(
 /**
  * The API client fills in what an answer leaves out, so an empty one reads as a server without
  * accounts, alerts or requests. The server puts a time on each of these answers and at least one
- * bar in every summary; without them the last good data stays.
+ * bar in every summary; without them the last good data stays. An answer that has its time but not
+ * its list cannot be told apart from one with an empty list here.
  */
 const isDated = ({ at }: { at: string }) => at !== '';
 const hasBars = ({ buckets }: RequestSummary) =>
