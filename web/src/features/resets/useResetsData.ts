@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { orLost } from '@/features/authFiles/answers';
 import { useVisit } from '@/features/authFiles/hooks/useVisit';
 import { outcomeFromError, REFRESH_CANCELLED } from '@/hooks/useHeaderRefresh';
 import type {
@@ -29,9 +30,21 @@ function isSameReset(shown: ResetsOverview | null, now: ResetsOverview, update: 
     asked.email === account.email &&
     asked.label === account.label &&
     before !== undefined &&
-    before.kind === after?.kind
+    before.kind === after?.kind &&
+    // Somebody else may have chosen for this reset too.
+    JSON.stringify(before.choice) === JSON.stringify(after?.choice)
   );
 }
+
+/** Whether a setting that `update` replaces is another one than the page shows. */
+const isOutdated = (
+  shown: ResetSettings,
+  now: ResetSettings,
+  update: ResetSettingsUpdate
+): boolean =>
+  (Object.keys(update) as (keyof ResetSettingsUpdate)[]).some(
+    (field) => now[field] !== shown[field] && now[field] !== update[field]
+  );
 
 /** Whether the settings the server sent back hold what was sent. It always sends all of them. */
 function holdsUpdate(settings: ResetSettings, update: ResetSettingsUpdate): boolean {
@@ -155,9 +168,14 @@ export function useResetsData(api: ResetsApi = taprootApi) {
 
   const saveSettings = useCallback(
     async (update: ResetSettingsUpdate): Promise<ResetSettings> => {
-      const settings = await api.putResetSettings(update);
+      const now = complete(await api.resets());
+      if (data && isOutdated(data.settings, now.settings, update)) {
+        accept(now);
+        throw new Error(t('taproot_settings.changed_meanwhile'));
+      }
+      const settings = await orLost(api.putResetSettings(update));
       loadSeq.current += 1;
-      if (!holdsUpdate(settings, update)) {
+      if (!settings || !holdsUpdate(settings, update)) {
         void load();
         throw new Error(unconfirmed);
       }
@@ -165,7 +183,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
       void load();
       return settings;
     },
-    [api, load, unconfirmed]
+    [accept, api, complete, data, load, t, unconfirmed]
   );
 
   /** Saves the choices of one card, one after the other, and reads the overview once at the end. */
@@ -185,8 +203,8 @@ export function useResetsData(api: ResetsApi = taprootApi) {
             sent = false;
             throw new Error(t('resets.account_changed'));
           }
-          const choice = await api.putResetChoice(update);
           sent = true;
+          const choice = await orLost(api.putResetChoice(update));
           loadSeq.current += 1;
           if (!holdsChoice(choice, update)) throw new Error(unconfirmed);
           setData(

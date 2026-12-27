@@ -56,13 +56,17 @@ const overview = {
 async function open(put: (update: object) => unknown) {
   useAuthStore.setState({ connectionStatus: 'connected' });
   let server: object = overview;
+  let isGone = false;
   const sent: object[] = [];
   const send = async (update: object) => {
     sent.push(update);
     return put(update);
   };
   const api = {
-    resets: async () => normalizeResetsOverview(server),
+    resets: async () => {
+      if (isGone) throw new Error('server gone');
+      return normalizeResetsOverview(server);
+    },
     refreshResets: async () => normalizeResetsOverview(await send({ refresh: true })),
     putResetSettings: async (update: ResetSettingsUpdate) =>
       normalizeResetSettings(await send(update)),
@@ -98,7 +102,17 @@ async function open(put: (update: object) => unknown) {
     )
   );
   await page.settle();
-  return { sent, set: (settings: object) => (server = { ...overview, settings }) };
+  return {
+    sent,
+    set: (settings: object) => (server = { ...overview, settings }),
+    fail: () => (isGone = true),
+    /** Somebody else chooses for the one reset there is. */
+    choose: (choice: object) => {
+      const next = structuredClone(overview);
+      next.providers[0].accounts[0].grants[0].choice = choice as never;
+      server = next;
+    },
+  };
 }
 const mode = () =>
   [...document.querySelectorAll('[role="radio"][aria-checked="true"]')].map((el) => el.textContent);
@@ -174,6 +188,43 @@ describe('the backstop and the other settings', () => {
     expect(sent).toEqual([{ marginMinutes: 94 }, { marginMinutes: 97 }]);
   });
 
+  test('a setting that somebody else changed is shown before it is replaced', async () => {
+    const { sent, set } = await open((update) => ({
+      settings: { ...OFF, leadMinutes: 9, ...update },
+    }));
+    await type(field(/margin|before/i), '94');
+    // Another setting is not this one's business, and is not put back either.
+    set({ ...OFF, marginMinutes: 33, leadMinutes: 9 });
+    await press(button(/^Save/));
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('nothing was saved');
+    expect(document.body.textContent).toMatch(/Saving replaces what they saved: [^:]*: 33\./);
+    expect(field(/margin|before/i).value).toBe('94');
+    await press(button(/^Save/));
+    expect(sent).toEqual([{ marginMinutes: 94 }]);
+    expect(document.body.textContent).not.toContain('Saving replaces');
+  });
+
+  test('is not sent when the settings cannot be read first', async () => {
+    const { sent, fail } = await open(() => ({ settings: OFF }));
+    await type(field(/margin|before/i), '94');
+    fail();
+    await press(button(/^Save/));
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('server gone');
+  });
+
+  test('without an answer is not known, for a setting and for a choice', async () => {
+    const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+    await open(lost);
+    await type(field(/margin|before/i), '94');
+    await press(button(/^Save/));
+    expect(document.body.textContent).toContain('did not confirm');
+    await press(page.find('[role="radio"]', 'Hold'));
+    expect(toasts()).toContain('did not confirm');
+    expect(document.body.textContent).not.toContain('Failed to fetch');
+  });
+
   test('a share of a week that no binary number holds exactly is still confirmed', async () => {
     const { set } = await open((update) => {
       const settings = { ...OFF, ...update };
@@ -187,6 +238,18 @@ describe('the backstop and the other settings', () => {
 });
 
 describe("a reset's choice", () => {
+  test('is not sent over the choice of somebody else', async () => {
+    const { sent, choose } = await open(() => ({
+      choice: { mode: 'hold', until: null, default: false },
+    }));
+    choose({ mode: 'use_when_out', until: null, default: false });
+    await hold();
+    expect(sent).toEqual([]);
+    expect(toasts()).toContain('changed in the meantime');
+    await hold();
+    expect(sent).toHaveLength(1);
+  });
+
   const hold = () => press(page.find('[role="radio"]', 'Hold'));
   for (const [what, body] of [
     ['an empty body', ''],
