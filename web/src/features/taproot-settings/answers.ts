@@ -7,12 +7,7 @@ import type { TaprootSettings } from '@/services/api/taproot';
  */
 export class UnclearAnswer extends Error {
   constructor(t: TFunction) {
-    super(
-      t('common.answer_unclear', {
-        defaultValue:
-          'The answer did not say what changed. Check what is saved now before trying again.',
-      })
-    );
+    super(t('common.answer_unclear'));
     this.name = 'UnclearAnswer';
   }
 }

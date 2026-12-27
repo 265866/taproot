@@ -67,8 +67,6 @@
   "plugin_store": {
     "title": "Plugin Store",
     "description": "Browse the plugin registry, then install or update plugins for the current backend.",
-    "description_show_more": "Show more",
-    "description_show_less": "Show less",
     "source_name": "Source: {{source}}",
     "cli_proxy_api_source": "CLIProxyAPI source",
     "refresh": "Refresh",

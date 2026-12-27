@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import i18n from '@/i18n';
 import { mergeLocaleModules } from '@/i18n/merge';
 import { en } from '@/i18n/resources';
+import { readSource, sourceFiles } from './helpers/styles';
 
 describe('per-feature English catalogs', () => {
   test('merges every file under locales/en into one resource', async () => {
@@ -19,6 +20,19 @@ describe('per-feature English catalogs', () => {
     expect(i18n.t('nav.accounts')).toBe('Accounts');
     expect(i18n.t('taproot_usage.title')).toBe('Usage');
     expect(i18n.t('auth_files.alias_editor.add_model')).toBe('Add model');
+  });
+
+  test('has every key that the code names in full without a text of its own', () => {
+    const missing = [...sourceFiles('.tsx'), ...sourceFiles('.ts')].flatMap((path) =>
+      [
+        ...readSource(path).matchAll(
+          /\bt\(\s*'([a-z][\w-]*(?:\.[\w-]+)+)'\s*(\)|,)(?!\s*(?:'|\{\s*defaultValue))/g
+        ),
+      ]
+        .map(([, key]) => key)
+        .filter((key) => !i18n.exists(key) && !i18n.exists(key, { count: 2 }))
+    );
+    expect([...new Set(missing)]).toEqual([]);
   });
 
   test('two files claiming one top-level key fail loudly', () => {

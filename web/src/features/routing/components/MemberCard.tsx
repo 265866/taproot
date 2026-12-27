@@ -101,24 +101,20 @@ export function MemberCard({
     member.locked ? t('routing.locked') : '',
   ].filter(Boolean);
   const tooltip = [name, ...facts].join('\n');
-  const lockedReason = member.locked ? t('routing.locked_short', 'Cannot move') : undefined;
+  const lockedReason = member.locked ? t('routing.locked_short') : undefined;
 
   const actions: MenuEntry[] = [
     ...facts.map((fact, index) => ({ kind: 'note' as const, id: `fact-${index}`, content: fact })),
     {
       id: 'up',
       label: t('routing.move_up'),
-      disabledReason:
-        lockedReason ??
-        (canMoveUp ? undefined : t('routing.already_first', 'Already alone in the first tier')),
+      disabledReason: lockedReason ?? (canMoveUp ? undefined : t('routing.already_first')),
       onSelect: () => onStep(member.key, 'up'),
     },
     {
       id: 'down',
       label: t('routing.move_down'),
-      disabledReason:
-        lockedReason ??
-        (canMoveDown ? undefined : t('routing.already_last', 'Already alone in the last tier')),
+      disabledReason: lockedReason ?? (canMoveDown ? undefined : t('routing.already_last')),
       onSelect: () => onStep(member.key, 'down'),
     },
     ...(member.weights.length > 0
@@ -126,7 +122,7 @@ export function MemberCard({
           {
             id: 'weight',
             label: t('routing.edit_weight'),
-            disabledReason: lockedReason && t('routing.weight_locked', 'No file to store a weight'),
+            disabledReason: lockedReason && t('routing.weight_locked'),
             onSelect: () => onEditWeights(member.key),
           },
         ]

@@ -7,7 +7,6 @@
     "not_loaded": "Not loaded",
     "retry": "Retry",
     "stale": "Stale",
-    "stale_hint": "Showing the last data that loaded",
     "loading": "Loading",
     "severity": {
       "blocking": "Blocking",

@@ -72,9 +72,7 @@
     "max_retry_credentials": "Credentials per round",
     "max_retry_credentials_desc": "Most credentials tried per round; 0 tries all.",
     "unlimited": "Unlimited",
-    "dirty_region": "Unsaved routing changes",
     "dirty_count": "Unsaved changes: {{count}}",
-    "discard": "Discard",
     "save": "Save",
     "review_title": "Save routing changes",
     "review_hint": "OAuth credentials are written one by one; everything else goes to the configuration in one write.",
@@ -94,6 +92,10 @@
     "unsaved_cancel": "Stay",
     "duration_seconds": "{{count}}s",
     "duration_minutes": "{{count}}m",
-    "duration_hours": "{{count}}h"
+    "duration_hours": "{{count}}h",
+    "already_first": "Already alone in the first tier",
+    "already_last": "Already alone in the last tier",
+    "locked_short": "Cannot move",
+    "weight_locked": "No file to store a weight"
   }
 }

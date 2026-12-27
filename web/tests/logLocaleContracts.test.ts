@@ -17,7 +17,6 @@ const keys = [
   'copy_line',
   'download_cached',
   'clear_application_confirm',
-  'clear_search',
   'reading_enabled',
   'filter_load_more',
 ] as const;

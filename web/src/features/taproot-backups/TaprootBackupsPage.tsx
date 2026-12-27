@@ -473,7 +473,6 @@ function RestoreBanner({
     >
       <p>
         {t('taproot_backups.restored_from', {
-          defaultValue: 'From the backup of {{when}}:',
           when: formatCreatedAt(backup.createdAt),
         })}{' '}
         <CodeText>{backup.id}</CodeText>

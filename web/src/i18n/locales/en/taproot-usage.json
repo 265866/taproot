@@ -162,8 +162,6 @@
       "latency": "Latency",
       "ttft": "TTFT",
       "cost": "Cost",
-      "newer": "Newer",
-      "older": "Older",
       "page": "Page {{page}}",
       "empty": "No requests match.",
       "open_detail": "Open request {{id}}",

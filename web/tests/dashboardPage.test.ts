@@ -80,6 +80,21 @@ const render = (
 
 const count = (html: string, text: string) => html.split(text).length - 1;
 
+test('no state shows the key of a text instead of the text', () => {
+  const nothing = { data: null, error: null };
+  const pages = [
+    render(reads()),
+    render(reads({ anyRequest: { data: false, error: null } })),
+    render(reads({ status: nothing, pools: nothing }), { attention: nothing }),
+    ...(['1h', '7d', '30d'] as const).map((timeWindow) => render(reads(), { timeWindow })),
+  ];
+  for (const html of pages) {
+    const words = html.replace(/<[^>]*>/g, ' ');
+    expect(words.match(/\b(dashboard|common|console|pergola)\.[a-z][\w.]*/g)).toBeNull();
+  }
+  expect(pages[0]).toContain('problems show up here');
+});
+
 describe('the verdict', () => {
   const headings = (html: string) => [...html.matchAll(/<h1[^>]*>(.*?)<\/h1>/g)].map((m) => m[1]);
 

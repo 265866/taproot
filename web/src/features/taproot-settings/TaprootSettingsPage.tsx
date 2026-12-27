@@ -93,7 +93,7 @@ export function TaprootSettingsPage() {
       ]);
       if (!isCurrent()) return REFRESH_CANCELLED;
       if (!isSettings(next)) {
-        throw new Error(t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' }));
+        throw new Error(t('common.answer_unreadable'));
       }
       setSettings(next);
       setMe(who);
