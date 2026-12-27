@@ -4,6 +4,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { AccessDevices, TaprootSettingsUpdate } from '@/services/api/taproot';
 import { danaRequest, data, onDesktop } from './fixtures/accessDevices';
 
+const NativeResponse = Response;
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
 const { act, createElement } = await import('react');
@@ -35,6 +36,8 @@ function serve(start: AccessDevices) {
   const sent: AccessUpdate[] = [];
   /** Holds the next save's answer, after the server took it. */
   let hold: Promise<void> | null = null;
+  /** Changes the next save's answer. */
+  let spoil: ((answer: { version?: string }) => void) | null = null;
   const change = (patch: (lists: AccessDevices) => void) => {
     lists = structuredClone(lists);
     patch(lists);
@@ -70,7 +73,9 @@ function serve(start: AccessDevices) {
       }
       if (update.addresses) next.addresses = update.addresses;
     });
-    const answer = { access: access() };
+    const answer: { access: Partial<ReturnType<typeof access>> } = { access: access() };
+    spoil?.(answer.access);
+    spoil = null;
     await hold;
     return answer;
   };
@@ -82,7 +87,10 @@ function serve(start: AccessDevices) {
     return name === 'allow' ? { allowed: true } : { dismissed: true };
   };
   const spies = [
-    spyOn(taprootApi, 'accessDevices').mockImplementation(async () => structuredClone(lists)),
+    // The page reads the lists as they come, to see whether they are whole.
+    spyOn(globalThis, 'fetch').mockImplementation(
+      (async () => new NativeResponse(JSON.stringify(lists))) as never
+    ),
     spyOn(taprootApi, 'me').mockResolvedValue(onDesktop),
     spyOn(taprootApi, 'putSettings').mockImplementation(put as never),
     spyOn(taprootApi, 'allowRequest').mockImplementation(close('allow') as never),
@@ -98,6 +106,7 @@ function serve(start: AccessDevices) {
     sent,
     has,
     change,
+    spoilNextAnswer: (run: NonNullable<typeof spoil>) => (spoil = run),
     holdAnswers: () => {
       let release = () => {};
       hold = new Promise((resolve) => (release = resolve));
@@ -205,4 +214,39 @@ test('a permission turned on for a device that changed meanwhile asks in its row
   await press('Turn on Admin: bob-laptop');
   await press('Save');
   expect(server.has('nBOBCNTRL')).toEqual({ proxy: false, admin: true });
+});
+
+test('a save whose answer lacks the version is no success, and nothing is saved over it', async () => {
+  const server = serve(data);
+  await mount();
+  await press('Proxy for alice-work-laptop');
+  server.spoilNextAnswer((answer) => {
+    delete answer.version;
+    // The other person takes it back, and then the lists cannot be read.
+    server.change((lists) => {
+      lists.devices.find((d) => d.id === 'nWORKCNTRL')!.proxy = false;
+    });
+    spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch') as never);
+  });
+  const text = () => document.body.textContent!;
+  // Notices of the tests before may still be there.
+  const successes = () => text().split('Access saved').length;
+  const before = successes();
+  await press('Save');
+  expect(text()).toContain('did not say what changed');
+  expect(text()).toContain('Could not load the device list: Failed to fetch');
+  expect(successes()).toBe(before);
+  await press('Proxy for bob-laptop');
+  expect(named('Save')[0].getAttribute('aria-disabled')).toBe('true');
+  expect(text()).toContain('nothing more can be saved until the lists were read');
+  await press('Save');
+  expect(server.sent).toHaveLength(1);
+  // A whole read shows how it is, and only what is asked for now is saved.
+  await refresh();
+  expect(isOn('Proxy for alice-work-laptop')).toBe(false);
+  await press('Save');
+  expect(server.sent).toHaveLength(2);
+  expect(server.sent[1].version).toBeDefined();
+  expect(server.has('nBOBCNTRL').proxy).toBe(false);
+  expect(server.has('nWORKCNTRL').proxy).toBe(false);
 });

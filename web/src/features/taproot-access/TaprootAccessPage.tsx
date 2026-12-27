@@ -97,12 +97,14 @@ import {
   type Permissions,
   type SwitchLock,
 } from './model/accessModel';
+import { checkedMe, isWhole, readAccess } from './readAccess';
 import {
   afterEdit,
   afterFailedSave,
   afterRead,
   afterSave,
   duringSave,
+  isStored,
   shownLists,
   type AccessState,
   type SaveFailure,
@@ -140,23 +142,27 @@ export function TaprootAccessPage() {
   const left = useLeftPage();
 
   /** Reads the lists under the edits, which stay as they are. */
-  const load = useCallback(async (keepError = false) => {
-    const seq = ++loadSeq.current;
-    try {
-      const [data, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
-      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-      setLoaded((current) => afterRead(current, data));
-      setMe(who);
-      setNow(Date.now());
-      setLoadError('');
-      if (!keepError) setSaveError('');
-      return REFRESH_OK;
-    } catch (err: unknown) {
-      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-      setLoadError(getErrorMessage(err));
-      return refreshFailed(err);
-    }
-  }, []);
+  const load = useCallback(
+    async (keepError = false) => {
+      const seq = ++loadSeq.current;
+      try {
+        const [data, me] = await Promise.all([readAccess(t), taprootApi.me()]);
+        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        const who = checkedMe(me, t);
+        setLoaded((current) => afterRead(current, data));
+        setMe(who);
+        setNow(Date.now());
+        setLoadError('');
+        if (!keepError) setSaveError('');
+        return REFRESH_OK;
+      } catch (err: unknown) {
+        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        setLoadError(getErrorMessage(err));
+        return refreshFailed(err);
+      }
+    },
+    [t]
+  );
   useEffect(() => {
     void load();
   }, [load]);
@@ -185,18 +191,21 @@ export function TaprootAccessPage() {
     },
   });
 
-  /** Sends an access section. The answer has to carry the saved lists. */
+  const staleReason = t('taproot_access.stale', {
+    defaultValue:
+      'It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them.',
+  });
+
+  /** Sends an access section. The answer has to carry the lists it stored, and their version. */
   const put = async (access: NonNullable<TaprootSettingsUpdate['access']>) => {
     const saved = await taprootApi.putSettings({ access });
     const lists = saved?.access;
-    if (!Array.isArray(lists?.devices) || !Array.isArray(lists.addresses)) {
-      throw new UnclearAnswer(t);
-    }
+    if (!isWhole(lists) || !isStored(lists, access)) throw new UnclearAnswer(t);
     return lists;
   };
 
   const save = async () => {
-    if (!loaded || loaded.sent) return;
+    if (!loaded || loaded.sent || loaded.stale) return;
     const result = accessUpdate(loaded.data, loaded.draft, me);
     if (!result.ok) {
       setSaveError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
@@ -232,6 +241,7 @@ export function TaprootAccessPage() {
   /** Saves one request's grant; returns the message to show in its form, or null. */
   const allow = async (request: AccessRequest, form: AllowForm): Promise<string | null> => {
     if (!data) return null;
+    if (loaded.stale) return staleReason;
     const result = allowUpdate(data, request, form);
     if (!result.ok) {
       return t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' });
@@ -245,7 +255,10 @@ export function TaprootAccessPage() {
     switch (outcome.kind) {
       case 'save_failed': {
         const message = getErrorMessage(outcome.error);
-        if (outcome.error instanceof UnclearAnswer) await reload();
+        if (saveFailure(outcome.error) === 'unclear') {
+          setLoaded((current) => current && { ...current, stale: true });
+          await reload();
+        }
         if (left.current) showNotification(message, 'error');
         return message;
       }
@@ -311,6 +324,7 @@ export function TaprootAccessPage() {
           query={query}
           now={now}
           saving={loaded.sent !== null}
+          blocked={loaded.stale ? staleReason : undefined}
           sending={sending}
           saveError={saveError}
           onSave={() => void save()}
@@ -337,6 +351,8 @@ export interface AccessViewProps {
   saving: boolean;
   /** How many changes a running save took. They are in `data` already, and not in the draft. */
   sending?: number;
+  /** Why nothing can be saved now. */
+  blocked?: string;
   saveError: string;
   onSave: () => void;
   onReset: () => void;
@@ -383,6 +399,7 @@ export function AccessView({
   now,
   saving,
   sending = 0,
+  blocked,
   saveError,
   onSave,
   onReset,
@@ -521,7 +538,7 @@ export function AccessView({
                 request={request}
                 device={data.devices.find((d) => d.id === request.nodeId)}
                 now={now}
-                disabled={!data.enabled}
+                disabled={!data.enabled || blocked !== undefined}
                 onAllow={onAllow}
                 onDeny={onDeny}
                 focused={request.nodeId === focusNodeId}
@@ -566,7 +583,7 @@ export function AccessView({
         onSave={onSave}
         onDiscard={onReset}
         busy={saving}
-        disabledReason={data.enabled ? undefined : t('taproot_access.disabled')}
+        disabledReason={data.enabled ? blocked : t('taproot_access.disabled')}
         error={saveError ? mask(saveError) : undefined}
       />
     </>

@@ -21,6 +21,11 @@ export interface AccessState {
   draft: AccessDraft;
   /** The edits a running save took. */
   sent: AccessDraft | null;
+  /**
+   * A write ended without a clear answer, or was refused because the lists changed. `data` is what
+   * was read before it, and nothing is saved over it until the lists were read again.
+   */
+  stale: boolean;
 }
 
 /** Splits a draft into what a save sends and what waits for a decision. */
@@ -133,7 +138,7 @@ function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): Access
 }
 
 /** What the answer of a save says is stored. */
-interface SavedAccess {
+export interface SavedAccess {
   version: string;
   devices: DeviceGrant[];
   addresses: AddressGrant[];
@@ -161,6 +166,20 @@ function withSaved(data: AccessDevices, access: SavedAccess): AccessDevices {
   };
 }
 
+const contents = (devices: readonly DeviceGrant[], addresses: readonly AddressGrant[]) =>
+  JSON.stringify([
+    devices.map(({ id, proxy, admin }) => `${id} ${proxy} ${admin}`).sort(),
+    addresses.map(({ cidr }) => canonicalText(cidr)).sort(),
+  ]);
+
+/** Whether the lists an answer says are stored are those that were sent. */
+export const isStored = (
+  saved: SavedAccess,
+  sent: { devices?: DeviceGrant[]; addresses?: AddressGrant[] }
+) =>
+  contents(saved.devices, saved.addresses) ===
+  contents(sent.devices ?? saved.devices, sent.addresses ?? saved.addresses);
+
 /** The lists as the page shows them, without the draft: a save that runs counts as done. */
 export const shownLists = ({ data, sent }: AccessState) => (sent ? withSent(data, sent) : data);
 
@@ -184,7 +203,7 @@ export function afterRead(state: AccessState | null, data: AccessDevices): Acces
       ),
     };
   }
-  return settled({ data, draft: state?.draft ?? draftFrom(), sent });
+  return settled({ data, draft: state?.draft ?? draftFrom(), sent, stale: false });
 }
 
 /** The state after an edit. */
@@ -209,12 +228,12 @@ export function afterEdit(
 /** The state while a save of the edits runs. Those that wait for a decision stay behind. */
 export function duringSave(state: AccessState): AccessState {
   const { sent, rest } = takeStanding(state.data, state.draft);
-  return { data: state.data, draft: rest, sent };
+  return { ...state, draft: rest, sent };
 }
 
 /** The state once a save was answered with the lists it stored. */
 export const afterSave = (state: AccessState, saved: SavedAccess): AccessState =>
-  settled({ data: withSaved(state.data, saved), draft: state.draft, sent: null });
+  settled({ ...state, data: withSaved(state.data, saved), sent: null });
 
 /** How a save failed. `outdated` and `unclear` need the lists read again before anything else. */
 export type SaveFailure = 'refused' | 'outdated' | 'unclear';
@@ -225,5 +244,10 @@ export function afterFailedSave(state: AccessState, failure: SaveFailure): Acces
   const draft = putBack(state.sent, state.draft, failure === 'unclear');
   // The lists that are read next say which edits are done, not the ones the page still shows.
   const compare = failure === 'refused' ? reconcile : withQuestions;
-  return { data: state.data, draft: compare(state.data, draft), sent: null };
+  return {
+    data: state.data,
+    draft: compare(state.data, draft),
+    sent: null,
+    stale: failure !== 'refused',
+  };
 }
