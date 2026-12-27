@@ -1,15 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Callout,
-  Dialog,
-  FormField,
-  KeyValue,
-  KeyValueRow,
-  LinkButton,
-  TextField,
-} from 'pergola';
+import { Button, Callout, FormField, KeyValue, KeyValueRow, LinkButton, TextField } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { useAuthStore } from '@/stores';
 import type { PluginStoreEntry } from '@/types';
 import {

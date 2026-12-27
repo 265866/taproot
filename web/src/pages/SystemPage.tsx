@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Callout,
-  Dialog,
   EmptyState,
   ErrorState,
   List,
@@ -16,6 +15,7 @@ import {
   StatusLabel,
   Switch,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { IconBookOpen, IconCode, IconGithub } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import {

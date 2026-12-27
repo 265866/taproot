@@ -94,18 +94,23 @@ const isUrgent = (tone: Tone) => tone === "danger" || tone === "warning";
 
 /**
  * What a phone's menu button says of the links behind it: every count and alert, and each dot that tells of
- * something wrong.
+ * something wrong. A link that says none of these stands for the links under it. One that does has often added
+ * theirs up already.
  */
 export function sumBadges(nav: Nav): BadgeSum {
   let count = 0;
   const tones: Tone[] = [];
   const words: string[] = [];
-  for (const { badge } of toGroups(nav).flatMap(({ items }) => items)) {
-    if (!badge) continue;
-    const tone = badge.tone ?? (badge.kind === "alert" ? "danger" : "neutral");
-    let own = badge.kind === "dot" && !isUrgent(tone) ? 0 : 1;
-    if (badge.kind === "count") own = Number.parseInt(String(badge.count), 10) || 0;
-    if (own === 0) continue;
+  const links = toGroups(nav).flatMap(({ items }) => items);
+  // It grows on the way.
+  for (const { badge, items } of links) {
+    const tone = badge?.tone ?? (badge?.kind === "alert" ? "danger" : "neutral");
+    let own = !badge || (badge.kind === "dot" && !isUrgent(tone)) ? 0 : 1;
+    if (badge?.kind === "count") own = Number.parseInt(String(badge.count), 10) || 0;
+    if (!badge || own === 0) {
+      if (items) links.push(...items);
+      continue;
+    }
     count += own;
     tones.push(tone);
     words.push(badge.label);

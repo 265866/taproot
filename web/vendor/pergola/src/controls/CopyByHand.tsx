@@ -6,20 +6,15 @@ import { DialogFrame } from "./DialogFrame";
 export interface CopyByHandProps {
   /** What is copied, for the title. */
   name: string;
-  value: string;
+  /** An object, because React may hold on to what it drew last. Emptied, it holds no password or key. */
+  kept: { text: string };
   open: boolean;
   onClose: () => void;
   onClosed: () => void;
 }
 
 /** Shows a value that the browser refuses to copy, selected. Only fetched once that happens. */
-export function CopyByHand({
-  name,
-  value,
-  open,
-  onClose,
-  onClosed,
-}: CopyByHandProps): ReactElement {
+export function CopyByHand({ name, kept, open, onClose, onClosed }: CopyByHandProps): ReactElement {
   const labels = useLabels();
   const text = useText();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -39,7 +34,7 @@ export function CopyByHand({
         ref={field}
         readOnly
         rows={3}
-        value={value}
+        value={kept.text}
         aria-label={text(name)}
         onFocus={(event) => event.currentTarget.select()}
       />

@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactElement, useState } from "react";
+import { type ComponentType, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import { loadCopyByHand, useCopyAhead } from "#late/copy";
 import {
   type CopySource,
@@ -84,19 +84,24 @@ export function CopyControl({
   const text = useText();
   const [times, setTimes] = useState(0);
   const [byHand, setByHand] = useState<{
-    text: string;
+    kept: { text: string };
     turn: number;
     Shown: ComponentType<CopyByHandProps>;
   } | null>(null);
   const [open, setOpen] = useState(false);
   const { turn, now } = useTurn(value);
+  const isAllowed = disabledReason === undefined;
+  const allowed = useRef(isAllowed);
+  useLayoutEffect(() => {
+    allowed.current = isAllowed;
+  });
   useCopyAhead();
   const copied = clipboard.state === "copied";
   const name = label ?? labels.copy;
   const iconSize = size === "sm" ? 13 : 14;
   const icon = copied ? <IconCheck size={iconSize} /> : <IconCopy size={iconSize} />;
 
-  const hasWords = showLabel || disabledReason !== undefined;
+  const hasWords = showLabel || !isAllowed;
 
   const copy = async () => {
     const source = typeof value === "function" ? once(value) : value;
@@ -116,10 +121,10 @@ export function CopyControl({
       return;
     }
     try {
-      const text = await (typeof source === "function" ? source() : source);
-      const Shown = await loadCopyByHand();
-      if (isOver()) return;
-      setByHand({ text, turn, Shown });
+      const kept = { text: await (typeof source === "function" ? source() : source) };
+      const Shown = await loadCopyByHand(kept);
+      if (isOver() || !allowed.current) return;
+      setByHand({ kept, turn, Shown });
       setOpen(true);
     } catch {
       // There is no value to show either, or nothing to show it in. The state "failed" is all there is to say.
@@ -129,7 +134,8 @@ export function CopyControl({
   return (
     <span
       className="pg-copy"
-      data-quiet={quiet || undefined}
+      // What it says of a failure is in here too, and would fade with it.
+      data-quiet={(quiet && byHand === null) || undefined}
       data-icon={hasWords ? undefined : ""}
       data-state={clipboard.state}
     >
@@ -149,10 +155,13 @@ export function CopyControl({
       {byHand === null ? null : (
         <byHand.Shown
           name={name}
-          value={byHand.text}
-          open={open && byHand.turn === turn}
+          kept={byHand.kept}
+          open={open && byHand.turn === turn && isAllowed}
           onClose={() => setOpen(false)}
-          onClosed={() => setByHand(null)}
+          onClosed={() => {
+            byHand.kept.text = "";
+            setByHand(null);
+          }}
         />
       )}
     </span>

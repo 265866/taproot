@@ -11,6 +11,7 @@ export interface OpenPopup {
 
 interface Layer {
   id: symbol;
+  /** Null for the phone's menu, and for what an app marks as open by itself. */
   popup: OpenPopup | null;
 }
 
@@ -47,13 +48,14 @@ export function useIsLayerOpen(watch = true): boolean {
   );
 }
 
-/** Whether one of them is a dialog. */
-export const useIsDialogOpen = (): boolean =>
-  useSyncExternalStore(
-    subscribe,
-    () => open.some(({ popup }) => popup?.isDialog),
-    () => false,
-  );
+const cover = () => {
+  if (open.some(({ popup }) => popup === null)) return "all";
+  return open.some(({ popup }) => popup?.isDialog) ? "dialog" : undefined;
+};
+
+/** What of the page is covered. Only a dialog of the library leaves room for a toast, so with any other it is all. */
+export const useCover = (): "all" | "dialog" | undefined =>
+  useSyncExternalStore(subscribe, cover, () => undefined);
 
 /** The popups that are open, newest last. */
 export const openPopups = (): OpenPopup[] => open.flatMap(({ popup }) => popup ?? []);
@@ -81,6 +83,9 @@ function enter(id: symbol, popup: OpenPopup | null): () => void {
 /**
  * Registers a layer while `isOpen` is true. `isTop()` says whether it is the newest one, which is
  * the only one Escape should close.
+ *
+ * Call it for each dialog that is not the library's, a `<dialog>` too. Shortcuts then rest while it is open, and toasts
+ * wait until it closes. The library does not look for such dialogs by itself.
  */
 export function useLayer(isOpen: boolean): { isTop: () => boolean } {
   const layer = useRef<{ id: symbol; isTop: () => boolean } | null>(null);

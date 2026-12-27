@@ -2,13 +2,13 @@ import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from 'rea
 import { useTranslation } from 'react-i18next';
 import {
   Button,
-  Dialog,
   IconButton,
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   SegmentedControl,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import type { ChartView } from '@/features/taproot-quota/model/chart';
 import {
   BURN_WINDOWS_HOURS,

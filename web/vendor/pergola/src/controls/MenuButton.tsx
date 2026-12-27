@@ -38,7 +38,12 @@ export function MenuButton({
   onOpenChange,
   defaultOpen = false,
   draw,
-}: MenuProps & { draw: DrawMenu }): ReactElement {
+  isHere = true,
+}: MenuProps & {
+  draw: DrawMenu;
+  /** False while `draw` draws something else than the menu, because that has not come yet. */
+  isHere?: boolean | undefined;
+}): ReactElement {
   const [own, setOwn] = useState(defaultOpen);
   const open = given ?? own;
   const [by, setBy] = useState<OpenedBy>("pointer");
@@ -72,8 +77,8 @@ export function MenuButton({
       {cloneElement(button, {
         ref: setOpener,
         "aria-haspopup": "menu",
-        "aria-expanded": open,
-        "aria-controls": open ? id : undefined,
+        "aria-expanded": open && isHere,
+        "aria-controls": open && isHere ? id : undefined,
         onMouseDown(event) {
           onMouseDown?.(event);
           press.onMouseDown(event);

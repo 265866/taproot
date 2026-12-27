@@ -58,14 +58,17 @@ export function PageStrip({
   const text = useText();
   const shell = useContext(AppShellContext);
   const [pending, setPending] = useState(false);
-  /** Pressed during a read, which may have begun before what the reader wants to see. */
-  const [asked, setAsked] = useState(false);
-  /** When the data on screen was read as a refresh from here failed. Newer data ends the failure. */
-  const [failedOver, setFailedOver] = useState<number | null | undefined>(undefined);
+  /**
+   * Pressed during a read, which may have begun before what the reader wants to see. By the time the read ends the page
+   * may be about something else, or somebody else, and then nobody asks any more.
+   */
+  const [asked, setAsked] = useState<Pick<PageStripProps, "title" | "onRefresh"> | null>(null);
+  /** The page, and when its data was read, as a refresh from here failed. Newer data ends the failure. */
+  const [failed, setFailed] = useState<{ title: string; readAt: number | null } | null>(null);
   const readAt = toTime(updatedAt);
-  const latest = useRef(readAt);
+  const latest = useRef({ title, onRefresh, readAt });
   useEffect(() => {
-    latest.current = readAt;
+    latest.current = { title, onRefresh, readAt };
   });
   const mounted = useRef(false);
   useEffect(() => {
@@ -76,21 +79,24 @@ export function PageStrip({
   }, []);
 
   const reading = refreshing || pending;
-  const busy = reading || asked;
-  const broken = failedOver === readAt || Boolean(refreshError);
+  const busy = reading || asked !== null;
+  const broken = (failed?.title === title && failed.readAt === readAt) || Boolean(refreshError);
   const read = async () => {
-    setAsked(false);
+    setAsked(null);
     setPending(true);
-    setFailedOver(undefined);
+    setFailed(null);
     try {
       await onRefresh?.();
     } catch {
-      if (mounted.current) setFailedOver(latest.current);
+      const { current: now } = latest;
+      if (mounted.current && now.onRefresh && now.title === title) setFailed(now);
     }
     if (mounted.current) setPending(false);
   };
   useEffect(() => {
-    if (asked && !reading) void read();
+    if (!asked) return;
+    if (asked.title !== title || asked.onRefresh !== onRefresh) setAsked(null);
+    else if (!reading) void read();
   });
 
   const { count = 0, tone, words } = shell?.attention ?? {};
@@ -177,7 +183,7 @@ export function PageStrip({
             label={busy ? labels.refreshing : labels.refresh}
             aria-busy={busy}
             spin
-            onClick={reading ? () => setAsked(true) : read}
+            onClick={reading ? () => setAsked({ title, onRefresh }) : read}
           />
         ) : null}
       </span>

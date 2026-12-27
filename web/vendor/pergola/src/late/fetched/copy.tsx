@@ -15,8 +15,10 @@ function GoneByHand({ open, onClose, onClosed }: CopyByHandProps): ReactElement 
   return open ? <Gone onClose={onClose} /> : null;
 }
 
-export const loadCopyByHand = (): Promise<Shown> =>
+/** A message that it is gone needs no text, so that is not kept for it. */
+export const loadCopyByHand = (kept: CopyByHandProps["kept"]): Promise<Shown> =>
   load().catch((error: unknown) => {
+    kept.text = "";
     reportError(error);
     return GoneByHand;
   });

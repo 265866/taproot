@@ -255,9 +255,11 @@ export const key = (name: string, target: EventTarget = document.activeElement ?
     );
   });
 export const clear = () => act(() => clearToasts());
+/** The notices as somebody sees them: toasts, and under a dialog the line in it. */
 export const toasts = () =>
-  [...document.querySelectorAll('.pg-toast')].map((el) => el.textContent ?? '').join(' | ');
-/** Refresh All, as the shell's button does it. */
+  [...document.querySelectorAll('.pg-toast, .pg-dialog-status')]
+    .map((el) => el.textContent)
+    .join(' ');
 export async function refresh() {
   const { triggerHeaderRefresh } = await import('../../src/hooks/useHeaderRefresh');
   await act(async () => void (await triggerHeaderRefresh()));

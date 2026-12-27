@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useLayer } from 'pergola';
 
 interface PopoverOptions {
   defaultOpen?: boolean;
@@ -29,6 +30,8 @@ export function usePopover({
 }: PopoverOptions) {
   const [uncontrolled, setUncontrolled] = useState(defaultOpen);
   const open = controlled ?? uncontrolled;
+  // Toasts wait until it closes, so none lies over it.
+  useLayer(open);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);

@@ -19,6 +19,15 @@ export interface ConfirmationOptions {
 }
 
 interface NotificationState {
+  /** The newest notice, for a dialog that is open: see `components/common/Dialog.tsx`. */
+  latest: {
+    id: number;
+    /** The toast's id. */
+    toast: string;
+    message: string;
+    type: NotificationType;
+    duration?: number;
+  } | null;
   confirmation: {
     /** Counts the questions, so each gets a dialog of its own. */
     id: number;
@@ -51,10 +60,14 @@ const TONE: Record<NotificationType, ToastOptions['tone']> = {
 };
 
 export const useNotificationStore = create<NotificationState>((set, get) => ({
+  latest: null,
   confirmation: { id: 0, isOpen: false, answered: false, options: null },
 
   showNotification: (message, type = 'info', duration) => {
-    toast({ tone: TONE[type], title: message, about: `${type}:${message}`, duration });
+    const id = toast({ tone: TONE[type], title: message, about: `${type}:${message}`, duration });
+    set(({ latest }) => ({
+      latest: { id: (latest?.id ?? 0) + 1, toast: id, message, type, duration },
+    }));
   },
 
   showConfirmation: (options) => {

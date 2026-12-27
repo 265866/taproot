@@ -7,7 +7,6 @@ import {
   Callout,
   CodeText,
   DataTable,
-  Dialog,
   EmptyState,
   IconDownload,
   IconPlus,
@@ -20,6 +19,7 @@ import {
   TextField,
   type TableColumn,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import {

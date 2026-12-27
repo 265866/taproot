@@ -1,4 +1,5 @@
-import { CopyByHand } from "../../controls/CopyByHand";
+import { CopyByHand, type CopyByHandProps } from "../../controls/CopyByHand";
 
-export const loadCopyByHand = async (): Promise<typeof CopyByHand> => CopyByHand;
+export const loadCopyByHand = async (_: CopyByHandProps["kept"]): Promise<typeof CopyByHand> =>
+  CopyByHand;
 export const useCopyAhead = (): void => {};

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, List, ListRow, StatusLabel } from 'pergola';
+import { Button, List, ListRow, StatusLabel } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import type { AuthFileRefreshResult } from '@/services/api/authFiles';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import styles from './AuthFileRefreshResults.module.scss';

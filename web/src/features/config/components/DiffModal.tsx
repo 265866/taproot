@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Callout, Dialog, EmptyState } from 'pergola';
+import { Button, Callout, EmptyState } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { computeUnifiedDiff, type UnifiedDiff } from '../lineDiff';
 import styles from './DiffModal.module.scss';

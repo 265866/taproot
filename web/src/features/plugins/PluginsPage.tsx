@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Callout,
-  Dialog,
   EmptyState,
   IconButton,
   IconRefresh,
@@ -24,6 +23,7 @@ import {
   Switch,
   TextField,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { IconGithub, IconSidebarStore } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { TextArea } from '@/components/TextArea';

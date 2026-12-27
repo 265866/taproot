@@ -47,35 +47,41 @@ let newest = 0;
 /** Takes back what the last copy still says, in whichever part that is. */
 let unsay = () => {};
 
-let writes = 0;
-/** The latest write that has ended. The clipboard holds its text, unless one that began earlier ends after it. */
-let held = { write: 0, copy: 0, text: "" };
-/** How many writes are on their way. */
-let running = 0;
-
-/** Once none is left, nothing can end late any more, and a key or a password is not kept for longer. */
-function writeOver(): void {
-  running -= 1;
-  if (running === 0) held = { ...held, text: "" };
+/**
+ * A write on its way. No browser promises that writes end in the order they began, and none can be called back. So a
+ * newer one that ends first leaves its text here, and when this one ends after it, that is written once more over it.
+ * The text may be a key or a password. Nothing else holds it, and it goes with this, however this ends.
+ */
+interface Write {
+  newer: { copy: number; text: string } | null;
 }
 
-/**
- * Notes that a write has ended. No browser promises that writes end in the order they began, and none can be
- * called back. So when an older one ends last, the newest text is written once more, over it.
- */
-function writeEnded(write: number, copy: number, text: string): void {
-  if (write > held.write) {
-    held = { write, copy, text };
+/** In the order in which they began. */
+const running = new Set<Write>();
+
+function beginWrite(): Write {
+  const write: Write = { newer: null };
+  running.add(write);
+  return write;
+}
+
+/** The clipboard has the text of this one now. */
+function writeEnded(write: Write, copy: number, text: string): void {
+  const { newer } = write;
+  if (newer) {
+    void copyNow(newer.text, newer.copy, () => newer.copy === newest)
+      .catch(() => false)
+      .then((isThere) => {
+        if (!isThere && newer.copy === newest) unsay();
+      });
     return;
   }
-  // Another copy is on its way, and will replace both.
-  if (held.copy !== newest) return;
-  const { copy: again } = held;
-  void copyNow(held.text, again)
-    .catch(() => false)
-    .then((isThere) => {
-      if (!isThere && again === newest) unsay();
-    });
+  // Another copy is on its way, and will replace this.
+  if (copy !== newest) return;
+  for (const older of running) {
+    if (older === write) return;
+    older.newer = { copy, text };
+  }
 }
 
 /** The number of the newest copy, for a part that has to know whether that is still its own. */
@@ -106,7 +112,7 @@ export function useClipboard(offered?: CopySource): UseClipboard {
       // Back to idle first, so copying twice says "Copied" twice.
       reset();
       const [mine, asked] = [count.current, now.current];
-      const copying = copyText(source);
+      const copying = begin(source, () => count.current === mine && now.current === asked);
       const number = newest;
       const copied = await copying;
       if (count.current === mine && number === newest) {
@@ -135,14 +141,20 @@ export function useClipboard(offered?: CopySource): UseClipboard {
 }
 
 /** The same outside React. Call it straight from a click. False also when a newer copy took its place. */
-export async function copyText(source: CopySource): Promise<boolean> {
+export const copyText = (source: CopySource): Promise<boolean> => begin(source, () => true);
+
+/** Nothing begins to write once `isWanted` says no: the button is gone, or offers something else. */
+async function begin(source: CopySource, isWanted: () => boolean): Promise<boolean> {
   newest += 1;
   const mine = newest;
+  for (const write of running) write.newer = null;
   unsay();
   unsay = () => {};
+  const mayWrite = () => mine === newest && isWanted();
   try {
     const made = typeof source === "string" ? source : source();
-    const copied = typeof made === "string" ? copyNow(made, mine) : copyLater(made, mine);
+    const copied =
+      typeof made === "string" ? copyNow(made, mine, mayWrite) : copyLater(made, mine, mayWrite);
     return (await copied) && mine === newest;
   } catch {
     return false;
@@ -152,12 +164,10 @@ export async function copyText(source: CopySource): Promise<boolean> {
 // Browsers leave `navigator.clipboard` out on plain HTTP, whatever its type says.
 const getClipboard = () => navigator.clipboard as Partial<Clipboard> | undefined;
 
-async function copyNow(text: string, copy: number): Promise<boolean> {
+async function copyNow(text: string, copy: number, mayWrite: () => boolean): Promise<boolean> {
   const clipboard = getClipboard();
   if (clipboard?.writeText) {
-    writes += 1;
-    running += 1;
-    const write = writes;
+    const write = beginWrite();
     try {
       await clipboard.writeText(text);
       writeEnded(write, copy, text);
@@ -165,42 +175,47 @@ async function copyNow(text: string, copy: number): Promise<boolean> {
     } catch {
       // Refused, such as in a frame without the permission. The older way may still be allowed.
     } finally {
-      writeOver();
+      running.delete(write);
     }
   }
-  if (copy !== newest || !copyByEvent(text)) return false;
-  writes += 1;
-  running += 1;
-  writeEnded(writes, copy, text);
-  writeOver();
+  if (!mayWrite() || !copyByEvent(text)) return false;
+  const write = beginWrite();
+  writeEnded(write, copy, text);
+  running.delete(write);
   return true;
 }
 
-async function copyLater(promise: Promise<string>, copy: number): Promise<boolean> {
+async function copyLater(
+  promise: Promise<string>,
+  copy: number,
+  mayWrite: () => boolean,
+): Promise<boolean> {
   const clipboard = getClipboard();
   if (clipboard?.write && typeof ClipboardItem === "function") {
-    writes += 1;
-    running += 1;
-    const write = writes;
+    let write: Write | null = null;
+    let isOver = false;
     try {
       const blob = promise.then((text) => {
-        // The write has begun with the click, and ends only when it gets no text.
-        if (copy !== newest) throw new Error("A newer copy has taken its place");
+        // The browser took the write with the click, and lets go of it only when it gets no text. It may have refused
+        // long before there is any.
+        if (isOver || !mayWrite()) throw new Error("Nobody waits for this copy any more");
+        write = beginWrite();
         return new Blob([text], { type: "text/plain" });
       });
       blob.catch(() => {});
       // Safari only allows a write that starts in the click, so it gets the promise and not the text.
       await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
-      writeEnded(write, copy, await promise);
+      if (write) writeEnded(write, copy, await promise);
       return true;
     } catch {
       // An older browser that takes no promises here, or a refusal.
     } finally {
-      writeOver();
+      isOver = true;
+      if (write) running.delete(write);
     }
   }
   const text = await promise;
-  return copy === newest && copyNow(text, copy);
+  return mayWrite() && copyNow(text, copy, mayWrite);
 }
 
 /**
