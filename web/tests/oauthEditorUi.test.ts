@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
 import { OAuthEditorProviderCard } from '../src/features/authFiles/components/OAuthEditorProviderCard';
 import { OAuthAliasMappingRow } from '../src/features/authFiles/components/OAuthAliasMappingRow';
-import { SecondaryScreenShell } from '../src/components/common/SecondaryScreenShell';
+import { AuthFilesOAuthModelAliasEditPage } from '../src/pages/AuthFilesOAuthModelAliasEditPage';
 import { en } from '@/i18n/resources';
+import { createApp } from './helpers/withAppRouter';
 
 const i18n = createInstance();
 await i18n.init({ lng: 'en', resources: { en: { translation: en } } });
@@ -30,19 +32,19 @@ function renderMapping(overrides: { disabled?: boolean; canRemove?: boolean } = 
 }
 
 describe('OAuth editor UI', () => {
-  test('allows scoped toolbar styling without losing the full title or actions', () => {
-    const markup = render(
-      createElement(SecondaryScreenShell, {
-        title: 'Edit model aliases for a-long-provider-name',
-        onBack: noop,
-        topBarClassName: 'oauth-toolbar',
-        rightAction: createElement('button', null, 'Save'),
-      })
-    );
-    expect(markup).toContain('class="oauth-toolbar"');
-    expect(markup).toContain('title="Edit model aliases for a-long-provider-name"');
-    expect(markup).toContain('<button>Save</button>');
-    expect(markup).toContain('aria-label="Back"');
+  test('the bar over the editor has Back and Save, and the title is there in full', () => {
+    const page = createElement(AuthFilesOAuthModelAliasEditPage);
+    const app = createApp({ '/edit': page }, ['/edit?provider=a-long-provider-name']);
+    const markup = renderToStaticMarkup(app.element);
+    // It is the page's heading, which wraps: nothing cuts a long provider name off.
+    expect(markup).toMatch(/<h1[^>]*>(<[^>]+>)*[^<]*model alias/i);
+    const css = readFileSync('vendor/pergola/src/layout/PageHeader.css', 'utf8');
+    const title = css.match(/\.pg-page-header-line \{([^}]*)\}/)![1];
+    expect(title).toContain('overflow-wrap: anywhere');
+    expect(title).not.toMatch(/ellipsis|nowrap/);
+    const strip = markup.slice(markup.indexOf('class="pg-strip"'), markup.indexOf('<h1'));
+    expect(strip).toContain('aria-label="Back"');
+    expect(strip).toMatch(/<button[^>]*>(<[^>]+>)*Save/);
   });
 
   test('provider shortcuts expose normalized selection and an associated input label', () => {

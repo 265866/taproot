@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'pergola/styles.css';
 import 'pergola/fonts.css';
-import '@/styles/global.scss';
+import '@/styles/app.scss';
 import '@/i18n';
 import { purgeLegacyStorage } from '@/utils/legacyStorage';
 import { preloadPage } from '@/router/pageImports';

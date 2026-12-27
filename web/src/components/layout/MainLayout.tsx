@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AppShell, RouteFocus, toast } from 'pergola';
+import { AppShell, isLayerOpen, RouteFocus, toast } from 'pergola';
 import { PageTransition } from '@/components/common/PageTransition';
 import { TaprootMark } from '@/components/common/TaprootMark';
-import { hasOpenLayer } from '@/components/ui/layerStack';
 import { NeedsYouRunsContext, useFixRuns } from '@/features/dashboard/hooks/needsYouRuns';
 import {
   collectPluginResourceEntries,
@@ -72,7 +71,7 @@ function useSidebarKeyGuard() {
   useEffect(() => {
     const guard = (event: KeyboardEvent) => {
       const isKey = isSidebarToggleShortcut({ ...pick(event), target: null });
-      if (isKey && (hasOpenLayer() || !isSidebarToggleShortcut(event))) event.stopPropagation();
+      if (isKey && (isLayerOpen() || !isSidebarToggleShortcut(event))) event.stopPropagation();
     };
     window.addEventListener('keydown', guard, true);
     return () => window.removeEventListener('keydown', guard, true);

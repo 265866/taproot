@@ -21,7 +21,7 @@ import {
   validateErrorRule,
   type ErrorRuleDraft,
 } from './errorRules';
-import { TextArea } from '../components/TextArea';
+import { TextArea } from '@/components/TextArea';
 import styles from './ErrorRulesEditor.module.scss';
 
 export interface ErrorRulesEditorProps {

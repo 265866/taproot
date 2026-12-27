@@ -1,5 +1,3 @@
-@use '../../../styles/mixins' as *;
-
 /* Account ledger: one quiet row per account, remaining per window. */
 
 .ledger {
@@ -251,7 +249,7 @@
 
 /* ---------- narrower screens ---------- */
 
-@include tablet {
+@media (min-width: 768px) and (max-width: 1024px) {
   .row {
     grid-template-columns: minmax(150px, 200px) minmax(0, 1fr);
   }
@@ -265,7 +263,7 @@
   }
 }
 
-@include mobile {
+@media (max-width: $breakpoint-mobile) {
   .row {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

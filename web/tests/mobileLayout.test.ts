@@ -112,22 +112,15 @@ describe('shell scroll containers', () => {
     expect(ruleHead(transition, '  &__layer')).not.toMatch(/transform:/);
   });
 
-  test('an older page clips sideways with clip, and holds the hidden text of its wide tables', () => {
-    const head = ruleHead(read('src/components/layout/LegacyPage.module.scss'), '.page');
-    expect(head).toMatch(/overflow-x: clip;/);
-    expect(head).not.toContain('hidden');
-    // Text for screen readers is positioned; outside this box it would widen the page.
-    expect(head).toContain('position: relative;');
-  });
-
-  test('the window scrolls: only pages that fill it have a height of their own', () => {
-    const page = compileScss('src/components/layout/LegacyPage.module.scss');
-    const tall = [...page.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter(([, , body]) => /(^|[\s;])height:/.test(body))
-      .map(([, selector]) => selector.trim());
-    expect(tall).toEqual(['.page[data-fit=screen]', '.page[data-fit=bleed]']);
-    // On phones the log page scrolls like any other.
-    expect(page).toMatch(/@media \(min-width: 768px\) \{\s*\.page\[data-fit=screen\]/);
+  test('nothing around a page scrolls sideways or makes it a scroll container', () => {
+    // Pergola's page: a wide table scrolls in its own box, and sticky bars stick to the window.
+    const page = read('vendor/pergola/src/layout/Page.css');
+    for (const selector of ['.pg-page', '.pg-page-body']) {
+      const body = page.match(new RegExp(`\\${selector} \\{([^}]*)\\}`))?.[1] ?? '';
+      expect(body).toContain('display: flex');
+      expect(body).not.toMatch(/overflow|transform|[^-]height:/);
+    }
+    expect(read('src/components/layout/MainLayout.module.scss')).not.toContain('overflow');
   });
 
   test('the app log fullscreen view needs no transform override', () => {
@@ -137,17 +130,5 @@ describe('shell scroll containers', () => {
     expect(read('src/features/taproot-logs/appLogs/AppLogsPanel.tsx')).not.toContain(
       'logs-fullscreen-active'
     );
-  });
-});
-
-describe('phone form fields', () => {
-  test('fields get 16px on phones and touch screens so iOS does not zoom on focus', () => {
-    const components = read('src/styles/components.scss');
-    const block = components.slice(
-      components.indexOf('@media (max-width: $breakpoint-mobile), (pointer: coarse) {')
-    );
-    expect(block).toMatch(/textarea[^{]*\{\s*font-size:\s*16px !important;/);
-    expect(block).toContain("input:not([type='checkbox'])");
-    expect(block).toContain('select:not([multiple])');
   });
 });

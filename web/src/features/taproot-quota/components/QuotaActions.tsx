@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Button, IconRefresh } from 'pergola';
-import { IconTimer } from '@/components/ui/icons';
+import { IconTimer } from '@/components/icons';
 import { REFRESHABLE_PROVIDERS, type RefreshTarget } from '../useQuotaRefresh';
 import styles from './QuotaActions.module.scss';
 

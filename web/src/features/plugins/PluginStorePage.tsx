@@ -24,7 +24,7 @@ import {
   StatusLabel,
   TextField,
 } from 'pergola';
-import { IconGithub, IconShield } from '@/components/ui/icons';
+import { IconGithub, IconShield } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -50,9 +50,6 @@ import {
 } from './pluginReleaseVersions';
 import { isPollAbort, waitForPluginStoreState } from './pluginPolling';
 import styles from './PluginStorePage.module.scss';
-
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
 
 type StoreStatusFilter = 'all' | 'installed' | 'notInstalled' | 'updates';
 type InstallVersionMode = 'latest' | 'release' | 'manual';

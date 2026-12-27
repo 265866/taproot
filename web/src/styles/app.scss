@@ -1,0 +1,95 @@
+/**
+ * What the whole app needs beside Pergola's stylesheet, which main.tsx loads first and which draws the
+ * page. Everything else is in the CSS module of the part it belongs to, and reads the `--pg-*` tokens.
+ */
+
+/** Taproot's own colors, which Pergola has no names for: the providers' and the mark's. */
+:root {
+  --provider-claude: light-dark(#c4643f, #d97757);
+  --provider-codex: light-dark(#5b5bd6, #8e8cff);
+  --mark-color: light-dark(#2d2a26, #f5f5f5);
+}
+
+/**
+ * A reset for the app's own elements. In a layer under Pergola's, because a rule outside every layer
+ * beats all layered ones, and `* { margin: 0 }` would take the space out of Pergola's parts.
+ */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+}
+
+/** Text for screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A button that looks like a link is as tall as its text in Pergola. A finger gets 44px, and nothing moves. */
+@media (pointer: coarse) {
+  .pg-button[data-variant='link'] {
+    position: relative;
+    // What comes after it in the page would lie over the room under it.
+    z-index: 1;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: calc(50% - 22px) 0;
+    }
+  }
+}
+
+/* A locked switch is dimmed, which on light gives one that is on the gray of one that is off. Its thumb is
+   dimmed instead. */
+:root[data-pg-mode='light'] .pg-switch-track[aria-disabled][aria-checked='true']:not([aria-busy]) {
+  opacity: 1;
+
+  > .pg-switch-thumb {
+    opacity: 0.5;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--pg-page);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--pg-line-strong);
+
+  &:hover {
+    background: var(--pg-line-hover);
+  }
+}

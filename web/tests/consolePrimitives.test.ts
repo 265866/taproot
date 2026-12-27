@@ -2,12 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import '@/i18n';
-import { nextSegmentIndex } from '@/components/ui/radioGroupKeys';
-import { Section } from '@/components/ui/Section';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Section, SegmentedControl } from 'pergola';
+import { nextOption } from '@/features/accounts/components/nextOption';
 import { intervalParts } from '@/utils/time/ago';
+import { withApp } from './helpers/withApp';
 
-const render = (element: ReactElement) => renderToStaticMarkup(element);
+/** As the pages draw them: with taproot's words and its email mask. */
+const render = (element: ReactElement) => renderToStaticMarkup(withApp(element));
 
 describe('Section', () => {
   const content = createElement('p', null, 'rows');
@@ -43,7 +44,7 @@ describe('Section', () => {
       createElement(Section, { title: 'Traffic', loading: true, children: content })
     );
     expect(html).toContain('<p>rows</p>');
-    expect(html).not.toContain('aria-busy');
+    expect(html).not.toMatch(/pg-skeleton|>Loading</);
   });
 
   test('an empty list of rows is no content: the first load still shows its skeleton', () => {
@@ -127,19 +128,19 @@ describe('SegmentedControl', () => {
       createElement(SegmentedControl<string>, {
         options: [
           ...options.slice(0, 1),
-          { value: '24h', label: '24h', ariaLabel: 'Last 24 hours' },
+          { value: '24h', label: 'Last 24 hours', content: '24h' },
           ...options.slice(2),
         ],
         value: '24h',
         onChange: () => undefined,
-        ariaLabel: 'Time window',
+        label: 'Time window',
       })
     );
     expect(html).toContain('role="radiogroup" aria-label="Time window"');
     expect(html.match(/role="radio"/g)?.length).toBe(4);
     expect(html.match(/aria-checked="true"/g)?.length).toBe(1);
     expect(html).toMatch(
-      /role="radio" aria-checked="true" aria-label="Last 24 hours" tabindex="0"/
+      /<button(?=[^>]*aria-checked="true")(?=[^>]*aria-label="Last 24 hours")[^>]*tabindex="0"/
     );
     expect(html.match(/tabindex="-1"/g)?.length).toBe(3);
   });
@@ -150,23 +151,23 @@ describe('SegmentedControl', () => {
         options,
         value: '90d',
         onChange: () => undefined,
-        ariaLabel: 'Time window',
+        label: 'Time window',
       })
     );
     expect(html.match(/tabindex="0"/g)?.length).toBe(1);
   });
 
   test('arrows step and wrap, Home and End jump, other keys do nothing', () => {
-    expect(nextSegmentIndex(1, 'ArrowRight', 4)).toBe(2);
-    expect(nextSegmentIndex(1, 'ArrowDown', 4)).toBe(2);
-    expect(nextSegmentIndex(3, 'ArrowRight', 4)).toBe(0);
-    expect(nextSegmentIndex(1, 'ArrowLeft', 4)).toBe(0);
-    expect(nextSegmentIndex(0, 'ArrowUp', 4)).toBe(3);
-    expect(nextSegmentIndex(2, 'Home', 4)).toBe(0);
-    expect(nextSegmentIndex(0, 'End', 4)).toBe(3);
-    expect(nextSegmentIndex(1, 'Enter', 4)).toBeNull();
-    expect(nextSegmentIndex(1, 'Tab', 4)).toBeNull();
-    expect(nextSegmentIndex(0, 'ArrowRight', 0)).toBeNull();
+    expect(nextOption(1, 'ArrowRight', 4)).toBe(2);
+    expect(nextOption(1, 'ArrowDown', 4)).toBe(2);
+    expect(nextOption(3, 'ArrowRight', 4)).toBe(0);
+    expect(nextOption(1, 'ArrowLeft', 4)).toBe(0);
+    expect(nextOption(0, 'ArrowUp', 4)).toBe(3);
+    expect(nextOption(2, 'Home', 4)).toBe(0);
+    expect(nextOption(0, 'End', 4)).toBe(3);
+    expect(nextOption(1, 'Enter', 4)).toBeNull();
+    expect(nextOption(1, 'Tab', 4)).toBeNull();
+    expect(nextOption(0, 'ArrowRight', 0)).toBeNull();
   });
 });
 

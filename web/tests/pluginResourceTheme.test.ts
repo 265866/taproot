@@ -17,8 +17,10 @@ describe('plugin resource theme backgrounds', () => {
 
   test('the layers around it paint no background of their own, so the theme shows through', () => {
     const transition = readSource('src/components/common/PageTransition.scss');
-    const wrapper = readSource('src/components/layout/LegacyPage.module.scss');
-    expect(wrapper).not.toContain('background');
+    // The strip above it is the only part of Pergola's page with a background.
+    const frame = readSource('vendor/pergola/src/layout/Page.css');
+    const painted = [...frame.matchAll(/([^{}]+)\{[^{}]*background: [^;]+;[^{}]*\}/g)];
+    expect(painted.map(([, selector]) => selector.trim())).toEqual(['.pg-strip']);
     expect(transition.match(/background: [^;]+;/g)).toEqual(['background: var(--pg-page);']);
   });
 });

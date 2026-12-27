@@ -1,7 +1,7 @@
 import type { DragEvent, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, IconLock, Menu, type MenuEntry } from 'pergola';
-import { IconGripVertical } from '@/components/ui/icons';
+import { IconGripVertical } from '@/components/icons';
 import { getAuthFileIcon } from '@/features/authFiles/constants';
 import type { ResolvedTheme } from '@/types';
 import type { RouteMember, RoutingMember, RoutingStrategy } from '@/types/routing';

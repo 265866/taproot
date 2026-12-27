@@ -393,7 +393,7 @@ describe('log colors meet WCAG AA', () => {
     test(`${mode}: every text color reads at 4.5:1 on the cards and the page`, () => {
       const failures: string[] = [];
       for (const ink of inks) {
-        for (const surface of ['bg-primary', 'bg-secondary', 'bg-tertiary']) {
+        for (const surface of ['pg-page', 'pg-surface', 'pg-band']) {
           const ratio = contrast(mustColor(tokens, ink), mustColor(tokens, surface));
           if (ratio < 4.5) failures.push(`--${ink} on --${surface}: ${ratio.toFixed(2)}`);
         }

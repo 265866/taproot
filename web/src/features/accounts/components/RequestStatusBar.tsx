@@ -1,8 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StatusBarData, StatusBlockDetail } from '@/utils/recentRequests';
-
-const defaultStyles: Record<string, string> = {};
+import styles from './RequestStatusBar.module.scss';
 
 /**
  * 根据成功率 (0–1) 在三个色标之间做 RGB 线性插值
@@ -38,16 +37,16 @@ function formatSuccessRate(rate: number): string {
   return `${rounded.endsWith('.0') ? rounded.slice(0, -2) : rounded}%`;
 }
 
-type StylesModule = Record<string, string>;
-
-interface ProviderStatusBarProps {
+/** An account's recent requests: one block for each stretch of time, and the share that worked. */
+export function RequestStatusBar({
+  statusData,
+  compact = false,
+}: {
   statusData: StatusBarData;
-  styles?: StylesModule;
-}
-
-export function ProviderStatusBar({ statusData, styles: stylesProp }: ProviderStatusBarProps) {
+  /** Lower blocks and smaller text, for a row of the ledger. */
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
-  const s = (stylesProp || defaultStyles) as StylesModule;
   const [activeTooltip, setActiveTooltip] = useState<number | null>(null);
   const blocksRef = useRef<HTMLDivElement>(null);
 
@@ -55,10 +54,10 @@ export function ProviderStatusBar({ statusData, styles: stylesProp }: ProviderSt
   const rateClass = !hasData
     ? ''
     : statusData.successRate >= 90
-      ? s.statusRateHigh
+      ? styles.statusRateHigh
       : statusData.successRate >= 50
-        ? s.statusRateMedium
-        : s.statusRateLow;
+        ? styles.statusRateMedium
+        : styles.statusRateLow;
 
   // 点击外部关闭 tooltip（移动端）
   useEffect(() => {
@@ -92,8 +91,8 @@ export function ProviderStatusBar({ statusData, styles: stylesProp }: ProviderSt
   }, []);
 
   const getTooltipPositionClass = (idx: number, total: number): string => {
-    if (idx <= 2) return s.statusTooltipLeft;
-    if (idx >= total - 3) return s.statusTooltipRight;
+    if (idx <= 2) return styles.statusTooltipLeft;
+    if (idx >= total - 3) return styles.statusTooltipRight;
     return '';
   };
 
@@ -103,28 +102,28 @@ export function ProviderStatusBar({ statusData, styles: stylesProp }: ProviderSt
     const timeRange = `${formatTime(detail.startTime)} – ${formatTime(detail.endTime)}`;
 
     return (
-      <div className={`${s.statusTooltip} ${posClass}`}>
-        <span className={s.tooltipTime}>{timeRange}</span>
+      <div className={`${styles.statusTooltip} ${posClass}`}>
+        <span className={styles.tooltipTime}>{timeRange}</span>
         {total > 0 ? (
-          <span className={s.tooltipStats}>
-            <span className={s.tooltipSuccess}>
+          <span className={styles.tooltipStats}>
+            <span className={styles.tooltipSuccess}>
               {t('status_bar.success_short')} {detail.success}
             </span>
-            <span className={s.tooltipFailure}>
+            <span className={styles.tooltipFailure}>
               {t('status_bar.failure_short')} {detail.failure}
             </span>
-            <span className={s.tooltipRate}>({(detail.rate * 100).toFixed(1)}%)</span>
+            <span className={styles.tooltipRate}>({(detail.rate * 100).toFixed(1)}%)</span>
           </span>
         ) : (
-          <span className={s.tooltipStats}>{t('status_bar.no_requests')}</span>
+          <span className={styles.tooltipStats}>{t('status_bar.no_requests')}</span>
         )}
       </div>
     );
   };
 
   return (
-    <div className={s.statusBar}>
-      <div className={s.statusBlocks} ref={blocksRef}>
+    <div className={styles.statusBar} data-compact={compact || undefined}>
+      <div className={styles.statusBlocks} ref={blocksRef}>
         {statusData.blockDetails.map((detail, idx) => {
           const isIdle = detail.rate === -1;
           const blockStyle = isIdle ? undefined : { backgroundColor: rateToColor(detail.rate) };
@@ -133,13 +132,13 @@ export function ProviderStatusBar({ statusData, styles: stylesProp }: ProviderSt
           return (
             <div
               key={idx}
-              className={`${s.statusBlockWrapper} ${isActive ? s.statusBlockActive : ''}`}
+              className={`${styles.statusBlockWrapper} ${isActive ? styles.statusBlockActive : ''}`}
               onPointerEnter={(e) => handlePointerEnter(e, idx)}
               onPointerLeave={handlePointerLeave}
               onPointerDown={(e) => handlePointerDown(e, idx)}
             >
               <div
-                className={`${s.statusBlock} ${isIdle ? s.statusBlockIdle : ''}`}
+                className={`${styles.statusBlock} ${isIdle ? styles.statusBlockIdle : ''}`}
                 style={blockStyle}
               />
               {isActive && renderTooltip(detail, idx)}
@@ -147,7 +146,7 @@ export function ProviderStatusBar({ statusData, styles: stylesProp }: ProviderSt
           );
         })}
       </div>
-      <span className={`${s.statusRate} ${rateClass}`}>
+      <span className={`${styles.statusRate} ${rateClass}`}>
         {hasData ? formatSuccessRate(statusData.successRate) : '--'}
       </span>
     </div>

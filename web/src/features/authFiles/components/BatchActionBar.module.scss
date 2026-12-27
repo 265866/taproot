@@ -1,14 +1,25 @@
-@use '../../../styles/mixins' as *;
+/* The floating batch bar. It stands outside the page, so it works out the middle of the column beside
+   the sidebar by itself. */
 
-/* The floating batch bar, centred on the content column (--content-center-x). */
+.container {
+  --column-center: calc(50% + var(--pg-sidebar-width) / 2);
+
+  :global(:root:has(.pg-shell[data-collapsed])) & {
+    --column-center: calc(50% + var(--pg-sidebar-collapsed) / 2);
+  }
+
+  @media (max-width: $breakpoint-mobile) {
+    --column-center: 50%;
+  }
+}
 
 .container {
   position: fixed;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  left: var(--content-center-x, 50%);
+  left: var(--column-center);
   z-index: var(--pg-z-strip);
   // The column may be off the window's centre, beside the sidebar, and the bar stays inside both.
-  width: min(960px, calc(2 * (100% - var(--content-center-x, 50%)) - 24px));
+  width: min(960px, calc(2 * (100% - var(--column-center)) - 24px));
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -50,7 +61,7 @@
 
 // On a phone the count sits on its own line, then the four selection controls and the four actions
 // each share one row with short labels, so every control shows without scrolling.
-@include mobile {
+@media (max-width: $breakpoint-mobile) {
   .container {
     width: calc(100vw - 16px);
   }

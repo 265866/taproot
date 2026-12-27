@@ -7,8 +7,9 @@ import {
   ErrorState,
   IconArrowLeft,
   IconButton,
-  MetaRow,
   IconPlus,
+  isLayerOpen,
+  MetaRow,
   Page,
   Section,
   Spinner,
@@ -28,7 +29,6 @@ import {
   isEditorBackEscape,
   isOAuthEditorDirty,
 } from '@/features/authFiles/oauthEditorState';
-import { hasOpenLayer } from '@/components/ui/layerStack';
 import type { AuthFileItem, OAuthModelAliasEntry } from '@/types';
 import { generateId, getErrorMessage } from '@/utils/helpers';
 import styles from '@/features/authFiles/components/OAuthEditor.module.scss';
@@ -61,9 +61,6 @@ const normalizeMappingEntries = (
     extra: entry.extra,
   }));
 };
-
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
 
 export function AuthFilesOAuthModelAliasEditPage() {
   const { t } = useTranslation();
@@ -176,7 +173,7 @@ export function AuthFilesOAuthModelAliasEditPage() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isEditorBackEscape(event, hasOpenLayer())) {
+      if (isEditorBackEscape(event, isLayerOpen())) {
         handleBack();
       }
     };

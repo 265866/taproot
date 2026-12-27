@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconButton, IconChevronDown, IconChevronUp, TextField } from 'pergola';
-import { TextArea } from '../fields/TextArea';
+import { TextArea } from '@/components/TextArea';
 import styles from './Blocks.module.scss';
 
 /** Minimum character count before the expand/collapse toggle appears. */
@@ -41,6 +41,7 @@ export function ExpandableInput({
         />
       ) : (
         <TextArea
+          mono
           ref={textareaRef}
           autoSize
           rows={2}

@@ -1,6 +1,6 @@
 /**
- * Older shared parts and the Dashboard's own on phones and touch screens, checked in the compiled
- * styles, and the pure helpers their narrow layouts use.
+ * The Dashboard on phones and touch screens, checked in the compiled styles, and the pure helpers its
+ * narrow layout uses. `touchAndType.test.ts` has the controls and the text sizes of every page.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -60,39 +60,16 @@ const px = (body: string, prop: string) => {
 };
 
 describe('touch targets are 44 px on a touch screen of any width', () => {
-  test('compact buttons and the older segmented control', () => {
-    // Every .btn, compact ones included.
-    expect(px(rule(compile('styles/components.scss'), '.btn', COARSE), 'min-height')).toBe(44);
-    const segment = rule(compile('components/ui/SegmentedControl.module.scss'), '.segment', COARSE);
-    expect(px(segment, 'height')).toBe(44);
-    expect(px(segment, 'min-width')).toBe(44);
-  });
-
   test('the unpriced-models summary', () => {
     const main = compile('features/dashboard/components/Main.module.scss');
     expect(px(rule(main, '.unpriced summary', COARSE), 'line-height')).toBe(44);
   });
 
-  test("the Usage page's range, where Usage by device and by model land", () => {
-    const touch = rule(compile('components/ui/SegmentedControl.module.scss'), '.segment', COARSE);
-    expect(px(touch, 'height')).toBe(44);
-    expect(px(touch, 'min-width')).toBe(44);
-  });
-
-  test("the Accounts page's date buttons", () => {
-    const view = compile('features/accounts/components/ViewControls.module.scss');
-    expect(px(rule(view, '.today', COARSE), 'height')).toBe(44);
-  });
-});
-
-describe('small text', () => {
-  test("the chart's axis labels and the Accounts tab counts are 11 px or more on phones", () => {
-    const chart = compile('features/dashboard/components/TrafficChart.module.scss');
-    expect(
-      px(rule(chart, '.tick,\n  .rateTick,\n  .nowLabel,\n  .dayLabel', PHONE), 'font-size')
-    ).toBe(11);
-    const tabs = compile('features/authFiles/components/ProviderTabs.module.scss');
-    expect(px(rule(tabs, '.tabCount'), 'font-size')).toBeGreaterThanOrEqual(11);
+  test('the pool name, which is a link', () => {
+    const pools = compile('features/dashboard/components/Pools.module.scss');
+    const room = rule(pools, '.poolLink::after', COARSE);
+    expect(room).toContain('width: max(100%, 44px)');
+    expect(room).toContain('height: max(100%, 44px)');
   });
 });
 

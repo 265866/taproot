@@ -1,0 +1,43 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--pg-input-border);
+  border-radius: var(--pg-radius-md);
+  color: var(--pg-on-accent);
+
+  .root:hover & {
+    border-color: var(--pg-input-border-hover);
+  }
+
+  .input:checked + & {
+    border-color: var(--pg-accent);
+    background: var(--pg-accent);
+  }
+
+  .input:focus-visible + & {
+    outline: 2px solid var(--pg-focus);
+    outline-offset: 2px;
+  }
+
+  // The fill goes away with forced colors, and the tick has to stay readable without it.
+  @media (forced-colors: active) {
+    color: CanvasText;
+  }
+}

@@ -1,7 +1,0 @@
-/** Taproot's own colors, which Pergola has no names for. Reserved for provider data and the mark. */
-:root {
-  --provider-claude: light-dark(#c4643f, #d97757);
-  --provider-codex: light-dark(#5b5bd6, #8e8cff);
-  --provider-codex-soft: color-mix(in srgb, var(--provider-codex) 14%, transparent);
-  --mark-color: light-dark(#2d2a26, #f5f5f5);
-}

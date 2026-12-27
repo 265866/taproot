@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconPlug } from '@/components/ui/icons';
+import { IconPlug } from '@/components/icons';
 import styles from './PluginLogo.module.scss';
 
 /** A plugin's logo, or a plug when it has none or it does not load. Give it `key={src}`. */

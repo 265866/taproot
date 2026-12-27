@@ -1,5 +1,3 @@
-/* Recent requests: ProviderStatusBar's class contract, from the old credential card. */
-
 .statusBar {
   display: flex;
   align-items: center;
@@ -107,8 +105,8 @@
   color: var(--pg-danger-text);
 }
 
-/* Compact: the row's indicator. */
-.compact {
+/* The ledger row's indicator. */
+.statusBar[data-compact] {
   .statusBlock {
     height: 10px;
   }

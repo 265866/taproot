@@ -68,29 +68,6 @@
   }
 }
 
-.textarea {
-  width: 100%;
-  min-height: 72px;
-  padding: 7px 10px;
-  border: 1px solid var(--pg-input-border);
-  border-radius: var(--pg-radius-md);
-  background: var(--pg-page);
-  color: var(--pg-text);
-  font-family: var(--pg-font-mono);
-  font-size: var(--pg-fs-input);
-  line-height: 1.5;
-  resize: vertical;
-
-  &::placeholder {
-    color: var(--pg-text-faint);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--pg-focus);
-    outline-offset: -1px;
-  }
-}
-
 .status {
   display: flex;
   flex-wrap: wrap;

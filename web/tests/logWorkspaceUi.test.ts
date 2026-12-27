@@ -88,7 +88,7 @@ describe('log workspace layout contract', () => {
     const toolbar = page.slice(start, page.indexOf('</div>', start));
     expect(toolbar.match(/<IconButton/g)).toHaveLength(5);
     expect(toolbar.match(/size="sm"/g)).toHaveLength(5);
-    expect(styles).not.toContain(':global(');
+    expect(styles).not.toContain('.pg-');
   });
 
   test('all supported locales describe both filtering and display settings', () => {

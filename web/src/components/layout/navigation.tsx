@@ -1,20 +1,19 @@
 import type { TFunction } from 'i18next';
-import type { NavBadgeValue, NavGroup, NavItem } from 'pergola';
+import { IconSettings, type NavBadgeValue, type NavGroup, type NavItem } from 'pergola';
 import {
   IconSidebarAccess,
   IconSidebarAccounts,
   IconSidebarBackups,
-  IconSidebarConfig,
+  IconSlidersHorizontal,
   IconSidebarDashboard,
-  IconSidebarLogs,
-  IconSidebarPlugins,
+  IconScrollText,
+  IconPlug,
   IconSidebarResets,
   IconSidebarRouting,
-  IconSidebarSettings,
   IconSidebarStore,
   IconSidebarSystem,
   IconSidebarUsage,
-} from '@/components/ui/icons';
+} from '@/components/icons';
 import {
   resolvePluginAssetURL,
   type PluginResourceEntry,
@@ -28,14 +27,14 @@ const PAGES = {
   accounts: { label: 'nav.accounts', icon: <IconSidebarAccounts size={16} /> },
   resets: { label: 'nav.resets', icon: <IconSidebarResets size={16} /> },
   usage: { label: 'nav.usage', icon: <IconSidebarUsage size={16} /> },
-  requestLogs: { label: 'nav.request_logs', icon: <IconSidebarLogs size={16} /> },
+  requestLogs: { label: 'nav.request_logs', icon: <IconScrollText size={16} /> },
   routing: { label: 'nav.routing', icon: <IconSidebarRouting size={16} /> },
-  config: { label: 'nav.config_management', icon: <IconSidebarConfig size={16} /> },
-  plugins: { label: 'nav.plugins', icon: <IconSidebarPlugins size={16} /> },
+  config: { label: 'nav.config_management', icon: <IconSlidersHorizontal size={16} /> },
+  plugins: { label: 'nav.plugins', icon: <IconPlug size={16} /> },
   pluginStore: { label: 'nav.plugin_store', icon: <IconSidebarStore size={16} /> },
   backups: { label: 'nav.backups', icon: <IconSidebarBackups size={16} /> },
   access: { label: 'nav.access', icon: <IconSidebarAccess size={16} /> },
-  settings: { label: 'nav.settings', icon: <IconSidebarSettings size={16} /> },
+  settings: { label: 'nav.settings', icon: <IconSettings size={16} /> },
   system: { label: 'nav.system_info', icon: <IconSidebarSystem size={16} /> },
 } as const;
 

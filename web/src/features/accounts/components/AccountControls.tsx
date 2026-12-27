@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Button, IconChevronRight, StatusLabel, Switch, type Tone } from 'pergola';
-import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
 import type { StatusBarData } from '@/utils/recentRequests';
 import type { AccountHealth } from '../model';
-import bar from './statusBar.module.scss';
+import { RequestStatusBar } from './RequestStatusBar';
 import styles from './AccountControls.module.scss';
 
 const HEALTH_TONES: Record<AccountHealth, Tone> = {
@@ -49,11 +48,8 @@ export function AccountControls({
           </StatusLabel>
         </span>
         {statusData && (
-          <div
-            className={`${bar.compact} ${styles.requests}`}
-            title={t('accounts.recent_requests')}
-          >
-            <ProviderStatusBar statusData={statusData} styles={bar} />
+          <div className={styles.requests} title={t('accounts.recent_requests')}>
+            <RequestStatusBar compact statusData={statusData} />
           </div>
         )}
       </div>

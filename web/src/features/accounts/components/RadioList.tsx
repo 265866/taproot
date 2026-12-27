@@ -1,55 +1,48 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { IconCheck } from './icons';
-import { nextSegmentIndex } from './radioGroupKeys';
+import { IconCheck } from 'pergola';
+import { nextOption } from './nextOption';
 import styles from './RadioList.module.scss';
 
-export interface RadioListOption<T extends string> {
-  value: T;
-  label: string;
-}
-
 interface RadioListProps<T extends string> {
-  options: readonly RadioListOption<T>[];
+  options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  ariaLabel?: string;
-  ariaLabelledBy?: string;
-  /** `sheet`: boxed 44 px rows for a phone sheet; `popover`: compact rows for a desktop popover. */
-  variant?: 'sheet' | 'popover';
+  /** The id of the text that names the choice. */
+  labelledBy: string;
+  /** `boxed`: 44 px rows for the phone's dialog. `popover`: compact rows for the desktop's panel. */
+  variant?: 'boxed' | 'popover';
 }
 
 /**
- * A single choice as a stacked list with a tick on the chosen row: an ARIA radio group with one
- * Tab stop, where the arrows, Home, and End move and select.
+ * One choice as rows under each other, with a tick on the chosen one, which Pergola has no part for:
+ * its `SegmentedControl` sets them side by side, and these sentences are too long for that.
  */
 export function RadioList<T extends string>({
   options,
   value,
   onChange,
-  ariaLabel,
-  ariaLabelledBy,
-  variant = 'sheet',
+  labelledBy,
+  variant = 'boxed',
 }: RadioListProps<T>) {
-  const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = Math.max(
     0,
     options.findIndex((option) => option.value === value)
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next = nextSegmentIndex(selected, event.key, options.length);
+    const next = nextOption(selected, event.key, options.length);
     if (next === null) return;
     event.preventDefault();
-    buttonsRef.current[next]?.focus();
+    buttons.current[next]?.focus();
     if (next !== selected) onChange(options[next].value);
   };
 
   return (
     <div
       role="radiogroup"
-      aria-label={ariaLabel}
-      aria-labelledby={ariaLabelledBy}
-      className={`${styles.list} ${variant === 'popover' ? styles.popover : styles.sheet}`}
+      aria-labelledby={labelledBy}
+      className={`${styles.list} ${styles[variant]}`}
       onKeyDown={onKeyDown}
     >
       {options.map((option, index) => {
@@ -58,7 +51,7 @@ export function RadioList<T extends string>({
           <button
             key={option.value}
             ref={(node) => {
-              buttonsRef.current[index] = node;
+              buttons.current[index] = node;
             }}
             type="button"
             role="radio"

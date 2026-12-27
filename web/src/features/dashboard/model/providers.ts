@@ -24,7 +24,7 @@ export function providerLabel(id: string, unknownLabel = 'Unknown'): string {
 /** Provider colors mark identity only; providers without a color of their own stay neutral. */
 export function providerColor(id: string): string {
   if (id === 'claude' || id === 'codex') return `var(--provider-${id})`;
-  return 'var(--text-tertiary)';
+  return 'var(--pg-text-faint)';
 }
 
 /** The provider a model name belongs to, for the families taproot colors; otherwise null. */

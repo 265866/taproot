@@ -1,14 +1,14 @@
 import type { ComponentType } from 'react';
+import { IconKey } from 'pergola';
 import {
   IconCode,
-  IconKey,
   IconNetwork,
   IconSatellite,
   IconScrollText,
   IconShield,
   IconSlidersHorizontal,
   type IconProps,
-} from '@/components/ui/icons';
+} from '@/components/icons';
 import type { VisualConfigFieldPath } from '@/types/visualConfig';
 import type { VisualSectionId } from './searchIndex';
 

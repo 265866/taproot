@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileString } from 'sass';
-import { DROPDOWN_Z_INDEX } from '@/components/ui/selectPosition';
 
 const SRC = new URL('../src/', import.meta.url);
 
@@ -33,9 +32,18 @@ const rulesOf = (file: string, css: string): Rule[] =>
     body: match[2],
   }));
 
+const pergola = readFileSync(new URL('../vendor/pergola/theme.css', import.meta.url), 'utf8');
+const layer = (name: string) => Number(pergola.match(new RegExp(`--pg-z-${name}: (\\d+);`))?.[1]);
+
+/** A number, one of Pergola's layers, or one of them with a step up or down. */
 const zIndexOf = (rule: Rule) => {
-  const value = rule.body.match(/(?:^|[;\s])z-index:\s*(-?\d+)/)?.[1];
-  return value === undefined ? undefined : Number(value);
+  const value = rule.body.match(/(?:^|[;\s])z-index:\s*([^;]+)/)?.[1].trim();
+  if (value === undefined) return undefined;
+  const [, name, sign, step] =
+    value.match(/^(?:calc\()?var\(--pg-z-(\w+)\)(?: ([+-]) (\d+)\))?$/) ?? [];
+  const z = name ? layer(name) + Number(`${sign ?? '+'}${step ?? 0}`) : Number(value);
+  expect({ value, number: Number.isFinite(z) }).toEqual({ value, number: true });
+  return z;
 };
 
 const rules = readdirSync(fileURLToPath(SRC), { recursive: true, encoding: 'utf8' })
@@ -43,10 +51,7 @@ const rules = readdirSync(fileURLToPath(SRC), { recursive: true, encoding: 'utf8
   .filter((path) => path.endsWith('.scss') && path !== 'styles/variables.scss')
   .flatMap((file) => rulesOf(file, compileScss(file)));
 
-const pergola = readFileSync(new URL('../vendor/pergola/theme.css', import.meta.url), 'utf8');
-const layer = (name: string) => Number(pergola.match(new RegExp(`--pg-z-${name}: (\\d+);`))?.[1]);
-
-describe("older pages stack between Pergola's layers", () => {
+describe("the app's own layers sit between Pergola's", () => {
   const zOf = (file: string, selector: string) =>
     zIndexOf(
       rules.find(
@@ -55,18 +60,22 @@ describe("older pages stack between Pergola's layers", () => {
       )!
     )!;
 
-  test('a sheet covers the frame, its lists lie over it, and a confirmation over both', () => {
-    for (const sheet of [
-      zOf('Sheet/Sheet.module.scss', '.overlay'),
-      zOf('BottomSheet.module.scss', '.backdrop'),
-      zOf('styles/components.scss', '.modal-overlay'),
-    ]) {
-      // The phone menu itself is one above its backdrop.
-      expect(sheet).toBeGreaterThan(layer('drawer') + 1);
-      expect(DROPDOWN_Z_INDEX).toBeGreaterThan(sheet);
-    }
-    expect(DROPDOWN_Z_INDEX).toBeLessThan(layer('dialog'));
-    expect(layer('dialog')).toBeLessThan(layer('toast'));
+  test('a dialog covers the frame, a list lies over it, and a toast over both', () => {
+    const order = ['sticky', 'strip', 'sidebar', 'drawer', 'dialog', 'popup', 'toast'].map(layer);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(order.length);
+  });
+
+  test('the full-screen log covers the frame and the phone menu, and a dialog covers it', () => {
+    const log = zOf('AppLogsPanel.module.scss', '.logCardFullscreen');
+    // The phone menu itself is one above its backdrop.
+    expect(log).toBeGreaterThan(layer('drawer') + 1);
+    expect(log).toBeLessThan(layer('dialog'));
+  });
+
+  test('a panel that opens in the page covers the frame', () => {
+    expect(zOf('AddAccount.module.scss', '.panel')).toBeGreaterThan(layer('sidebar'));
+    expect(zOf('ViewControls.module.scss', '.panel')).toBeGreaterThan(layer('sidebar'));
   });
 
   // A page's sticky bar comes after the strip in the document, so an equal z-index paints it
@@ -79,7 +88,6 @@ describe("older pages stack between Pergola's layers", () => {
         .map((rule) => `${rule.file} ${rule.selector}`)
     );
     expect(sticky).toContain('features/routing/RoutingPage.module.scss .policy');
-    expect(sticky).toContain('components/common/SecondaryScreenShell.module.scss .topBar');
 
     const offenders = rules
       .filter((rule) => sticky.has(`${rule.file} ${rule.selector}`))

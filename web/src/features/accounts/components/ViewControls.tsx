@@ -9,7 +9,6 @@ import {
   IconChevronRight,
   SegmentedControl,
 } from 'pergola';
-import { RadioList } from '@/components/ui/RadioList';
 import type { ChartView } from '@/features/taproot-quota/model/chart';
 import {
   BURN_WINDOWS_HOURS,
@@ -25,6 +24,7 @@ import {
 } from '@/features/taproot-quota/model/range';
 import { usePopover } from '@/hooks/usePopover';
 import { rangeText, viewSummary, type ViewChoices } from '../viewSummary';
+import { RadioList } from './RadioList';
 import { ProviderFilter, type ProviderChoices } from './ProviderFilter';
 import styles from './ViewControls.module.scss';
 
@@ -144,7 +144,7 @@ export function ViewControls(props: ViewControlsProps) {
           <Group label={t('taproot_quota.controls.future')} labelId={futureLabelId}>
             <RadioList
               variant="popover"
-              ariaLabelledBy={futureLabelId}
+              labelledBy={futureLabelId}
               value={future}
               onChange={props.onFutureChange}
               options={futureOptions}
@@ -214,7 +214,7 @@ export function ViewControls(props: ViewControlsProps) {
           </Group>
           <Group label={t('taproot_quota.controls.future')} labelId={futureLabelId}>
             <RadioList
-              ariaLabelledBy={futureLabelId}
+              labelledBy={futureLabelId}
               value={future}
               onChange={props.onFutureChange}
               options={futureOptions}

@@ -250,7 +250,7 @@ function Slot({ account, color, nowMs }: { account: PoolAccount; color: string; 
           </Fragment>
         ))}
       </span>
-      <span className="visually-hidden">{description}</span>
+      <span className="pg-sr-only">{description}</span>
     </li>
   );
 }

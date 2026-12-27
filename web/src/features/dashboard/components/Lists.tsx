@@ -73,7 +73,7 @@ export function RecentFailures({
           const time = formatClock(Date.parse(request.ts), nowMs);
           return request.requestId ? (
             <>
-              <span className="visually-hidden">{t('dashboard.failures.open_one', { time })}</span>
+              <span className="pg-sr-only">{t('dashboard.failures.open_one', { time })}</span>
               <span aria-hidden="true">{time}</span>
             </>
           ) : (

@@ -11,9 +11,6 @@ import { selectedProvider } from './model';
 import { usePoolForecast } from './usePoolForecast';
 import { useResetsData } from './useResetsData';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 /**
  * Automatic use of reset grants (`#/resets`): one tab per provider the server reports, each with
  * its mode, plan, accounts and their grants, settings, and history.

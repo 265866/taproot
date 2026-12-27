@@ -15,6 +15,7 @@ import {
   Switch,
   TextField,
 } from 'pergola';
+import { TextArea } from '@/components/TextArea';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { readSettingsSection } from '@/router/deepLinks';
 import {
@@ -58,9 +59,6 @@ import { saveRecording } from './recording';
 import { AlertsSection } from './AlertsSection';
 import styles from './TaprootSettingsPage.module.scss';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 type Save = (update: TaprootSettingsUpdate) => Promise<void>;
 
 export function TaprootSettingsPage() {
@@ -95,9 +93,7 @@ export function TaprootSettingsPage() {
       ]);
       if (!isCurrent()) return REFRESH_CANCELLED;
       if (!isSettings(next)) {
-        throw new Error(
-          t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' })
-        );
+        throw new Error(t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' }));
       }
       setSettings(next);
       setMe(who);
@@ -164,7 +160,7 @@ export function TaprootSettingsPage() {
       )}
       {!settings && !error && (
         <>
-          <span className="visually-hidden" role="status">
+          <span className="pg-sr-only" role="status">
             {t('taproot_settings.loading')}
           </span>
           <div className={styles.sections} aria-hidden="true">
@@ -372,17 +368,13 @@ export function RetentionSection({
         label={t('taproot_settings.retention.exclude_label')}
         hint={t('taproot_settings.retention.exclude_hint')}
       >
-        {(control) => (
-          <textarea
-            {...control}
-            className={styles.textarea}
-            rows={3}
-            value={form.excludePaths}
-            onChange={(event) => set({ excludePaths: event.target.value })}
-            placeholder={'HEAD /api/hello\n/v1/models'}
-            spellCheck={false}
-          />
-        )}
+        <TextArea
+          mono
+          rows={3}
+          value={form.excludePaths}
+          onValueChange={(excludePaths) => set({ excludePaths })}
+          placeholder={'HEAD /api/hello\n/v1/models'}
+        />
       </FormField>
       <Switch
         size="sm"

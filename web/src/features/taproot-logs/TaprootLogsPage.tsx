@@ -22,9 +22,6 @@ import {
 } from './model/query';
 import styles from './TaprootLogsPage.module.scss';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 type Tab = 'requests' | 'app';
 const TABS = ['requests', 'app'] as const;
 
@@ -225,7 +222,7 @@ function RequestLogsView({
       )}
       {!logs.loaded ? (
         <>
-          <span className="visually-hidden" role="status">
+          <span className="pg-sr-only" role="status">
             {t('taproot_logs.list.loading')}
           </span>
           <Section aria-label={t('taproot_logs.tabs.requests')} loading />

@@ -36,9 +36,6 @@ import { WindowControl, WindowTiles } from './components/WindowStats';
 import styles from './components/Main.module.scss';
 import type { DashboardWindow } from './model/window';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 /**
  * The home page: "is everything OK, and what needs me?" The main column follows the chosen
  * window; the rail (Needs you and Pools) and the verdict are always right now.

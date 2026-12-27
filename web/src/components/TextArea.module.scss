@@ -1,3 +1,4 @@
+// Looks as Pergola's text field does.
 .area {
   display: block;
   width: 100%;
@@ -7,14 +8,32 @@
   border-radius: var(--pg-radius-md);
   background: var(--pg-page);
   color: var(--pg-text);
+  // 16px on a phone, where a smaller field makes the browser zoom in.
   font-size: var(--pg-fs-input);
   line-height: 1.5;
   resize: vertical;
 
   &[data-mono] {
     font-family: var(--pg-font-mono);
-    font-size: var(--pg-fs-meta);
-    line-height: 1.55;
+    font-variant-ligatures: none;
+  }
+
+  &[data-auto-size] {
+    field-sizing: content;
+  }
+
+  &::placeholder {
+    color: var(--pg-text-faint);
+    opacity: 1;
+  }
+
+  &:focus {
+    border-color: var(--pg-focus);
+    outline: 1px solid var(--pg-focus);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--pg-danger);
   }
 
   &[readonly],
@@ -24,13 +43,13 @@
     color: var(--pg-text-muted);
   }
 
-  &[aria-invalid='true'] {
-    border-color: var(--pg-danger);
+  // Something to read, in more lines than a field to type in.
+  &[readonly] {
+    font-size: var(--pg-fs-meta);
   }
 
-  &:focus-visible {
-    border-color: var(--pg-focus);
-    outline: 1px solid var(--pg-focus);
+  &:disabled {
+    cursor: not-allowed;
   }
 
   @media (pointer: coarse) {

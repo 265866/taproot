@@ -27,13 +27,11 @@ export function rawTokens(source: string, selector: string): Record<string, stri
   return tokens;
 }
 
-/** Pergola's tokens, taproot's own, and the names older pages use, as the browser gets them. */
+/** Pergola's tokens and taproot's own, as the browser gets them. */
 const declarations = readDeclarations(
   [
     readWeb('vendor/pergola/theme.css'),
-    ...['brand', 'legacyTokens'].map(
-      (file) => compile(join(import.meta.dir, `../../src/styles/${file}.scss`)).css
-    ),
+    compile(join(import.meta.dir, '../../src/styles/app.scss')).css,
   ]
     .join('\n')
     // The choice and the mode are the same for the two themes read here.

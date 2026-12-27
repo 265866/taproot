@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { lockScroll, unlockScroll } from '@/components/ui/scrollLock';
+import { lockScroll, unlockScroll } from '@/features/taproot-logs/appLogs/scrollLock';
 
-describe('the scroll lock of the older sheets and modals', () => {
+describe('the scroll lock of the full-screen log', () => {
   let scrolls: number[] = [];
   let classes: Set<string>;
   const saved = { document: globalThis.document, window: globalThis.window };
@@ -40,7 +40,7 @@ describe('the scroll lock of the older sheets and modals', () => {
     lockScroll();
     lockScroll();
     unlockScroll();
-    expect([...classes]).toEqual(['modal-open']);
+    expect([...classes]).toEqual(['log-fullscreen']);
     unlockScroll();
     expect([...classes]).toEqual([]);
     // The page never moved, so nothing moves it back.
@@ -50,7 +50,7 @@ describe('the scroll lock of the older sheets and modals', () => {
   test('keeps the room of a scrollbar only when there is one', () => {
     page(150, 8);
     lockScroll();
-    expect([...classes].sort()).toEqual(['modal-open', 'modal-open-gutter']);
+    expect([...classes].sort()).toEqual(['log-fullscreen', 'log-fullscreen-gutter']);
     unlockScroll();
     expect([...classes]).toEqual([]);
   });
@@ -66,7 +66,7 @@ describe('the scroll lock of the older sheets and modals', () => {
   });
 
   test('an unlock that asks not to restore wins over a later nested unlock, once', () => {
-    // App Logs leaves while fullscreen with a modal open: the panel releases first, the modal last.
+    // The effect and the button may each hold it: the page that leaves releases the first of them.
     lockScroll();
     lockScroll();
     shrink();

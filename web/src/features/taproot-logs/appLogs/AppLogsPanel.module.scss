@@ -382,10 +382,19 @@
   white-space: pre;
 }
 
+:global(html.log-fullscreen) {
+  overflow: hidden;
+}
+
+:global(html.log-fullscreen-gutter) {
+  scrollbar-gutter: stable;
+}
+
 .logCardFullscreen {
   position: fixed;
   inset: 0;
-  z-index: $z-modal - 1;
+  // Over the frame and the phone menu, and under dialogs.
+  z-index: calc(var(--pg-z-dialog) - 1);
   width: 100%;
   height: 100dvh;
   min-height: 0;

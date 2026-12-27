@@ -49,9 +49,6 @@ import { SectionPayload } from './components/sections/SectionPayload';
 import { SectionStreaming } from './components/sections/SectionStreaming';
 import styles from './ConfigPage.module.scss';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 const STATUS_TONE: Record<ConfigStatusTone, Tone> = {
   error: 'danger',
   warning: 'warning',

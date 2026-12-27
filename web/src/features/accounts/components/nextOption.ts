@@ -1,8 +1,8 @@
 /**
- * Where a key press moves the selection in a radio group of `length` options: the arrows step and
- * wrap, Home and End jump to the ends. Other keys return null and leave the event alone.
+ * Where a key press moves the choice among `length` options: the arrows step and wrap, Home and End
+ * jump to the ends. Other keys return null and leave the event alone.
  */
-export function nextSegmentIndex(current: number, key: string, length: number): number | null {
+export function nextOption(current: number, key: string, length: number): number | null {
   if (length === 0) return null;
   switch (key) {
     case 'ArrowRight':

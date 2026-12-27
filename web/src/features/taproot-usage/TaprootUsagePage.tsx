@@ -46,9 +46,6 @@ import { PricingEditor } from './components/PricingEditor';
 import { QueryError } from './components/QueryError';
 import styles from './Usage.module.scss';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 export function TaprootUsagePage() {
   const { t } = useTranslation();
   const frame = usePageFrame();

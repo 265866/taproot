@@ -13,7 +13,7 @@ import {
   getPayloadParamValidationError,
   VISUAL_CONFIG_PAYLOAD_VALUE_TYPE_OPTIONS,
 } from '@/hooks/useVisualConfig';
-import { TextArea } from '../fields/TextArea';
+import { TextArea } from '@/components/TextArea';
 import { ExpandableInput } from './ExpandableInput';
 import { StringListEditor } from './StringListEditor';
 import { buildProtocolOptions, getValidationMessage } from './shared';
@@ -268,6 +268,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
     if (condition.valueType === 'json') {
       return (
         <TextArea
+          mono
           placeholder={getValuePlaceholder(condition.valueType)}
           aria-label={t('config_management.visual.payload_rules.condition_value')}
           value={condition.value}
@@ -302,6 +303,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
     if (rawJsonValues) {
       return (
         <TextArea
+          mono
           placeholder={t('config_management.visual.payload_rules.value_raw_json')}
           aria-label={t('config_management.visual.payload_rules.param_value')}
           value={param.value}
@@ -334,6 +336,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
     if (param.valueType === 'json') {
       return (
         <TextArea
+          mono
           placeholder={getValuePlaceholder(param.valueType)}
           aria-label={t('config_management.visual.payload_rules.param_value')}
           value={param.value}

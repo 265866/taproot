@@ -11,7 +11,6 @@ import {
   Section,
   Switch,
 } from 'pergola';
-import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
 import {
   formatModified,
   getAuthFileStatusMessage,
@@ -48,7 +47,7 @@ import type { AuthFileItem } from '@/types';
 import { formatFileSize } from '@/utils/format';
 import type { StatusBarData } from '@/utils/recentRequests';
 import { ClaudeQuotaSection } from './ClaudeQuotaSection';
-import bar from './statusBar.module.scss';
+import { RequestStatusBar } from './RequestStatusBar';
 import styles from './AccountSheet.module.scss';
 
 type FileActions = Pick<
@@ -337,7 +336,7 @@ export function AccountSheet(props: AccountSheetProps) {
                     </span>
                   </span>
                 </div>
-                {statusData && <ProviderStatusBar statusData={statusData} styles={bar} />}
+                {statusData && <RequestStatusBar statusData={statusData} />}
               </div>
               <AuthFileCooldownSection
                 snapshot={file.cooldownSnapshot}

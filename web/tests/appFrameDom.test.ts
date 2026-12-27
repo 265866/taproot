@@ -11,13 +11,12 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch;
 window.XMLHttpRequest.prototype.send = () => {};
 
-const { act, createElement, Fragment } = await import('react');
+const { act, createElement, Fragment, useState } = await import('react');
 const { createRoot } = await import('react-dom/client');
-const { cancelConfirm, clearToasts } = await import('pergola');
+const { cancelConfirm, clearToasts, Dialog } = await import('pergola');
 await import('@/i18n');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { MainLayout } = await import('@/components/layout/MainLayout');
-const { Modal } = await import('@/components/ui/Modal');
 const { useNotificationStore, usePrivacyStore, useThemeStore } = await import('@/stores');
 const { useAttentionStore } = await import('@/stores/useAttentionStore');
 const { DEMO_ATTENTION } = await import('@/stores/demoAttention');
@@ -113,7 +112,7 @@ describe('the sidebar', () => {
     expect(menu().getAttribute('aria-label')).toBe('Open navigation');
   });
 
-  test('folds on Ctrl+B, but not in a text field or behind an older dialog', async () => {
+  test('folds on Ctrl+B, but not in a text field or behind a dialog', async () => {
     const host = await mount(
       createElement(
         Fragment,
@@ -137,7 +136,7 @@ describe('the sidebar', () => {
         Fragment,
         null,
         createElement(MainLayout),
-        createElement(Modal, { open: true, onClose: () => {}, children: 'x' })
+        createElement(Dialog, { open: true, title: 'Edit', onClose: () => {}, children: 'x' })
       )
     );
     await key({ key: 'b', ctrlKey: true });
@@ -258,24 +257,29 @@ describe('confirmations', () => {
     expect(button('Really').getAttribute('aria-busy')).toBeNull();
   });
 
-  test('over an older dialog, Escape answers the question only', async () => {
+  test('over a dialog, Escape answers the question only', async () => {
     let closed = 0;
-    await mount(
-      createElement(
-        Fragment,
-        null,
-        createElement(Modal, { open: true, title: 'Edit', onClose: () => closed++, children: 'x' }),
-        createElement(AppNotices)
-      )
-    );
+    // The page may draw it anew at any moment, with another function to call.
+    function Editor() {
+      const [open, setOpen] = useState(true);
+      return createElement(Dialog, {
+        open,
+        title: 'Edit',
+        onClose: () => {
+          closed++;
+          setOpen(false);
+        },
+        children: 'x',
+      });
+    }
+    await mount(createElement(Fragment, null, createElement(Editor), createElement(AppNotices)));
     act(() => showConfirmation({ message: 'Discard?', onConfirm: () => {} }));
     expect(question()).not.toBeNull();
     await key({ key: 'Escape' });
     expect(question()).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 400));
     expect(closed).toBe(0);
     await key({ key: 'Escape' });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
     expect(closed).toBe(1);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ describe('taproot mark', () => {
   });
 
   test('every theme defines the mark color, the text color in light and white in dark', () => {
-    expect(THEMES.white['mark-color']).toBe(THEMES.white['text-primary']);
+    expect(THEMES.white['mark-color']).toBe(THEMES.white['pg-text']);
     expect(THEMES.dark['mark-color']).toBe('#f5f5f5');
   });
 });

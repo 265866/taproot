@@ -1,7 +1,7 @@
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Combobox, Section } from 'pergola';
-import { IconNetwork } from '@/components/ui/icons';
+import { IconNetwork } from '@/components/icons';
 import { useThemeStore } from '@/stores';
 import { getAuthFileIcon, getTypeLabel, normalizeProviderKey } from '../constants';
 import styles from './OAuthEditor.module.scss';

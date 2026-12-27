@@ -1,26 +1,22 @@
 /**
- * Drives the option primitives in a DOM (happy-dom): the phone bottom sheet (a modal dialog that
- * traps Tab, closes on Escape, Done, or the backdrop, and gives focus back), the desktop choice
- * menu and popover, and the radio list. The sheet leaves
- * history alone, so the system back gesture leaves the page as with every other modal.
+ * Works the option controls of Accounts and Usage in a DOM (happy-dom): the phone's View dialog (it
+ * holds the keyboard, closes on Escape, Done or a press outside, and gives focus back), Usage's Group
+ * by menu, and the Projection panel with its list of choices. The dialog leaves history alone, so the
+ * system's back gesture leaves the page as with every other dialog.
  */
 import { afterAll, afterEach, describe, expect, jest, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
-const { act, createElement, useState } = await import('react');
+const { act, createElement, useEffect, useState } = await import('react');
 const { createRoot } = await import('react-dom/client');
-const { MemoryRouter } = await import('react-router-dom');
 await import('@/i18n');
-const { BottomSheet, SheetButton, SheetGroup } = await import('@/components/ui/BottomSheet');
-const { ChoiceMenu, PopoverButton, PopoverGroup } = await import('@/components/ui/Dropdown');
-const { RadioList } = await import('@/components/ui/RadioList');
-const { SegmentedControl } = await import('@/components/ui/SegmentedControl');
 const { ViewControls } = await import('@/features/accounts/components/ViewControls');
 const { defaultRange } = await import('@/features/taproot-quota/model/range');
+const { ChoiceButton } = await import('@/features/taproot-usage/components/ChoiceButton');
 const { useUsageParams } = await import('@/features/taproot-usage/hooks/useUsageParams');
-const { useEffect } = await import('react');
+const { withApp } = await import('./helpers/withApp');
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,382 +25,245 @@ afterAll(() => {
   GlobalRegistrator.unregister();
 });
 
-const mounted = new Set<() => void>();
-afterEach(() => {
-  for (const unmount of [...mounted]) unmount();
-});
+let unmount = () => {};
+afterEach(() => unmount());
 
 const mount = (element: ReturnType<typeof createElement>) => {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
-  act(() => root.render(createElement(MemoryRouter, null, element)));
-  const unmount = () => {
-    if (!mounted.delete(unmount)) return;
+  act(() => root.render(withApp(element)));
+  unmount = () => {
     act(() => root.unmount());
     host.remove();
+    unmount = () => {};
   };
-  mounted.add(unmount);
-  return { host, unmount };
+  return host;
 };
 
-const key = (target: EventTarget, name: string, shiftKey = false) => {
-  const event = new KeyboardEvent('keydown', {
-    key: name,
-    shiftKey,
-    bubbles: true,
-    cancelable: true,
+const key = (name: string, shiftKey = false) =>
+  // Closing ends once the dialog has gone, which is a moment later.
+  act(async () => {
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true })
+    );
   });
-  act(() => {
-    target.dispatchEvent(event);
-  });
-  return event;
-};
-/** What a browser does with Tab: the sheet's handler may take it; otherwise focus moves on. */
-const tab = (shiftKey = false) => {
-  const event = key(document.activeElement ?? document.body, 'Tab', shiftKey);
-  if (event.defaultPrevented) return;
-  const order = Array.from(
-    document.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]')
-  ).filter((el) => el.tabIndex >= 0);
-  const active = document.activeElement as HTMLElement;
-  const at = order.indexOf(active);
-  if (at >= 0) {
-    order[(at + (shiftKey ? -1 : 1) + order.length) % order.length]?.focus();
-    return;
-  }
-  // From a container that is not in the order (a dialog), the next element after it in the page.
-  const after = (el: HTMLElement) =>
-    (active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-  (shiftKey ? order.filter((el) => !after(el)).pop() : order.find(after))?.focus();
-};
-const click = (el: Element | null) =>
-  act(() => {
+const click = (el: Element | null | undefined) =>
+  act(async () => {
     (el as HTMLElement).click();
   });
-const sheet = () => document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+const byText = (selector: string, text: string) =>
+  [...document.querySelectorAll(selector)].find((el) => el.textContent === text);
 
-function SheetHarness() {
-  const [open, setOpen] = useState(false);
-  const [hours, setHours] = useState('3');
-  return createElement(
-    'div',
-    null,
-    createElement('button', { id: 'before' }, 'Before'),
-    createElement(
-      SheetButton,
-      { id: 'opener', expanded: open, onClick: () => setOpen(true) },
-      'View'
-    ),
-    createElement(
-      BottomSheet,
-      { open, onClose: () => setOpen(false), title: 'View' },
-      createElement(
-        SheetGroup,
-        { label: 'Burn rate over', labelId: 'burn' },
-        createElement(SegmentedControl, {
-          ariaLabelledBy: 'burn',
-          size: 'large',
-          value: hours,
-          onChange: setHours,
-          options: ['1', '3', '6'].map((h) => ({ value: h, label: `${h}h` })),
-        })
-      ),
-      createElement('button', { id: 'last' }, 'Last')
-    )
-  );
-}
+const CLOCK = Date.parse('2026-11-10T12:00:00Z');
 
-describe('the bottom sheet', () => {
-  test('opens as a labelled modal dialog with focus inside, and its handle is only decoration', () => {
-    const view = mount(createElement(SheetHarness));
-    const opener = document.getElementById('opener')!;
-    opener.focus();
-    click(opener);
-    const dialog = sheet()!;
-    expect(dialog).not.toBeNull();
-    expect(opener.getAttribute('aria-expanded')).toBe('true');
-    expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe(
-      'View'
-    );
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    const handle = dialog.firstElementChild as HTMLElement;
-    expect(handle.getAttribute('aria-hidden')).toBe('true');
-    expect(handle.tabIndex).toBe(-1);
-    expect(handle.children.length).toBe(0);
-    view.unmount();
-  });
-
-  test('Tab and Shift+Tab stay inside it', () => {
-    const view = mount(createElement(SheetHarness));
-    click(document.getElementById('opener'));
-    for (let i = 0; i < 8; i++) {
-      tab();
-      expect(sheet()!.contains(document.activeElement)).toBe(true);
-    }
-    for (let i = 0; i < 8; i++) {
-      tab(true);
-      expect(sheet()!.contains(document.activeElement)).toBe(true);
-    }
-    view.unmount();
-  });
-
-  test('Escape, Done, and the backdrop close it, and focus returns to the button that opened it', () => {
-    jest.useFakeTimers();
-    try {
-      const view = mount(createElement(SheetHarness));
-      const opener = document.getElementById('opener')!;
-      const closeWith = (how: () => void) => {
-        opener.focus();
-        click(opener);
-        expect(sheet()).not.toBeNull();
-        how();
-        act(() => {
-          jest.advanceTimersByTime(250);
-        });
-        expect(sheet()).toBeNull();
-        expect(document.activeElement).toBe(opener);
-        expect(opener.getAttribute('aria-expanded')).toBe('false');
-      };
-      closeWith(() => key(document.activeElement ?? document.body, 'Escape'));
-      closeWith(() =>
-        click(
-          Array.from(sheet()!.querySelectorAll('button')).find((b) => b.textContent === 'Done')!
-        )
-      );
-      closeWith(() =>
-        act(() => {
-          sheet()!.parentElement!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-        })
-      );
-      view.unmount();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  test('a choice inside it applies at once', () => {
-    const view = mount(createElement(SheetHarness));
-    click(document.getElementById('opener'));
-    const six = Array.from(sheet()!.querySelectorAll('[role="radio"]')).find(
-      (b) => b.textContent === '6h'
-    )!;
-    click(six);
-    expect(six.getAttribute('aria-checked')).toBe('true');
-    view.unmount();
-  });
-});
-
-describe('the choice menu', () => {
-  function MenuHarness() {
-    const [value, setValue] = useState('model');
-    return createElement(ChoiceMenu<string>, {
-      label: 'Stack by',
-      ariaLabel: 'Stack the chart by',
-      value,
-      onChange: setValue,
-      options: ['model', 'account', 'provider'].map((v) => ({ value: v, label: v })),
-    });
-  }
-
-  test('opens on the chosen item, the arrows move, a choice closes it and focus returns', () => {
-    const view = mount(createElement(MenuHarness));
-    const trigger = view.host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-    expect(trigger.getAttribute('aria-label')).toBe('Stack the chart by: model');
-    click(trigger);
-    const menu = view.host.querySelector('[role="menu"]')!;
-    expect(document.activeElement?.textContent).toBe('model');
-    key(menu, 'ArrowDown');
-    expect(document.activeElement?.textContent).toBe('account');
-    click(document.activeElement);
-    expect(view.host.querySelector('[role="menu"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    expect(trigger.getAttribute('aria-label')).toBe('Stack the chart by: account');
-    view.unmount();
-  });
-
-  test('Escape closes it without choosing', () => {
-    const view = mount(createElement(MenuHarness));
-    const trigger = view.host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-    click(trigger);
-    key(document.activeElement!, 'Escape');
-    expect(view.host.querySelector('[role="menu"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    expect(trigger.getAttribute('aria-label')).toBe('Stack the chart by: model');
-    view.unmount();
-  });
-});
-
-describe('the projection popover and its radio list', () => {
-  function PopoverHarness() {
-    const [future, setFuture] = useState('same');
-    return createElement(
-      PopoverButton,
-      { ariaLabel: 'Projection', label: 'Projection', value: future },
-      createElement(
-        PopoverGroup,
-        { label: 'Future usage', labelId: 'future' },
-        createElement(RadioList<string>, {
-          variant: 'popover',
-          ariaLabelledBy: 'future',
-          value: future,
-          onChange: setFuture,
-          options: ['same', 'heavy', 'light'].map((v) => ({ value: v, label: v })),
-        })
-      )
-    );
-  }
-
-  test('opens on the chosen option; arrows choose; Escape closes it and returns focus', () => {
-    const view = mount(createElement(PopoverHarness));
-    const trigger = view.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-    click(trigger);
-    expect(view.host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-      'Projection'
-    );
-    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
-    expect(document.activeElement?.textContent).toBe('same');
-    key(document.activeElement!, 'ArrowDown');
-    expect(document.activeElement?.textContent).toBe('heavy');
-    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
-    expect(trigger.textContent).toContain('heavy');
-    key(document.activeElement!, 'Escape');
-    expect(view.host.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    view.unmount();
-  });
-});
-
-describe("the Accounts View sheet's groups", () => {
-  const props = (metricBeside: boolean) => ({
-    phone: true,
+function View({ phone = true, metricBeside = true }: { phone?: boolean; metricBeside?: boolean }) {
+  const [burnHours, setBurnHours] = useState<1 | 3 | 6>(3);
+  const [future, setFuture] = useState<'same' | 'heavy' | 'light' | 'none'>('same');
+  return createElement(ViewControls, {
+    phone,
     metricBeside,
-    view: 'remaining' as const,
-    burnHours: 3 as const,
-    future: 'same' as const,
-    range: defaultRange(Date.parse('2026-11-10T12:00:00Z')),
-    clock: Date.parse('2026-11-10T12:00:00Z'),
+    view: 'remaining',
+    burnHours,
+    future,
+    range: defaultRange(CLOCK),
+    clock: CLOCK,
     onViewChange: () => {},
-    onBurnHoursChange: () => {},
-    onFutureChange: () => {},
+    onBurnHoursChange: setBurnHours,
+    onFutureChange: setFuture,
     onRangeChange: () => {},
     providers: null,
     onProviderChange: () => {},
   });
-  const groups = () =>
-    Array.from(sheet()!.querySelectorAll('[class*="groupHead"] > span:first-child, [id]'))
-      .map((el) => el.textContent)
-      .filter(Boolean);
+}
+const opener = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 
-  test('where the metric fits beside View, the sheet holds burn, future usage, and dates', () => {
-    const view = mount(createElement(ViewControls, props(true)));
-    click(view.host.querySelector('button[aria-haspopup="dialog"]'));
-    const text = sheet()!.textContent ?? '';
-    expect(text).toContain('Burn rate over');
-    expect(text).toContain('Future usage');
-    expect(text).toContain('Dates');
-    expect(text).not.toContain('Chart shows');
-    // R4: the sidebar switch is the only Show emails control.
-    expect(text).not.toContain('Show emails');
-    expect(groups().length).toBeGreaterThan(0);
-    view.unmount();
+describe("the phone's View dialog", () => {
+  test('opens with a name and with focus inside', async () => {
+    mount(createElement(View));
+    expect(opener().getAttribute('aria-expanded')).toBe('false');
+    opener().focus();
+    await click(opener());
+    expect(opener().getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(dialog()!.getAttribute('aria-labelledby')!)!.textContent).toBe(
+      'View'
+    );
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
   });
 
-  test('at 320 px the metric moves into the sheet', () => {
-    const view = mount(createElement(ViewControls, props(false)));
-    expect(view.host.querySelector('[role="radiogroup"]')).toBeNull();
-    click(view.host.querySelector('button[aria-haspopup="dialog"]'));
-    expect(sheet()!.textContent).toContain('Chart shows');
-    expect(sheet()!.textContent).not.toContain('Show emails');
-    view.unmount();
+  test('Tab stays inside it at both ends', async () => {
+    mount(createElement(View));
+    await click(opener());
+    // A browser moves focus itself, except where the dialog takes the key to go round.
+    const stops = [
+      ...dialog()!.querySelectorAll<HTMLElement>('button:not([tabindex="-1"]):not([disabled])'),
+    ];
+    expect(stops.length).toBeGreaterThan(4);
+    stops.at(-1)!.focus();
+    await key('Tab');
+    expect(document.activeElement === stops[0]).toBe(true);
+    await key('Tab', true);
+    expect(document.activeElement === stops.at(-1)).toBe(true);
   });
-});
 
-describe('the bottom sheet and history', () => {
-  const opener = () => document.getElementById('opener')!;
-  const closers = [
-    () =>
-      click(Array.from(sheet()!.querySelectorAll('button')).find((b) => b.textContent === 'Done')!),
-    () => key(document.activeElement ?? document.body, 'Escape'),
-    () =>
-      act(() => {
-        sheet()!.parentElement!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      }),
+  const closers: [string, () => Promise<unknown>][] = [
+    ['Escape', () => key('Escape')],
+    ['Done', () => click(byText('[role="dialog"] button', 'Done'))],
+    [
+      'a press outside',
+      async () => {
+        const outside = dialog()!.parentElement!;
+        await act(async () => {
+          outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        });
+        await click(outside);
+      },
+    ],
   ];
 
-  test('opening and closing it adds no history entry and no popstate listener', () => {
+  test('Escape, Done and a press outside close it, and focus returns to its button', async () => {
+    mount(createElement(View));
+    for (const [name, close] of closers) {
+      opener().focus();
+      await click(opener());
+      expect({ name, open: dialog() !== null }).toEqual({ name, open: true });
+      await close();
+      expect({ name, open: dialog() !== null }).toEqual({ name, open: false });
+      expect(document.activeElement === opener()).toBe(true);
+      expect(opener().getAttribute('aria-expanded')).toBe('false');
+    }
+  });
+
+  test('where the metric fits beside View, it holds the burn rate, future usage and dates', async () => {
+    mount(createElement(View));
+    await click(opener());
+    const text = dialog()!.textContent;
+    for (const group of ['Burn rate over', 'Future usage', 'Dates']) expect(text).toContain(group);
+    expect(text).not.toContain('Chart shows');
+    // The sidebar switch is the only Show emails control.
+    expect(text).not.toContain('Show emails');
+  });
+
+  test('at 320 px the metric moves into it', async () => {
+    const host = mount(createElement(View, { metricBeside: false }));
+    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
+    await click(opener());
+    expect(dialog()!.textContent).toContain('Chart shows');
+    expect(dialog()!.textContent).not.toContain('Show emails');
+  });
+
+  test('opening and closing it adds no history entry and no popstate listener', async () => {
     window.history.replaceState({ idx: 0 }, '', '/#/accounts');
-    const length = window.history.length;
-    const state = window.history.state;
+    const { length, state } = window.history;
+    mount(createElement(View));
     const addListener = jest.spyOn(window, 'addEventListener');
-    const push = jest.spyOn(window.history, 'pushState');
-    const replace = jest.spyOn(window.history, 'replaceState');
-    const back = jest.spyOn(window.history, 'back');
+    const moves = (['pushState', 'replaceState', 'back'] as const).map((name) =>
+      jest.spyOn(window.history, name)
+    );
     try {
-      const view = mount(createElement(SheetHarness));
-      for (const close of closers) {
-        click(opener());
-        expect(sheet()).not.toBeNull();
+      for (const [, close] of closers) {
+        await click(opener());
         expect(window.history.length).toBe(length);
-        close();
+        await close();
       }
-      view.unmount();
-      expect(addListener.mock.calls.filter(([type]) => type === 'popstate')).toEqual([]);
-      expect(push).not.toHaveBeenCalled();
-      expect(replace).not.toHaveBeenCalled();
-      expect(back).not.toHaveBeenCalled();
+      expect(addListener.mock.calls.filter(([type]) => type === 'popstate')).toHaveLength(0);
+      for (const move of moves) expect(move).not.toHaveBeenCalled();
       expect(window.history.length).toBe(length);
       expect(window.history.state).toEqual(state);
     } finally {
       addListener.mockRestore();
-      push.mockRestore();
-      replace.mockRestore();
-      back.mockRestore();
+      for (const move of moves) move.mockRestore();
     }
   });
 
-  test('a sheet that unmounts while open, as when back leaves its page, releases the scroll lock', () => {
-    const view = mount(createElement(SheetHarness));
-    click(opener());
-    expect(document.documentElement.classList.contains('modal-open')).toBe(true);
-    view.unmount();
-    expect(document.documentElement.classList.contains('modal-open')).toBe(false);
-    expect(sheet()).toBeNull();
+  test('a dialog that goes while it is open, as when back leaves its page, frees the page', async () => {
+    mount(createElement(View));
+    const free = document.documentElement.outerHTML.match(/^<html[^>]*>/)![0];
+    await click(opener());
+    expect(document.documentElement.outerHTML.match(/^<html[^>]*>/)![0]).not.toBe(free);
+    unmount();
+    expect(document.documentElement.outerHTML.match(/^<html[^>]*>/)![0]).toBe(free);
+    expect(dialog()).toBeNull();
   });
 
-  test('the Accounts View sheet does not reopen after the phone turns away and back', () => {
+  test('it does not reopen after the phone turns away and back', async () => {
     const control = { setPhone: (_phone: boolean) => {} };
     function Turning() {
       const [phone, set] = useState(true);
       useEffect(() => {
         control.setPhone = set;
       }, [set]);
-      return createElement(ViewControls, {
-        phone,
-        metricBeside: true,
-        view: 'remaining',
-        burnHours: 3,
-        future: 'same',
-        range: defaultRange(Date.parse('2026-11-10T12:00:00Z')),
-        clock: Date.parse('2026-11-10T12:00:00Z'),
-        onViewChange: () => {},
-        onBurnHoursChange: () => {},
-        onFutureChange: () => {},
-        onRangeChange: () => {},
-        providers: null,
-        onProviderChange: () => {},
-      });
+      return createElement(View, { phone });
     }
-    const view = mount(createElement(Turning));
-    click(view.host.querySelector('button[aria-haspopup="dialog"]'));
-    expect(sheet()).not.toBeNull();
-    act(() => control.setPhone(false));
-    act(() => control.setPhone(true));
-    expect(
-      view.host.querySelector('button[aria-haspopup="dialog"]')!.getAttribute('aria-expanded')
-    ).toBe('false');
-    view.unmount();
+    mount(createElement(Turning));
+    await click(opener());
+    expect(dialog()).not.toBeNull();
+    await act(async () => control.setPhone(false));
+    await act(async () => control.setPhone(true));
+    expect(opener().getAttribute('aria-expanded')).toBe('false');
+    expect(dialog()).toBeNull();
+  });
+});
+
+describe("Usage's Group by menu", () => {
+  function Group() {
+    const [value, onChange] = useState('model');
+    return createElement(ChoiceButton<string>, {
+      label: 'Group by',
+      heading: 'Group by',
+      value,
+      onChange,
+      options: ['model', 'account', 'provider'].map((v) => ({ value: v, label: v })),
+    });
+  }
+  const trigger = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+  const menu = () => document.querySelector('[role="menu"]');
+
+  test('marks the chosen one, a choice closes it, and focus returns', async () => {
+    mount(createElement(Group));
+    expect(trigger().getAttribute('aria-label')).toBe('Group by: model');
+    await click(trigger());
+    const items = [...menu()!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    items[0].focus();
+    await key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('account');
+    await click(document.activeElement);
+    expect(menu()).toBeNull();
+    expect(document.activeElement === trigger()).toBe(true);
+    expect(trigger().getAttribute('aria-label')).toBe('Group by: account');
+  });
+
+  test('Escape closes it without choosing', async () => {
+    mount(createElement(Group));
+    await click(trigger());
+    await key('Escape');
+    expect(menu()).toBeNull();
+    expect(document.activeElement === trigger()).toBe(true);
+    expect(trigger().getAttribute('aria-label')).toBe('Group by: model');
+  });
+});
+
+describe('the Projection panel and its list', () => {
+  test('opens on the chosen burn rate; arrows choose in the list; Escape returns focus', async () => {
+    mount(createElement(View, { phone: false }));
+    await click(opener());
+    expect(dialog()!.getAttribute('aria-label')).toBe('Projection');
+    expect(document.activeElement?.textContent).toBe('3h');
+    const list = dialog()!.querySelectorAll('[role="radiogroup"]')[1];
+    list.querySelector<HTMLElement>('[aria-checked="true"]')!.focus();
+    await key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('Heavy (1.5×)');
+    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
+    expect(opener().textContent).toContain('heavy use');
+    await key('Escape');
+    expect(dialog()).toBeNull();
+    expect(document.activeElement === opener()).toBe(true);
   });
 });
 
@@ -424,10 +283,9 @@ describe("Usage's page state setter", () => {
       }, [set]);
       return null;
     }
-    const view = mount(createElement(Probe));
+    mount(createElement(Probe));
     act(() => control.update({ group: 'account' }));
     expect(renders.count).toBeGreaterThan(1);
     expect(seen).toHaveLength(1);
-    view.unmount();
   });
 });

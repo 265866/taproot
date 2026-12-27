@@ -16,7 +16,7 @@ import {
   StatusLabel,
   Switch,
 } from 'pergola';
-import { IconBookOpen, IconCode, IconGithub } from '@/components/ui/icons';
+import { IconBookOpen, IconCode, IconGithub } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import {
   useAuthStore,
@@ -70,9 +70,6 @@ const LINKS = [
   { key: 'webui_repo', href: 'https://github.com/router-for-me/CLIProxyAPI', icon: IconCode },
   { key: 'docs', href: 'https://help.router-for.me/', icon: IconBookOpen },
 ];
-
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
 
 export function SystemPage() {
   const { t, i18n } = useTranslation();

@@ -24,9 +24,9 @@ import {
   Switch,
   TextField,
 } from 'pergola';
-import { IconGithub, IconSidebarStore } from '@/components/ui/icons';
+import { IconGithub, IconSidebarStore } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
-import { TextArea } from '@/features/config/components/fields/TextArea';
+import { TextArea } from '@/components/TextArea';
 import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
@@ -58,9 +58,6 @@ import { SecretFieldInput } from './components/SecretFieldInput';
 import styles from './PluginsPage.module.scss';
 
 type PluginRuntimeWaitStatus = 'ready' | 'globalDisabled' | 'timeout';
-
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
 
 const hasStatus = (error: unknown, status: number) => isRecord(error) && error.status === status;
 
@@ -440,6 +437,7 @@ export function PluginsPage() {
     } else if (fieldType === 'array' || fieldType === 'object') {
       control = (
         <TextArea
+          mono
           value={textValue}
           onValueChange={change}
           placeholder={fieldType === 'array' ? '[]' : '{}'}

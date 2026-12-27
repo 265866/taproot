@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconCheck, IconSearch } from '@/components/ui/icons';
+import { Button, IconCheck, IconSearch, TextField } from 'pergola';
 import {
   getModelExclusionState,
   type ExclusionStats,
@@ -125,14 +125,12 @@ export function ExcludedModelsPanel({
   return (
     <div className={styles.panel}>
       <div className={styles.searchRow}>
-        <IconSearch size={14} className={styles.searchIcon} aria-hidden="true" />
-        <input
+        <TextField
           ref={inputRef}
-          type="text"
-          className={styles.search}
+          prefix={<IconSearch size={14} />}
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
+          onValueChange={(text) => {
+            setQuery(text);
             setHighlight(0);
           }}
           onKeyDown={handleKeyDown}
@@ -179,23 +177,23 @@ export function ExcludedModelsPanel({
           {t('excluded_models.footer_count', { excluded: stats.excluded, total: stats.total })}
         </span>
         <span className={styles.footerActions}>
-          <button
-            type="button"
-            className={styles.footerButton}
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={onSelectAll}
             disabled={disabled || candidates.length === 0}
           >
             {t('excluded_models.select_all')}
-          </button>
-          <button
-            type="button"
-            className={styles.footerButton}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={onClear}
             disabled={disabled}
             aria-label={t('excluded_models.clear_aria')}
           >
             {t('excluded_models.clear')}
-          </button>
+          </Button>
         </span>
       </div>
     </div>

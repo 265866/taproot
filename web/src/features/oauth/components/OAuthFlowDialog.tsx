@@ -171,7 +171,7 @@ function OpenStep({ state, text }: OAuthFlowDialogProps) {
         ) : (
           <>
             <Skeleton height={14} width="80%" />
-            <span className="visually-hidden">{t('auth_login.generating_link')}</span>
+            <span className="pg-sr-only">{t('auth_login.generating_link')}</span>
           </>
         )}
         {url && <CopyButton size="sm" value={url} label={text('copy_link')} />}

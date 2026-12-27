@@ -288,7 +288,7 @@ function PlanStatus({ plan }: { plan: ResetPlan }) {
   const { mask } = useEmailMask();
   return (
     <div className={styles.plan} role="status">
-      <span className="visually-hidden">{t('resets.plan_label')}: </span>
+      <span className="pg-sr-only">{t('resets.plan_label')}: </span>
       {plan.state && (
         <StatusLabel look="pill" tone={PLAN_TONE[plan.state] ?? 'neutral'}>
           {t(`resets.plan_state.${plan.state}`)}

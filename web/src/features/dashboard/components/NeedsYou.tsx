@@ -8,7 +8,7 @@ import {
   type NeedsYouItem,
   type Severity,
 } from 'pergola';
-import { IconSmartphone } from '@/components/ui/icons';
+import { IconSmartphone } from '@/components/icons';
 import type {
   Attention,
   AttentionItem,

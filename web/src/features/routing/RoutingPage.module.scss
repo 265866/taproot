@@ -276,7 +276,7 @@ $label-x: $tier-pad + 1px + $index-size + 10px; // where tier names begin
   @container pg-content (min-width: 860px) {
     position: sticky;
     top: calc(var(--pg-sticky-top) + var(--pg-space-3));
-    z-index: $z-page-sticky;
+    z-index: var(--pg-z-sticky);
   }
 }
 

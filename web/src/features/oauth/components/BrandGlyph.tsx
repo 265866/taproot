@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconPlug } from '@/components/ui/icons';
+import { IconPlug } from '@/components/icons';
 
 /** 提供商品牌图标；插件 logo 加载失败时回退到插头图标。 */
 export function BrandGlyph({

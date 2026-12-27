@@ -31,9 +31,6 @@ const parseMenuIndex = (value = '') => {
   return Number.isInteger(index) && index >= 0 ? index : -1;
 };
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 export function PluginResourcePage() {
   const { t } = useTranslation();
   const frame = usePageFrame();

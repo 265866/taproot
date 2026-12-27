@@ -208,7 +208,7 @@ describe('formatting', () => {
     expect(providerLabel('meta', 'Unknown')).toBe('Muse (Meta)');
     expect(providerLabel('', 'Unknown')).toBe('Unknown');
     expect(providerColor('codex')).toBe('var(--provider-codex)');
-    expect(providerColor('antigravity')).toBe('var(--text-tertiary)');
+    expect(providerColor('antigravity')).toBe('var(--pg-text-faint)');
     expect(modelProvider('claude-sonnet-5-5')).toBe('claude');
     expect(modelProvider('gpt-6-sol')).toBe('codex');
     expect(modelProvider('gemini-3')).toBeNull();

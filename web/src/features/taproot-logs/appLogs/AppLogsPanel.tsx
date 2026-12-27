@@ -30,8 +30,7 @@ import {
   Switch,
   isLayerOpen,
 } from 'pergola';
-import { lockScroll, unlockScroll } from '@/components/ui/scrollLock';
-import { IconMaximize2, IconMinimize2 } from '@/components/ui/icons';
+import { IconMaximize2, IconMinimize2 } from '@/components/icons';
 import { REFRESH_STARTED, outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
@@ -43,6 +42,7 @@ import { taprootApi } from '@/services/api/taproot';
 import { ROUTES } from '@/router/routes';
 import { INITIAL_VISIBLE_LINES, formatUtcOffset } from './model/logBuffer';
 import { useLogStream } from './hooks/useLogStream';
+import { lockScroll, unlockScroll } from './scrollLock';
 import { copyToClipboard } from '@/utils/clipboard';
 import { getErrorMessage } from '@/utils/helpers';
 import { downloadBlob } from '@/utils/download';

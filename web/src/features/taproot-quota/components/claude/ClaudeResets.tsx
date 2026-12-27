@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Callout, IconChevronDown, IconChevronUp } from 'pergola';
-import { IconTimer } from '@/components/ui/icons';
+import { IconTimer } from '@/components/icons';
 import type { AnthropicResetGrantStatus } from '@/services/api/claudeResetGrants';
 import type { ClaudeUsageLimits } from '@/services/api/claudeUsageLimits';
 import type { ResetResult } from '../../live/providers/claude/ClaudeResetGrants';

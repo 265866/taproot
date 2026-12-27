@@ -56,9 +56,6 @@ import { formatCreatedAt, serverZoneLabel } from './model/schedule';
 import { NextBackup } from './NextBackup';
 import styles from './TaprootBackupsPage.module.scss';
 
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
-
 const backupKey = (backup: Backup) => backup.id;
 
 /** Counts a probe for the restore it was sent for, and for no later one. */
@@ -302,7 +299,7 @@ export function TaprootBackupsPage() {
       )}
 
       {loading ? (
-        <span className="visually-hidden" role="status">
+        <span className="pg-sr-only" role="status">
           {t('taproot_backups.loading')}
         </span>
       ) : null}

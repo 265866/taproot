@@ -18,6 +18,11 @@
     outline: 2px solid var(--pg-focus);
     outline-offset: 2px;
   }
+
+  @media (pointer: coarse) {
+    margin-block: calc((1lh - 44px) / 2);
+    padding-block: calc((44px - 1lh) / 2);
+  }
 }
 
 .icon {

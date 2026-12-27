@@ -15,7 +15,6 @@ import {
 import { readAccountsLink, withoutAccountsLink } from '@/router/deepLinks';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { usePageFrame } from '@/components/layout/pageFrame';
-import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { invalidateAuthFileDerivedCaches } from '@/features/authFiles/cacheInvalidation';
 import { AuthFileRefreshResults } from '@/features/authFiles/components/AuthFileRefreshResults';
 import { BatchActionBar } from '@/features/authFiles/components/BatchActionBar';
@@ -54,6 +53,7 @@ import { useAuthStore, useNotificationStore, useThemeStore } from '@/stores';
 import type { AuthFileItem } from '@/types';
 import { copyToClipboard } from '@/utils/clipboard';
 import { statusBarDataFromRecentRequests } from '@/utils/recentRequests';
+import { AccountCheckbox } from './components/AccountCheckbox';
 import { AccountControls } from './components/AccountControls';
 import { AccountSheet } from './components/AccountSheet';
 import { AddAccount } from './components/AddAccount';
@@ -73,9 +73,6 @@ import styles from './AccountsPage.module.scss';
 
 /** Credential files reload in the background this often, as Auth Files did. */
 const FILES_REFRESH_MS = 240_000;
-
-/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
-export const drawsFrame = true;
 
 /**
  * Accounts: the pooled quota charts, then one row per account with its quota, health, and enable
@@ -562,11 +559,11 @@ export function AccountsPage() {
               selecting
                 ? (row, file) =>
                     file && !isRuntimeOnlyAuthFile(file) ? (
-                      <SelectionCheckbox
+                      <AccountCheckbox
                         className={styles.select}
                         checked={selectedFiles.has(file.name)}
                         onChange={() => toggleSelect(file.name)}
-                        ariaLabel={t('accounts.select', { name: accountName(row, showEmails) })}
+                        label={t('accounts.select', { name: accountName(row, showEmails) })}
                       />
                     ) : null
                 : undefined

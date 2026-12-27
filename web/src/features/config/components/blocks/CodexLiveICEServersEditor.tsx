@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, FormField, TextField } from 'pergola';
 import { makeClientId, type CodexLiveICEServerDraft } from '@/types/visualConfig';
 import { FieldGrid } from '../fields/FieldPrimitives';
-import { TextArea } from '../fields/TextArea';
+import { TextArea } from '@/components/TextArea';
 import styles from './Blocks.module.scss';
 
 /**
@@ -51,6 +51,7 @@ export function CodexLiveICEServersEditor({
             </div>
             <FormField label={t('config_management.visual.additions.iceURLs')}>
               <TextArea
+                mono
                 rows={3}
                 value={server.urlsText}
                 disabled={disabled}

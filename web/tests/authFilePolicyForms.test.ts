@@ -56,7 +56,8 @@ describe('credential policy structured forms', () => {
     expect(html).not.toContain('errorRulesText');
     // Textareas remain only for individual literal/regex conditions.
     expect(html.match(/<textarea\b/g)).toHaveLength(3);
-    expect(html).toContain('aria-label="Alias" required=""');
+    // Its label says that it is needed, and so does the field itself.
+    expect(html).toMatch(/<input(?=[^>]*value="public")(?=[^>]*required="")[^>]*>/);
     expect(html).not.toContain('Alias (optional)');
   });
 
@@ -65,7 +66,12 @@ describe('credential policy structured forms', () => {
       ...render(original, true).matchAll(/<(?:input|textarea|select|button)\b[^>]*>/g),
     ];
     expect(controls.length).toBeGreaterThan(12);
-    for (const control of controls) expect(control[0]).toContain('disabled=""');
+    // Pergola's controls stay in the Tab order and say that they are locked. `accountsManageDom`
+    // presses each of them during a save.
+    for (const [control] of controls) {
+      expect(control).toMatch(/ disabled=""|aria-disabled="true"/);
+      if (/^<(input|textarea)/.test(control)) expect(control).toMatch(/ disabled=""|readonly=""/i);
+    }
   });
 
   test('provides unique label targets and accessible action buttons', () => {
@@ -73,8 +79,9 @@ describe('credential policy structured forms', () => {
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
     for (const label of html.matchAll(/\bfor="([^"]+)"/g)) expect(ids).toContain(label[1]);
-    expect(html).toContain('aria-haspopup="listbox"');
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).toMatch(/<select|aria-haspopup="listbox"/);
+    for (const [control] of html.matchAll(/<button\b[^>]*>/g))
+      expect(control).toContain('type="button"');
   });
 
   test('inherited errors do not pretend to override provider rules', () => {
