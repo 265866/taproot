@@ -7,7 +7,7 @@ GlobalRegistrator.register({ url: 'http://localhost/' });
 const { act, createElement } = await import('react');
 const { createRoot } = await import('react-dom/client');
 await import('@/i18n');
-const { taprootApi } = await import('@/services/api/taproot');
+const { TaprootApiError, taprootApi } = await import('@/services/api/taproot');
 const { TaprootBackupsPage } = await import('@/features/taproot-backups/TaprootBackupsPage');
 const { useBackupRuns } = await import('@/features/taproot-backups/backupRuns');
 const { withApp } = await import('./helpers/withApp');
@@ -66,13 +66,14 @@ const byName = (name: string) =>
     (button) => (button.getAttribute('aria-label') ?? button.textContent) === name
   );
 const press = (button: HTMLButtonElement) => act(async () => button.click());
-const askAndType = async (id = ID) => {
-  await press(byName(`Restore backup ${id}`)[0]);
-  const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, id);
+const type = (field: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
+const askAndType = async (id = ID) => {
+  await press(byName(`Restore backup ${id}`)[0]);
+  await type(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, id);
 };
 
 test('a backup that still runs when the page is left is not started twice', async () => {
@@ -181,4 +182,27 @@ test('a later restore takes the place of an earlier one, and its probes are its 
   expect(status()).not.toContain(ID);
   await act(async () => asked.forEach((answer) => answer({ backups: [backup, other] })));
   expect(useBackupRuns.getState().done?.watch?.probes).toBe(0);
+});
+
+test('a lockout is overridden only by the second question, for the id that is typed', async () => {
+  const { spy, waiting } = held('restoreBackup');
+  await mount();
+  await askAndType();
+  await press(byName('Restore')[0]);
+  const overrides = () => spy.mock.calls.map((call) => (call as never[])[1]?.['allowLockout']);
+  expect(overrides()).toEqual([false]);
+  const lockout = () => new TaprootApiError(409, 'would_lock_out', 'This would lock you out.');
+  await act(async () => waiting[0].reject(lockout()));
+  expect(byName('Restore')).toHaveLength(0);
+  // Typing again takes the answer back, so the server is asked first once more.
+  const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  await type(field, ID.slice(0, -1));
+  expect(byName('Restore anyway')).toHaveLength(0);
+  await type(field, ID);
+  await press(byName('Restore')[0]);
+  expect(overrides()).toEqual([false, false]);
+  await act(async () => waiting[1].reject(lockout()));
+  await press(byName('Restore anyway')[0]);
+  expect(overrides()).toEqual([false, false, true]);
+  expect(spy.mock.calls.every((call) => (call as unknown[])[0] === ID)).toBe(true);
 });

@@ -108,3 +108,23 @@ test('a row opens its detail through one real link that covers it', async () => 
   expect(links[0].getAttribute('href')).toBe('/request-logs?requestId=one');
   expect(links[0].className).toContain('pg-cover');
 });
+
+test('an email in a request path is masked in the list and in its detail', async () => {
+  const path = '/v1/files/dana@example.com';
+  const { container, waiting } = await mount('/request-logs');
+  await act(async () => waiting[0].answer([{ ...row('mail', 200), path, url: path }]));
+  const link = container.querySelector<HTMLAnchorElement>('tbody a')!;
+  expect(link.textContent).toContain('/v1/files/');
+  expect(container.innerHTML).not.toContain('dana@example.com');
+  const detail = spyOn(taprootApi, 'requestLog').mockResolvedValue({
+    meta: { ...row('mail', 200), path, url: path },
+    request: { method: 'POST', url: path, headers: {}, body: '' },
+    response: { status: 200, headers: {}, body: '' },
+    upstream: {},
+  } as never);
+  cleanups.push(() => detail.mockRestore());
+  await act(async () => link.click());
+  expect(detail).toHaveBeenCalledTimes(1);
+  expect(container.textContent).toContain('/v1/files/');
+  expect(container.innerHTML).not.toContain('dana@example.com');
+});

@@ -53,8 +53,10 @@ const price = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
+const other = { ...price, modelPattern: 'claude-haiku-*' };
+
 async function mount(path: string) {
-  const prices = spyOn(taprootApi, 'prices').mockResolvedValue({ prices: [price] });
+  const prices = spyOn(taprootApi, 'prices').mockResolvedValue({ prices: [price, other] });
   const spies = [
     prices,
     spyOn(taprootApi, 'accounts').mockResolvedValue({ accounts: [] }),
@@ -110,4 +112,42 @@ test('the price editor stays through a resize, with its text, focus and one read
     'unsaved'
   );
   expect(router.state.location.pathname).toBe('/usage');
+});
+
+test('prices are sent as they stand in the table, and never with one missing', async () => {
+  width(false);
+  const { container } = await mount('/usage?tab=pricing');
+  const puts = spyOn(taprootApi, 'putPrices').mockImplementation(async (prices) => ({ prices }));
+  cleanups.push(() => puts.mockRestore());
+  const press = (name: string) =>
+    act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name)!
+        .click()
+    );
+  await type(field('claude-opus-* Input'), '');
+  await press('Save prices');
+  expect(puts).not.toHaveBeenCalled();
+  expect(field('claude-opus-* Input').getAttribute('aria-invalid')).toBe('true');
+  await type(field('claude-opus-* Input'), '3.25');
+  await press('Save prices');
+  expect(puts.mock.calls).toEqual([[[{ ...price, input: 3.25 }, other]]]);
+  await press('Remove claude-haiku-*');
+  expect(container.querySelector('input[aria-label="claude-haiku-* Input"]')).toBeNull();
+  await press('Save prices');
+  expect(puts.mock.calls[1]).toEqual([[{ ...price, input: 3.25 }]]);
+});
+
+test('a phone gets the menu of views and the options, a desktop the tabs', async () => {
+  const resize = width(true);
+  const { container } = await mount('/usage?tab=pricing');
+  const labels = () =>
+    [...container.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? '');
+  expect(container.querySelector('[role="tablist"]')).toBeNull();
+  expect(container.querySelector('section[aria-label="Pricing"]')).not.toBeNull();
+  expect(labels().filter((label) => label.startsWith('Options'))).toHaveLength(1);
+  await resize(false);
+  expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5);
+  expect(container.querySelector('[role="tabpanel"]')!.getAttribute('aria-label')).toBe('Pricing');
+  expect(labels().filter((label) => label.startsWith('Options'))).toHaveLength(0);
 });
