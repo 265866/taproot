@@ -6,20 +6,26 @@ import {
   hex,
   mustColor,
   oklch,
-  rawTokens,
   readWeb,
   type Rgba,
 } from './helpers/themeTokens';
 
-const usage = readWeb('src/features/taproot-usage/TaprootUsage.module.scss');
-const lightSeries = rawTokens(usage, '.vizRoot');
 const series = {
-  white: lightSeries,
-  dark: { ...lightSeries, ...rawTokens(usage, ":global([data-pg-mode='dark']) .vizRoot") },
+  white: seriesOf('white'),
+  dark: seriesOf('dark'),
 };
 
+/** Pergola's chart colors, which Usage draws its series with. */
+function seriesOf(mode: 'white' | 'dark'): Record<string, string> {
+  const css = readWeb('vendor/pergola/theme.css');
+  const pairs = [...css.matchAll(/--pg-(series-\d): light-dark\((#\w{6}), (#\w{6})\)/g)];
+  return Object.fromEntries(
+    pairs.map(([, name, light, dark]) => [name, mode === 'dark' ? dark : light])
+  );
+}
+
 const slots = (mode: keyof typeof series): Rgba[] =>
-  Array.from({ length: 8 }, (_, i) => hex(series[mode][`usage-series-${i + 1}`]));
+  Array.from({ length: 8 }, (_, i) => hex(series[mode][`series-${i + 1}`]));
 
 // A series must never read as one of these: the provider hues identify provider data, the status
 // colors carry success, failure, and warning, and the accent and primary button mark interface.
@@ -37,7 +43,7 @@ const RESERVED = [
 describe('usage series palette', () => {
   test('defines eight literal slots in both palettes', () => {
     for (const tokens of [series.white, series.dark]) {
-      const names = Object.keys(tokens).filter((k) => /^usage-series-\d$/.test(k));
+      const names = Object.keys(tokens).filter((k) => /^series-\d$/.test(k));
       expect(names).toHaveLength(8);
       for (const name of names) expect(tokens[name]).toMatch(/^#[0-9a-f]{6}$/i);
     }

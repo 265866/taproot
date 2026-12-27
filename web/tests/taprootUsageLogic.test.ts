@@ -521,22 +521,22 @@ describe('series colors and links', () => {
     const order = ['8dc6f68dec36dcc4', 'f2a3f5069de30215'];
     // f2a3 ranks first by cost but stays in slot 2.
     const accounts = groupColors('account', ['f2a3f5069de30215', '8dc6f68dec36dcc4'], order);
-    expect(accounts.get('f2a3f5069de30215')).toBe('var(--usage-series-2)');
-    expect(accounts.get('8dc6f68dec36dcc4')).toBe('var(--usage-series-1)');
+    expect(accounts.get('f2a3f5069de30215')).toBe('var(--pg-series-2)');
+    expect(accounts.get('8dc6f68dec36dcc4')).toBe('var(--pg-series-1)');
     expect(groupColors('provider', ['codex', 'claude'], []).get('claude')).toBe(
       'var(--provider-claude)'
     );
     const models = groupColors('model', ['a', 'b', 'claude-opus-5-5', OTHER_GROUP], []);
-    expect(models.get('claude-opus-5-5')).toBe('var(--usage-series-3)');
-    expect(models.get(OTHER_GROUP)).toBe('var(--usage-series-other)');
+    expect(models.get('claude-opus-5-5')).toBe('var(--pg-series-3)');
+    expect(models.get(OTHER_GROUP)).toBe('var(--pg-series-other)');
   });
 
   test('an account past the fixed slots takes a color no other series has', () => {
     const order = ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'];
     const ranked = ['a0', 'a8', 'a2', 'a1', 'a3', 'a4', 'a5', OTHER_GROUP];
     const colors = groupColors('account', ranked, order);
-    expect(colors.get('a1')).toBe('var(--usage-series-2)');
-    expect(colors.get('a8')).toBe('var(--usage-series-7)');
+    expect(colors.get('a1')).toBe('var(--pg-series-2)');
+    expect(colors.get('a8')).toBe('var(--pg-series-7)');
     expect(new Set(colors.values()).size).toBe(ranked.length);
   });
 

@@ -1,7 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  Callout,
+  CodeText,
+  DataTable,
+  EmptyState,
+  Section,
+  StatusLabel,
+  type TableColumn,
+} from 'pergola';
 import { taprootApi, type UsageDevice } from '@/services/api/taproot';
 import { useTaprootQuery } from '../hooks/useTaprootQuery';
+import { CONTENT } from './columns';
+import { LoadingBar } from './LoadingBar';
 import { QueryError } from './QueryError';
 import { toIso, type TimeWindow } from '../logic/range';
 import type { SortDirection } from '../logic/summary';
@@ -15,7 +27,7 @@ import {
   type DeviceColumn,
 } from '../logic/devices';
 import { DASH, formatDateTime, formatRatio, formatTokens, formatUSD } from '../logic/format';
-import styles from '../TaprootUsage.module.scss';
+import styles from '../Usage.module.scss';
 
 interface Props {
   window: TimeWindow;
@@ -45,10 +57,10 @@ export function DevicesView({
   return (
     <>
       <QueryError query={query} />
-      {query.loading ? <div className={styles.loadingBar} /> : null}
+      {query.loading ? <LoadingBar /> : null}
       {query.data ? (
         <div
-          className={`${styles.page} ${query.current ? '' : styles.stale}`}
+          className={`${styles.stack} ${query.current ? '' : styles.stale}`}
           aria-busy={query.loading}
         >
           {flagged.length > 0 ? <TtlAdvice devices={flagged} /> : null}
@@ -67,35 +79,29 @@ function deviceName(d: UsageDevice, unknown: string): string {
 export function TtlAdvice({ devices }: { devices: readonly UsageDevice[] }) {
   const { t } = useTranslation();
   return (
-    <section className={styles.panel} aria-labelledby="ttl-advice-title">
-      <div className={styles.panelHead}>
-        <div>
-          <h2 className={styles.panelTitle} id="ttl-advice-title">
-            {t('taproot_usage.devices.ttl_title')}
-          </h2>
-          <p className={styles.panelDesc}>
-            {t('taproot_usage.devices.ttl_desc', {
-              share: formatRatio(TTL_FLAG_SHARE, 0),
-              min: TTL_MIN_SPLIT_REQUESTS,
-            })}
-          </p>
-        </div>
-      </div>
+    <Section
+      title={t('taproot_usage.devices.ttl_title')}
+      caption={t('taproot_usage.devices.ttl_desc', {
+        share: formatRatio(TTL_FLAG_SHARE, 0),
+        min: TTL_MIN_SPLIT_REQUESTS,
+      })}
+      frame="padded"
+    >
       {devices.map((d) => {
         const m = d.mainConversation;
         const e = m.estimate;
         const name = deviceName(d, t('taproot_usage.devices.unknown'));
         return (
-          <div key={d.deviceId} className={styles.ttlAdvice}>
-            <div className={styles.ttlHead}>
+          <div key={d.deviceId} className={styles.device}>
+            <div className={styles.deviceHead}>
               <strong>{name}</strong>
-              <span className={styles.ttlShare}>
-                <span className={styles.ttlShareValue}>{formatRatio(m.fiveMinuteShare, 0)}</span>{' '}
+              <span>
+                <span className={styles.share}>{formatRatio(m.fiveMinuteShare, 0)}</span>{' '}
                 {t('taproot_usage.devices.ttl_share')}
               </span>
             </div>
             <SplitBar fiveMinute={m.cacheWrite5mTokens} oneHour={m.cacheWrite1hTokens} wide />
-            <p className={styles.ttlMeasured}>
+            <p>
               {t('taproot_usage.devices.ttl_measured', {
                 fiveMinute: formatTokens(m.cacheWrite5mTokens),
                 oneHour: formatTokens(m.cacheWrite1hTokens),
@@ -103,25 +109,23 @@ export function TtlAdvice({ devices }: { devices: readonly UsageDevice[] }) {
               })}
             </p>
             {e.netSavingsUSD < 0 ? (
-              <p className={styles.ttlMeasured}>
+              <p>
                 {t('taproot_usage.devices.ttl_keep', {
                   device: name,
                   amount: formatUSD(-e.netSavingsUSD),
                 })}
               </p>
             ) : (
-              <p className={styles.callout}>
+              <Callout tone="warning">
                 {t('taproot_usage.devices.ttl_fix_before', { device: name })}{' '}
-                <code className={styles.mono}>&quot;promptCacheTtl&quot;: &quot;1h&quot;</code>{' '}
+                <CodeText look="chip">&quot;promptCacheTtl&quot;: &quot;1h&quot;</CodeText>{' '}
                 {t('taproot_usage.devices.ttl_fix_after')}{' '}
-                <code className={styles.mono}>~/.claude/settings.json</code>
+                <CodeText look="chip">~/.claude/settings.json</CodeText>
                 {t('taproot_usage.devices.ttl_fix_version')}
-              </p>
+              </Callout>
             )}
-            <p className={styles.ttlEstimate}>
-              <span className={`${styles.badge} ${styles.badgeWarn}`}>
-                {t('taproot_usage.devices.estimate_badge')}
-              </span>{' '}
+            <p>
+              <StatusLabel tone="warning">{t('taproot_usage.devices.estimate_badge')}</StatusLabel>{' '}
               {e.rewriteRequests > 0
                 ? t('taproot_usage.devices.estimate_rewrites', {
                     count: e.rewriteRequests,
@@ -145,7 +149,7 @@ export function TtlAdvice({ devices }: { devices: readonly UsageDevice[] }) {
           </div>
         );
       })}
-    </section>
+    </Section>
   );
 }
 
@@ -169,33 +173,24 @@ function SplitBar({
   });
   return (
     <span
-      className={`${styles.splitBar} ${wide ? styles.splitBarWide : ''}`}
+      className={`${styles.split} ${wide ? styles.splitWide : ''}`}
       role="img"
       aria-label={label}
       title={label}
     >
-      <span className={styles.split5m} style={{ width: `${share * 100}%` }} />
-      <span className={styles.split1h} style={{ width: `${(1 - share) * 100}%` }} />
+      <span className={styles.fiveMinutes} style={{ width: `${share * 100}%` }} />
+      <span className={styles.oneHour} style={{ width: `${(1 - share) * 100}%` }} />
     </span>
   );
 }
-
-const COLUMNS: { id: DeviceColumn; labelKey: string; numeric: boolean }[] = [
-  { id: 'name', labelKey: 'taproot_usage.devices.device', numeric: false },
-  { id: 'login', labelKey: 'taproot_usage.devices.login', numeric: false },
-  { id: 'requests', labelKey: 'taproot_usage.devices.requests', numeric: true },
-  { id: 'costUSD', labelKey: 'taproot_usage.devices.cost', numeric: true },
-  { id: 'tokens', labelKey: 'taproot_usage.devices.tokens', numeric: true },
-  { id: 'cacheHitRatio', labelKey: 'taproot_usage.devices.cache_hit', numeric: true },
-  { id: 'fiveMinuteShare', labelKey: 'taproot_usage.devices.split', numeric: false },
-  { id: 'ttl', labelKey: 'taproot_usage.devices.ttl', numeric: false },
-];
 
 interface TableProps {
   devices: readonly UsageDevice[];
   showEmails: boolean;
   onViewRequests: (deviceId: string) => void;
 }
+
+const deviceKey = (device: UsageDevice) => device.deviceId;
 
 export function DevicesTable({ devices, showEmails, onViewRequests }: TableProps) {
   const { t } = useTranslation();
@@ -207,104 +202,119 @@ export function DevicesTable({ devices, showEmails, onViewRequests }: TableProps
     () => sortDevices(devices, sort.column, sort.direction),
     [devices, sort.column, sort.direction]
   );
-  const toggleSort = (column: DeviceColumn) =>
-    setSort((prev) =>
-      prev.column === column
-        ? { column, direction: prev.direction === 'desc' ? 'asc' : 'desc' }
-        : { column, direction: column === 'name' || column === 'login' ? 'asc' : 'desc' }
-    );
-  const unknown = t('taproot_usage.devices.unknown');
+  const columns = useMemo(
+    (): TableColumn<UsageDevice>[] => [
+      {
+        id: 'name',
+        width: '1fr',
+        header: t('taproot_usage.devices.device'),
+        sort: 'asc',
+        cell: (d) => {
+          const name = deviceName(d, t('taproot_usage.devices.unknown'));
+          return (
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => onViewRequests(d.deviceId)}
+              title={t('taproot_usage.devices.view_requests', { device: name })}
+            >
+              {name}
+            </Button>
+          );
+        },
+      },
+      {
+        id: 'login',
+        width: CONTENT,
+        header: t('taproot_usage.devices.login'),
+        sort: 'asc',
+        cell: (d) => loginLabel(d.login, showEmails) || DASH,
+      },
+      {
+        id: 'requests',
+        width: CONTENT,
+        header: t('taproot_usage.devices.requests'),
+        kind: 'number',
+        sort: 'desc',
+        cell: (d) => d.requests.toLocaleString(),
+      },
+      {
+        id: 'costUSD',
+        width: CONTENT,
+        header: t('taproot_usage.devices.cost'),
+        kind: 'number',
+        sort: 'desc',
+        cell: (d) => formatUSD(d.costUSD),
+      },
+      {
+        id: 'tokens',
+        width: CONTENT,
+        header: t('taproot_usage.devices.tokens'),
+        kind: 'number',
+        sort: 'desc',
+        cell: (d) => formatTokens(deviceTokens(d)),
+      },
+      {
+        id: 'cacheHitRatio',
+        width: CONTENT,
+        header: t('taproot_usage.devices.cache_hit'),
+        kind: 'number',
+        sort: 'desc',
+        cell: (d) => formatRatio(d.cacheHitRatio),
+      },
+      {
+        id: 'fiveMinuteShare',
+        width: CONTENT,
+        header: t('taproot_usage.devices.split'),
+        sort: 'desc',
+        cell: (d) => (
+          <SplitBar
+            fiveMinute={d.mainConversation.cacheWrite5mTokens}
+            oneHour={d.mainConversation.cacheWrite1hTokens}
+          />
+        ),
+      },
+      {
+        id: 'ttl',
+        width: CONTENT,
+        header: t('taproot_usage.devices.ttl'),
+        sort: 'desc',
+        cell: (d) => {
+          const status = ttlStatus(d);
+          const words = t(`taproot_usage.devices.status_${status}`);
+          return status === 'flag' ? (
+            <StatusLabel tone="warning">{words}</StatusLabel>
+          ) : (
+            <span className={styles.muted}>{words}</span>
+          );
+        },
+      },
+      {
+        id: 'last_seen',
+        width: CONTENT,
+        header: t('taproot_usage.devices.last_seen'),
+        cell: (d) => (d.lastSeen ? formatDateTime(d.lastSeen) : DASH),
+      },
+    ],
+    [t, showEmails, onViewRequests]
+  );
 
   return (
-    <section className={styles.panel}>
-      <div className={styles.panelHead}>
-        <div>
-          <h2 className={styles.panelTitle}>{t('taproot_usage.devices.title')}</h2>
-          <p className={styles.panelDesc}>{t('taproot_usage.devices.desc')}</p>
-        </div>
-      </div>
+    <Section title={t('taproot_usage.devices.title')} caption={t('taproot_usage.devices.desc')}>
       {devices.length === 0 ? (
-        <div className={styles.empty}>{t('taproot_usage.devices.empty')}</div>
+        <EmptyState look="line" title={t('taproot_usage.devices.empty')} />
       ) : (
-        <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                {COLUMNS.map((column) => {
-                  const active = sort.column === column.id;
-                  const label = t(column.labelKey);
-                  return (
-                    <th
-                      key={column.id}
-                      className={column.numeric ? styles.num : undefined}
-                      aria-sort={
-                        active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'
-                      }
-                    >
-                      <button
-                        type="button"
-                        className={styles.sortButton}
-                        data-active={active}
-                        onClick={() => toggleSort(column.id)}
-                        aria-label={t('taproot_usage.breakdown.sort_by', { column: label })}
-                      >
-                        {label}
-                        <span aria-hidden="true">
-                          {active ? (sort.direction === 'asc' ? '↑' : '↓') : ''}
-                        </span>
-                      </button>
-                    </th>
-                  );
-                })}
-                <th>{t('taproot_usage.devices.last_seen')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((d) => {
-                const status = ttlStatus(d);
-                const name = deviceName(d, unknown);
-                return (
-                  <tr key={d.deviceId}>
-                    <td>
-                      <button
-                        type="button"
-                        className={styles.linkButton}
-                        onClick={() => onViewRequests(d.deviceId)}
-                        title={t('taproot_usage.devices.view_requests', { device: name })}
-                      >
-                        {name}
-                      </button>
-                    </td>
-                    <td>{loginLabel(d.login, showEmails) || DASH}</td>
-                    <td className={styles.num}>{d.requests.toLocaleString()}</td>
-                    <td className={styles.num}>{formatUSD(d.costUSD)}</td>
-                    <td className={styles.num}>{formatTokens(deviceTokens(d))}</td>
-                    <td className={styles.num}>{formatRatio(d.cacheHitRatio)}</td>
-                    <td>
-                      <SplitBar
-                        fiveMinute={d.mainConversation.cacheWrite5mTokens}
-                        oneHour={d.mainConversation.cacheWrite1hTokens}
-                      />
-                    </td>
-                    <td>
-                      {status === 'flag' ? (
-                        <span className={`${styles.badge} ${styles.badgeWarn}`}>
-                          {t('taproot_usage.devices.status_flag')}
-                        </span>
-                      ) : (
-                        <span className={styles.muted}>
-                          {t(`taproot_usage.devices.status_${status}`)}
-                        </span>
-                      )}
-                    </td>
-                    <td>{d.lastSeen ? formatDateTime(d.lastSeen) : DASH}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={t('taproot_usage.devices.title')}
+          columns={columns}
+          rows={sorted}
+          rowKey={deviceKey}
+          sort={sort}
+          onSortChange={(next) => setSort({ ...next, column: next.column as DeviceColumn })}
+          presorted
+          cardsBelow={false}
+        />
       )}
-    </section>
+    </Section>
   );
 }

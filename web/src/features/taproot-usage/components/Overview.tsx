@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChoiceMenu } from '@/components/ui/Dropdown';
+import { EmptyState, Section } from 'pergola';
 import type { UsageGroupBy, UsageSummary } from '@/services/api/taproot';
 import {
   OTHER_GROUP,
@@ -14,10 +14,11 @@ import {
 } from '../logic/summary';
 import { groupColors } from '../logic/viz';
 import { GROUP_BYS } from '../hooks/useUsageParams';
+import { ChoiceButton } from './ChoiceButton';
 import { KpiTiles } from './KpiTiles';
 import { BreakdownTable } from './BreakdownTable';
 import { CostChart, PercentileChart, RequestsChart, TokenMultiples, type TimeAxis } from './Charts';
-import styles from '../TaprootUsage.module.scss';
+import styles from '../Usage.module.scss';
 
 interface Props {
   summary: UsageSummary;
@@ -62,7 +63,7 @@ function OverviewView({
       series.map((s) => ({
         id: s.id,
         label: s.key === OTHER_GROUP ? t('taproot_usage.other_group') : labelFor(s.key),
-        color: colors.get(s.key) ?? 'var(--usage-series-other)',
+        color: colors.get(s.key) ?? 'var(--pg-series-other)',
       })),
     [series, colors, labelFor, t]
   );
@@ -75,7 +76,7 @@ function OverviewView({
   );
   const ttft = useMemo(() => (byProvider ? latencyRows(byProvider, 'ttft') : null), [byProvider]);
   const breakdown = useMemo(() => breakdownRows(ranked), [ranked]);
-  const otherColor = series.some((s) => s.key === OTHER_GROUP) ? 'var(--usage-series-other)' : null;
+  const otherColor = series.some((s) => s.key === OTHER_GROUP) ? 'var(--pg-series-other)' : null;
 
   const empty = summary.totals.requests === 0;
 
@@ -83,22 +84,18 @@ function OverviewView({
     <>
       <KpiTiles totals={summary.totals} />
 
-      <section className={styles.panel}>
-        <div className={styles.panelHead}>
-          <div>
-            <h2 className={styles.panelTitle}>{t('taproot_usage.charts.cost_title')}</h2>
-            <p className={styles.panelDesc}>
-              {t('taproot_usage.charts.cost_desc', {
-                group: t(`taproot_usage.group.${groupBy}`).toLowerCase(),
-              })}
-            </p>
-          </div>
-          {stackBy ? (
-            <ChoiceMenu<UsageGroupBy>
+      <Section
+        title={t('taproot_usage.charts.cost_title')}
+        caption={t('taproot_usage.charts.cost_desc', {
+          group: t(`taproot_usage.group.${groupBy}`).toLowerCase(),
+        })}
+        action={
+          stackBy ? (
+            <ChoiceButton<UsageGroupBy>
               align="end"
               label={t('taproot_usage.group.group_by')}
+              prefix={t('taproot_usage.group.group_by')}
               heading={t('taproot_usage.group.group_by')}
-              ariaLabel={t('taproot_usage.group.group_by')}
               value={stackBy.value}
               onChange={stackBy.onChange}
               options={GROUP_BYS.map((group) => ({
@@ -106,64 +103,57 @@ function OverviewView({
                 label: t(`taproot_usage.group.${group}`),
               }))}
             />
-          ) : null}
-        </div>
+          ) : undefined
+        }
+        frame="padded"
+      >
         {empty ? (
-          <div className={styles.empty}>{t('taproot_usage.charts.no_data')}</div>
+          <EmptyState look="line" title={t('taproot_usage.charts.no_data')} />
         ) : (
           <CostChart rows={cost} entries={costEntries} axis={axis} />
         )}
-      </section>
+      </Section>
 
       {empty ? null : (
         <>
-          <div className={styles.chartGrid}>
-            <section className={styles.panel}>
-              <div className={styles.panelHead}>
-                <div>
-                  <h2 className={styles.panelTitle}>{t('taproot_usage.charts.tokens_title')}</h2>
-                  <p className={styles.panelDesc}>{t('taproot_usage.charts.tokens_desc')}</p>
-                </div>
-              </div>
+          <div className={styles.charts}>
+            <Section
+              title={t('taproot_usage.charts.tokens_title')}
+              caption={t('taproot_usage.charts.tokens_desc')}
+              frame="padded"
+            >
               <TokenMultiples rows={tokens} axis={axis} />
-            </section>
-            <section className={styles.panel}>
-              <div className={styles.panelHead}>
-                <h2 className={styles.panelTitle}>{t('taproot_usage.charts.requests_title')}</h2>
-              </div>
+            </Section>
+            <Section title={t('taproot_usage.charts.requests_title')} frame="padded">
               <RequestsChart rows={requests} axis={axis} />
-            </section>
+            </Section>
             {latency ? (
-              <section className={styles.panel}>
-                <div className={styles.panelHead}>
-                  <div>
-                    <h2 className={styles.panelTitle}>{t('taproot_usage.charts.latency_title')}</h2>
-                    <p className={styles.panelDesc}>{t('taproot_usage.charts.percentile_desc')}</p>
-                  </div>
-                </div>
+              <Section
+                title={t('taproot_usage.charts.latency_title')}
+                caption={t('taproot_usage.charts.percentile_desc')}
+                frame="padded"
+              >
                 <PercentileChart
                   series={latency.series}
                   rows={latency.rows}
                   axis={axis}
                   ariaLabel={t('taproot_usage.charts.latency_title')}
                 />
-              </section>
+              </Section>
             ) : null}
             {ttft ? (
-              <section className={styles.panel}>
-                <div className={styles.panelHead}>
-                  <div>
-                    <h2 className={styles.panelTitle}>{t('taproot_usage.charts.ttft_title')}</h2>
-                    <p className={styles.panelDesc}>{t('taproot_usage.charts.percentile_desc')}</p>
-                  </div>
-                </div>
+              <Section
+                title={t('taproot_usage.charts.ttft_title')}
+                caption={t('taproot_usage.charts.percentile_desc')}
+                frame="padded"
+              >
                 <PercentileChart
                   series={ttft.series}
                   rows={ttft.rows}
                   axis={axis}
                   ariaLabel={t('taproot_usage.charts.ttft_title')}
                 />
-              </section>
+              </Section>
             ) : null}
           </div>
 
