@@ -81,8 +81,16 @@ function serve(start: AccessDevices) {
     });
     return name === 'allow' ? { allowed: true } : { dismissed: true };
   };
+  /** Runs once, right after the next read of the lists. */
+  let afterRead: (() => void) | null = null;
+  const read = async () => {
+    const answer = structuredClone(lists);
+    afterRead?.();
+    afterRead = null;
+    return answer;
+  };
   const spies = [
-    spyOn(taprootApi, 'accessDevices').mockImplementation(async () => structuredClone(lists)),
+    spyOn(taprootApi, 'accessDevices').mockImplementation(read),
     spyOn(taprootApi, 'me').mockResolvedValue(onDesktop),
     spyOn(taprootApi, 'putSettings').mockImplementation(put as never),
     spyOn(taprootApi, 'allowRequest').mockImplementation(close('allow') as never),
@@ -98,6 +106,7 @@ function serve(start: AccessDevices) {
     sent,
     has,
     change,
+    afterNextRead: (run: () => void) => (afterRead = run),
     holdAnswers: () => {
       let release = () => {};
       hold = new Promise((resolve) => (release = resolve));
@@ -141,6 +150,7 @@ test('Allow gives access to the device whose form it is in, and closes that requ
   await act(async () => form.requestSubmit());
   expect(server.sent).toEqual([
     {
+      version: data.version,
       device: {
         id: 'nWORKCNTRL',
         name: 'alice-work-laptop',
@@ -205,4 +215,100 @@ test('a permission turned on for a device that changed meanwhile asks in its row
   await press('Turn on Admin: bob-laptop');
   await press('Save');
   expect(server.has('nBOBCNTRL')).toEqual({ proxy: false, admin: true });
+});
+
+const device = (lists: AccessDevices, id: string) => lists.devices.find((d) => d.id === id)!;
+const formOf = (name: string) =>
+  document.querySelector<HTMLFormElement>(`form[aria-label="Allow ${name}"]`)!;
+const submit = (name: string) => act(async () => formOf(name).requestSubmit());
+const text = () => document.body.textContent!;
+const CHANGED = 'changed after the page showed it, so nothing was done';
+
+test('Allow is not sent when the request was answered meanwhile', async () => {
+  const server = serve(twoRequests);
+  await mount();
+  await press("Allow Dana's PC");
+  server.change((lists) => (lists.requests = [workRequest]));
+  await submit("Dana's PC");
+  expect(server.calls).toEqual([]);
+  // Its row and form are gone, so a notice says it.
+  expect(formOf("Dana's PC")).toBeNull();
+  expect(text()).toContain(CHANGED);
+});
+
+test('Allow does not take away what the device got while its form was open', async () => {
+  const server = serve(twoRequests);
+  await mount();
+  await press('Allow Work');
+  server.change((lists) => (device(lists, 'nWORKCNTRL').admin = true));
+  await submit('Work');
+  expect(server.calls).toEqual([]);
+  expect(formOf('Work').querySelector('[role="alert"]')!.textContent).toContain(CHANGED);
+  // The form shows what the device has now, and is about that.
+  await submit('Work');
+  expect(server.calls).toEqual(['save', 'allow nWORKCNTRL']);
+  expect(server.has('nWORKCNTRL')).toEqual({ proxy: true, admin: true });
+});
+
+test('a change between the last look and Allow is refused by the server', async () => {
+  const server = serve(twoRequests);
+  await mount();
+  await press('Allow Work');
+  server.afterNextRead(() => server.change((lists) => (device(lists, 'nWORKCNTRL').admin = true)));
+  await submit('Work');
+  expect(server.calls).toEqual(['save']);
+  expect(server.has('nWORKCNTRL')).toEqual({ proxy: false, admin: true });
+  expect(formOf('Work').querySelector('[role="alert"]')!.textContent).toContain(CHANGED);
+});
+
+test('Deny is not sent for a device that got access meanwhile', async () => {
+  const server = serve(twoRequests);
+  await mount();
+  server.change((lists) => (device(lists, 'nWORKCNTRL').proxy = true));
+  await press('Deny Work');
+  expect(server.calls).toEqual([]);
+  expect(text()).toContain(CHANGED);
+});
+
+test('Forget is not sent for a device that is back, or that may be', async () => {
+  const server = serve(data);
+  await mount();
+  await press('Forget old-laptop');
+  server.change((lists) => (lists.tailnetError = 'tailscaled is starting'));
+  await press('Save');
+  expect(text()).toContain('may still be on it. Nothing was saved.');
+  expect(named('Save')).toHaveLength(1);
+  server.change((lists) => {
+    delete lists.tailnetError;
+    device(lists, 'nOLDCNTRL').onTailnet = true;
+  });
+  await press('Save');
+  expect(text()).toContain('no longer among the removed ones, so nothing was saved');
+  expect(server.sent).toEqual([]);
+  expect(named('Save')).toHaveLength(0);
+});
+
+test('Forget of a device that is still gone is saved', async () => {
+  const server = serve(data);
+  await mount();
+  await press('Forget old-laptop');
+  await press('Save');
+  expect(server.has('nOLDCNTRL')).toEqual({ proxy: false, admin: false });
+});
+
+test('an answer without the grant, or without what it did, is no success', async () => {
+  const server = serve(twoRequests);
+  await mount();
+  const put = spyOn(taprootApi, 'putSettings').mockResolvedValue({
+    access: { enabled: true, version: 'v9', devices: [], addresses: [] },
+  } as never);
+  await press('Allow Work');
+  await submit('Work');
+  expect(text()).toContain('did not say what changed');
+  expect(server.calls).toEqual([]);
+  expect(put).toHaveBeenCalledTimes(1);
+  spyOn(taprootApi, 'dismissRequest').mockResolvedValue({} as never);
+  await press("Deny Dana's PC");
+  expect(text()).not.toContain('Request denied');
+  expect(text()).not.toContain('Access allowed');
 });

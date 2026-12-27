@@ -86,9 +86,12 @@ import {
   setAddress,
   setForget,
   setLabel,
+  sameQuestion,
   setPermission,
+  stillStands,
   type AccessDraft,
   type AllowForm,
+  type AskedRequest,
   type DeviceEdits,
   type DeviceName,
   type DeviceSection,
@@ -115,8 +118,12 @@ export const drawsFrame = true;
 type Translate = ReturnType<typeof useTranslation>['t'];
 type SetDraft = (update: (draft: AccessDraft) => AccessDraft) => void;
 
+/** A write that was not sent, and why. */
+class NotSent extends Error {}
+
 /** Only taproot's own answer says that a save changed nothing. */
 function saveFailure(error: unknown): SaveFailure {
+  if (error instanceof NotSent) return 'refused';
   if (!(error instanceof TaprootApiError) || error.code === 'http_error') return 'unclear';
   return error.code === 'access_changed' ? 'outdated' : 'refused';
 }
@@ -128,6 +135,13 @@ export function TaprootAccessPage() {
   const showNotification = useNotificationStore((state) => state.showNotification);
   const { mask } = useEmailMask();
   const [loaded, setLoaded] = useState<AccessState | null>(null);
+  // The state as of now, for a write that first waits for a read.
+  const latest = useRef(loaded);
+  const change = useCallback((next: (state: AccessState | null) => AccessState | null) => {
+    latest.current = next(latest.current);
+    setLoaded(latest.current);
+  }, []);
+  const [checking, setChecking] = useState(false);
   const [me, setMe] = useState<TaprootMe | null>(null);
   const [query, setQuery] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -140,23 +154,26 @@ export function TaprootAccessPage() {
   const left = useLeftPage();
 
   /** Reads the lists under the edits, which stay as they are. */
-  const load = useCallback(async (keepError = false) => {
-    const seq = ++loadSeq.current;
-    try {
-      const [data, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
-      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-      setLoaded((current) => afterRead(current, data));
-      setMe(who);
-      setNow(Date.now());
-      setLoadError('');
-      if (!keepError) setSaveError('');
-      return REFRESH_OK;
-    } catch (err: unknown) {
-      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-      setLoadError(getErrorMessage(err));
-      return refreshFailed(err);
-    }
-  }, []);
+  const load = useCallback(
+    async (keepError = false) => {
+      const seq = ++loadSeq.current;
+      try {
+        const [data, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
+        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        change((current) => afterRead(current, data));
+        setMe(who);
+        setNow(Date.now());
+        setLoadError('');
+        if (!keepError) setSaveError('');
+        return REFRESH_OK;
+      } catch (err: unknown) {
+        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        setLoadError(getErrorMessage(err));
+        return refreshFailed(err);
+      }
+    },
+    [change]
+  );
   useEffect(() => {
     void load();
   }, [load]);
@@ -164,8 +181,8 @@ export function TaprootAccessPage() {
   useHeaderRefresh(reload);
 
   const setDraft: SetDraft = useCallback(
-    (update) => setLoaded((current) => current && afterEdit(current, update)),
-    []
+    (update) => change((current) => current && afterEdit(current, update)),
+    [change]
   );
   const data = loaded?.data;
   const shown = useMemo(() => loaded && shownLists(loaded), [loaded]);
@@ -195,15 +212,59 @@ export function TaprootAccessPage() {
     return lists;
   };
 
+  /** Reads the lists again right before a write that was decided on what they said. */
+  const readAgain = async () => {
+    const seq = ++loadSeq.current;
+    const data = await taprootApi.accessDevices().catch((err: unknown) => {
+      throw new NotSent(getErrorMessage(err));
+    });
+    if (seq === loadSeq.current) change((current) => afterRead(current, data));
+    return data;
+  };
+
+  /** Why the devices to forget cannot be forgotten now, or an empty text. */
+  const forgetProblem = async (): Promise<string> => {
+    const before = latest.current;
+    if (!before || before.draft.forget.length === 0) return '';
+    const data = await readAgain();
+    const gone = new Set(data.devices.filter((d) => !d.onTailnet).map((d) => d.id));
+    if (data.tailnetError) {
+      return t('taproot_access.errors.forget_unknown', {
+        defaultValue:
+          'The tailnet cannot be read, so a device to forget may still be on it. Nothing was saved.',
+      });
+    }
+    if (!before.draft.forget.every((id) => gone.has(id))) {
+      return t('taproot_access.errors.forget_back', {
+        defaultValue:
+          'A device to forget is no longer among the removed ones, so nothing was saved. Check the list and save again.',
+      });
+    }
+    return data.version === before.data.version ? '' : outdated;
+  };
+
+  const outdated = t('taproot_access.errors.access_changed_decide', {
+    defaultValue:
+      'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
+  });
   const save = async () => {
-    if (!loaded || loaded.sent) return;
+    if (checking || latest.current?.sent) return;
+    setChecking(true);
+    setSaveError('');
+    const problem = await forgetProblem().catch(getErrorMessage);
+    setChecking(false);
+    const loaded = latest.current;
+    if (problem || !loaded) {
+      setSaveError(problem);
+      if (left.current) showNotification(problem, 'error');
+      return;
+    }
     const result = accessUpdate(loaded.data, loaded.draft, me);
     if (!result.ok) {
       setSaveError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
       return;
     }
-    setLoaded((current) => current && duringSave(current));
-    setSaveError('');
+    change((current) => current && duringSave(current));
     loadSeq.current++;
     const fail = (message: string) => {
       setSaveError(message);
@@ -211,43 +272,55 @@ export function TaprootAccessPage() {
     };
     try {
       const saved = await put(result.update);
-      setLoaded((current) => current && afterSave(current, saved));
+      change((current) => current && afterSave(current, saved));
       showNotification(t('taproot_access.saved'), 'success');
       await load();
     } catch (err: unknown) {
       const failure = saveFailure(err);
-      setLoaded((current) => current && afterFailedSave(current, failure));
+      change((current) => current && afterFailedSave(current, failure));
       if (failure !== 'refused') await reload();
-      fail(
-        failure === 'outdated'
-          ? t('taproot_access.errors.access_changed_decide', {
-              defaultValue:
-                'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
-            })
-          : getErrorMessage(err)
-      );
+      fail(failure === 'outdated' ? outdated : getErrorMessage(err));
     }
   };
 
+  const askedChanged = t('taproot_access.request_changed', {
+    defaultValue:
+      'This request or its device changed after the page showed it, so nothing was done. Check it and decide again.',
+  });
+
   /** Saves one request's grant; returns the message to show in its form, or null. */
-  const allow = async (request: AccessRequest, form: AllowForm): Promise<string | null> => {
-    if (!data) return null;
-    const result = allowUpdate(data, request, form);
-    if (!result.ok) {
-      return t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' });
-    }
-    loadSeq.current++;
+  const allow = async (asked: AskedRequest, form: AllowForm): Promise<string | null> => {
+    const { nodeId } = asked.request;
+    const update = (data: AccessDevices) => {
+      const result = allowUpdate(data, asked.request, form);
+      if (result.ok) return result.update;
+      throw new NotSent(
+        t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' })
+      );
+    };
     const outcome = await runAllow({
-      save: () => put(result.update).then(() => undefined),
-      close: () => taprootApi.allowRequest(request.nodeId).then(() => undefined),
+      save: async () => {
+        if (latest.current) update(latest.current.data);
+        const data = await readAgain();
+        if (!stillStands(data, asked)) throw new NotSent(askedChanged);
+        loadSeq.current++;
+        // With the version, the server refuses when something changed after that read.
+        const access = update(data);
+        const { devices } = await put(data.version ? { version: data.version, ...access } : access);
+        const grant = devices.find(({ id }) => id === nodeId);
+        if (grant?.proxy !== form.proxy || grant.admin !== form.admin) throw new UnclearAnswer(t);
+      },
+      close: async () => {
+        const answer = await taprootApi.allowRequest(nodeId);
+        if (answer?.allowed !== true) throw new UnclearAnswer(t);
+      },
       reload: () => reload().then(() => undefined),
     });
     switch (outcome.kind) {
       case 'save_failed': {
-        const message = getErrorMessage(outcome.error);
-        if (outcome.error instanceof UnclearAnswer) await reload();
-        if (left.current) showNotification(message, 'error');
-        return message;
+        const failure = saveFailure(outcome.error);
+        if (failure !== 'refused') await reload();
+        return failure === 'outdated' ? askedChanged : getErrorMessage(outcome.error);
       }
       case 'saved_not_closed':
         showNotification(
@@ -261,15 +334,20 @@ export function TaprootAccessPage() {
     }
   };
 
-  const deny = async (request: AccessRequest) => {
-    loadSeq.current++;
+  const deny = async (asked: AskedRequest) => {
     try {
-      await taprootApi.dismissRequest(request.nodeId);
+      if (!stillStands(await readAgain(), asked)) throw new NotSent(askedChanged);
+      loadSeq.current++;
+      const answer = await taprootApi.dismissRequest(asked.request.nodeId);
+      if (answer?.dismissed !== true) throw new UnclearAnswer(t);
       showNotification(t('taproot_access.denied'), 'success');
-      await reload();
     } catch (err: unknown) {
       showNotification(getErrorMessage(err), 'error');
+      // Somebody else closed it first, so the page is out of date.
+      const closed = err instanceof TaprootApiError && err.code === 'not_found';
+      if (!closed && saveFailure(err) === 'refused') return;
     }
+    await reload();
   };
 
   const loading = !data && !loadError;
@@ -310,7 +388,7 @@ export function TaprootAccessPage() {
           setDraft={setDraft}
           query={query}
           now={now}
-          saving={loaded.sent !== null}
+          saving={checking || loaded.sent !== null}
           sending={sending}
           saveError={saveError}
           onSave={() => void save()}
@@ -340,8 +418,8 @@ export interface AccessViewProps {
   saveError: string;
   onSave: () => void;
   onReset: () => void;
-  onAllow: (request: AccessRequest, form: AllowForm) => Promise<string | null>;
-  onDeny: (request: AccessRequest) => Promise<void>;
+  onAllow: (asked: AskedRequest, form: AllowForm) => Promise<string | null>;
+  onDeny: (asked: AskedRequest) => Promise<void>;
   /** Starts with the folded devices shown, for tests. */
   initiallyUnfolded?: boolean;
   /** A device's node ID whose request the page scrolls to and focuses (`?focus=`). */
@@ -625,6 +703,15 @@ function RequestRow({
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const [form, setForm] = useState<AllowForm | null>(null);
+  const showNotification = useNotificationStore((state) => state.showNotification);
+  const shown: AskedRequest = { request, device };
+  const latest = useRef(shown);
+  useEffect(() => {
+    latest.current = shown;
+  });
+  // What the form was opened on, which its answer is about.
+  const [asked, setAsked] = useState(shown);
+  const left = useLeftPage();
   const [pending, setPending] = useState<'allow' | 'deny' | null>(null);
   const [error, setError] = useState('');
   const nameRef = useRef<HTMLSpanElement>(null);
@@ -664,13 +751,25 @@ function RequestRow({
     event.preventDefault();
     if (!form || pending) return;
     setPending('allow');
-    const failure = await onAllow(request, form);
+    const failure = await onAllow(asked, form);
+    // The form is gone with its request, or with the page.
+    if (failure && left.current) showNotification(failure, 'error');
     setPending(null);
-    if (failure) setError(failure);
+    if (!failure) return;
+    setError(failure);
+    const now = latest.current;
+    if (sameQuestion(asked, now)) return;
+    // The device has something else now, and so does the form, except for a name that was typed.
+    const typed = form.name !== allowDefaults(asked.request, asked.device).name;
+    setAsked(now);
+    setForm({
+      ...allowDefaults(now.request, now.device),
+      ...(typed ? { name: form.name } : {}),
+    });
   };
   const deny = async () => {
     setPending('deny');
-    await onDeny(request);
+    await onDeny(shown);
     setPending(null);
   };
 
@@ -712,7 +811,10 @@ function RequestRow({
               disabled={disabled || pending === 'deny'}
               busy={pending === 'allow'}
               aria-label={t('taproot_access.allow_label', { name })}
-              onClick={() => setForm(allowDefaults(request, device))}
+              onClick={() => {
+                setAsked(shown);
+                setForm(allowDefaults(request, device));
+              }}
             >
               {t('taproot_access.allow')}
             </Button>
@@ -772,6 +874,7 @@ function RequestRow({
             <Button
               size="sm"
               variant="ghost"
+              disabled={pending !== null}
               onClick={() => {
                 setForm(null);
                 setError('');

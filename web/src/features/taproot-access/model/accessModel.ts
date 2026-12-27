@@ -218,7 +218,8 @@ export function reconcile(data: AccessDevices, draft: AccessDraft): AccessDraft 
   const saved = new Set(data.addresses.map((a) => canonicalText(a.cidr)));
   return {
     ...next,
-    forget: draft.forget.filter((id) => devices.has(id)),
+    // One that is back is not forgotten, because that would take its access away.
+    forget: draft.forget.filter((id) => devices.get(id)?.onTailnet === false),
     add: draft.add.filter(({ address }) => !saved.has(canonicalText(address.cidr))),
     remove: draft.remove.filter((key) => saved.has(key)),
   };
@@ -564,6 +565,29 @@ export function allowUpdate(
       },
     },
   };
+}
+
+/** What the page showed when somebody was asked about a request. */
+export interface AskedRequest {
+  request: AccessRequest;
+  /** The requesting device's row, when the lists have it. */
+  device: AccessDevice | undefined;
+}
+
+const askedAbout = ({ request, device }: AskedRequest) =>
+  JSON.stringify([
+    [request.nodeId, request.login, request.name, request.outside],
+    [device?.proxy ?? false, device?.admin ?? false, device?.label ?? ''],
+  ]);
+
+export const sameQuestion = (a: AskedRequest, b: AskedRequest) => askedAbout(a) === askedAbout(b);
+
+/** Whether a request is still open and its device still has what it had when somebody was asked. */
+export function stillStands(data: AccessDevices, asked: AskedRequest): boolean {
+  const id = asked.request.nodeId;
+  const request = data.requests.find(({ nodeId }) => nodeId === id);
+  const device = data.devices.find((d) => d.id === id);
+  return request !== undefined && sameQuestion(asked, { request, device });
 }
 
 /** An address as its bytes (4 or 16) and a prefix length. */
