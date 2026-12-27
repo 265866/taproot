@@ -60,7 +60,7 @@ export function NeedsYou({
 }: NeedsYouProps) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const { mask, showEmails } = useEmailMask();
+  const { mask } = useEmailMask();
   const own = useFixRuns();
   const runs = useContext(NeedsYouRunsContext) ?? own;
   const { data, error } = attention;
@@ -146,8 +146,6 @@ export function NeedsYou({
         <Section title={t('dashboard.needs.title')} unavailable />
       ) : (
         <NeedsYouList
-          // Pergola 0.1.2 keeps its last announcement as it was masked then; a new list says nothing.
-          key={String(showEmails)}
           title={t('dashboard.needs.title')}
           items={items}
           runs={runs}

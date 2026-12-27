@@ -235,11 +235,9 @@ describe('a fix in Needs you', () => {
     expect(said()).toContain('alice@example.com');
     show();
     expect(page.container.innerHTML).not.toContain('alice@example.com');
-    expect(page.container.textContent).toContain('is full');
-    // Turned on again, the row shows the address, and nothing is announced a second time.
+    expect(said()).toContain('is full');
     show();
     expect(page.container.textContent).toContain('disk of alice@example.com is full');
-    expect(said()).toBe('');
     page.unmount();
   });
 
