@@ -7,12 +7,12 @@ import {
   type CredentialPolicyField,
   type CredentialPolicyValue,
 } from '@/features/authFiles/credentialPolicy';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
-import { readIsSameAccount } from '@/features/authFiles/accountIdentity';
 import { isOkAnswer } from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
+import { useAccountCheck } from '@/features/authFiles/hooks/useAccountCheck';
 import type { AuthFileItem } from '@/types';
 import { useNotificationStore } from '@/stores';
 import {
@@ -476,6 +476,7 @@ export function useAuthFilesPrefixProxyEditor(
   options: UseAuthFilesPrefixProxyEditorOptions
 ): UseAuthFilesPrefixProxyEditorResult {
   const { disableControls, loadFiles, onFilesMutated } = options;
+  const checkAccount = useAccountCheck();
   const editorConnectionRef = useRef(apiClient.getConnectionRevision());
   const editorRequestRef = useRef(0);
   /** The account whose settings are open. */
@@ -506,10 +507,10 @@ export function useAuthFilesPrefixProxyEditor(
     hasBlockingValidationError ||
     isUnreadablePriority(prefixProxyEditor?.priority);
 
-  const closePrefixProxyEditor = () => {
+  const closePrefixProxyEditor = useCallback(() => {
     editorRequestRef.current += 1;
     setPrefixProxyEditor(null);
-  };
+  }, []);
 
   const openPrefixProxyEditor = async (file: AuthFileItem) => {
     const name = file.name;
@@ -747,20 +748,12 @@ export function useAuthFilesPrefixProxyEditor(
 
     try {
       const file = editorFileRef.current;
-      const same = file !== null && (await readIsSameAccount(file));
+      const same = file !== null && (await checkAccount(file));
       if (!isCurrentEditor()) return;
       if (!same) {
-        showNotification(
-          t('auth_files.changed_not_sent', {
-            defaultValue: '{{name}} changed or was removed in the meantime, so nothing was sent.',
-            name,
-          }),
-          'warning'
-        );
         setPrefixProxyEditor((prev) =>
           prev?.fileName === name ? { ...prev, saving: false } : prev
         );
-        await loadFiles();
         return;
       }
       const answer: unknown = await authFilesApi.patchFields(name, payload);

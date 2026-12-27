@@ -69,6 +69,10 @@ type Answer = unknown | Promise<unknown>;
 /** The server: the credentials it lists, the content it hands out, and what each write answers. */
 export const server = {
   files: [] as ServerFile[],
+  /** The accounts that taproot knows; it learns of a changed file later than the list does. */
+  quota: [] as object[],
+  /** Their quota windows. */
+  windows: [] as object[],
   /** What a download of a name gives. */
   content: {} as Record<string, unknown>,
   sent: [] as Sent[],
@@ -129,8 +133,10 @@ const stubClient = (client: typeof apiClient) => [
 const stubAll = () => [
   ...stubClient(apiClient),
   ...stubClient(Object.getPrototypeOf(apiClient) as typeof apiClient),
-  spyOn(taprootApi, 'accounts').mockImplementation(async () => ({ accounts: [] }) as never),
-  spyOn(taprootApi, 'quotaCurrent').mockImplementation(async () => ({ accounts: [] }) as never),
+  spyOn(taprootApi, 'accounts').mockImplementation(async () => ({ accounts: server.quota }) as never),
+  spyOn(taprootApi, 'quotaCurrent').mockImplementation(
+    async () => ({ accounts: server.windows }) as never
+  ),
   spyOn(taprootApi, 'quotaSeries').mockImplementation(async () => ({ series: [] }) as never),
 ];
 
@@ -145,9 +151,10 @@ export const settle = (ms = 0) =>
   });
 
 /** Opens Accounts, with System before it in the history. */
-export async function openAccounts(files: ServerFile[], path = '/accounts') {
+export async function openAccounts(files: ServerFile[], path = '/accounts', quota = false) {
   await i18n.changeLanguage('en');
   Object.assign(server, { files, content: {}, sent: [], on: null });
+  if (!quota) Object.assign(server, { quota: [], windows: [] });
   useAuthStore.setState({ connectionStatus: 'connected' });
   usePrivacyStore.setState({ showEmails: false });
   const page = createElement(AccountsPage);

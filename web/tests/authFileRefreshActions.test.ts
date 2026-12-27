@@ -30,6 +30,7 @@ function harness() {
     notifyChanged: () => {},
     notifySomeChanged: () => {},
     isStillListed: () => true,
+    heldRef: { current: new Set<string>() },
     isRuntimeOnlyAuthFile: () => false,
     supportsAuthFileManualRefresh: () => true,
     refreshAllPendingRef: { current: false },

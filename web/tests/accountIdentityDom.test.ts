@@ -43,19 +43,17 @@ const settings = async () => {
 
 for (const [what, extra] of REPLACED) {
   describe(`when the file holds ${what}`, () => {
-    test('Delete in Manage sends nothing and asks about the new account', async () => {
+    test('Delete in Manage sends nothing', async () => {
       await openAccounts([file(1), file(2)]);
       await press(button(/^Manage pe/));
       await press(button('Delete'));
       replaceFirst(extra);
       await press(button('Confirm'));
       expect(server.writes()).toEqual([]);
-      expect(top().textContent).toContain('nothing was deleted');
-      await press(button('Confirm'));
-      expect(server.writes().map((w) => w.body)).toEqual([{ names: ['file-1.json'] }]);
+      expect(toasts()).toContain('nothing was sent');
     });
 
-    test('Delete in the batch bar sends nothing and asks about the ones left', async () => {
+    test('Delete in the batch bar sends nothing and keeps the ones left selected', async () => {
       await openAccounts([file(1), file(2)]);
       await select(/^Select /);
       await press(button(/Select all/, bar()));
@@ -63,7 +61,10 @@ for (const [what, extra] of REPLACED) {
       replaceFirst(extra);
       await press(button('Confirm'));
       expect(server.writes()).toEqual([]);
-      expect(top().textContent).toContain('These are the ones left.');
+      expect(toasts()).toContain('nothing was sent');
+      await page.settle(20);
+      expect(bar().textContent).toContain('1 selected');
+      await press(button('Delete', bar()));
       expect(top().textContent).toContain('1 Claude');
       await press(button('Confirm'));
       expect(server.writes().map((w) => w.body)).toEqual([{ names: ['file-2.json'] }]);
@@ -154,16 +155,14 @@ describe('the selection', () => {
 });
 
 describe('deleting every account of a kind', () => {
-  test('asks again when the accounts it is about have changed', async () => {
+  test('sends nothing when the accounts it is about have changed', async () => {
     await openAccounts([file(1, { disabled: true }), file(2)]);
     await press(button('More account actions'));
     await press(page.find('[role="menuitem"]', 'Delete disabled accounts…'));
     server.files = server.files.map((f) => ({ ...f, disabled: true }));
     await press(button('Confirm'));
     expect(server.writes()).toEqual([]);
-    expect(top().textContent).toContain('This is about 2 now.');
-    await press(button('Confirm'));
-    expect(server.writes().map((w) => w.body)).toEqual([{ names: ['file-1.json', 'file-2.json'] }]);
+    expect(toasts()).toContain('nothing was sent');
   });
 });
 
@@ -196,13 +195,15 @@ describe('an upload', () => {
     expect(server.writes()).toHaveLength(1);
   });
 
-  test('asks again when the name has gone to another account since', async () => {
+  test('sends nothing when the name has gone to another account since', async () => {
     await openAccounts([file(1)]);
     await choose('file-1.json');
     replaceFirst({ type: 'codex', auth_index: 'c1' });
     await press(button('Replace'));
     expect(server.writes()).toEqual([]);
-    expect(top().textContent).toContain('nothing was uploaded');
+    expect(toasts()).toContain('nothing was sent');
+    await page.settle(20);
+    await choose('file-1.json');
     expect(top().textContent).toContain('Codex · ');
     await press(button('Replace'));
     expect(server.writes()).toHaveLength(1);

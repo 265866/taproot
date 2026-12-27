@@ -299,7 +299,7 @@ export function AccountSheet(props: AccountSheetProps) {
           )}
         </div>
 
-        {account.provider === 'claude' && file ? (
+        {orphaned ? null : account.provider === 'claude' && file ? (
           <ClaudeQuotaSection
             title={t('accounts.sheet.quota')}
             account={account}

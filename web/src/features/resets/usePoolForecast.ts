@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mergeAccountGroups, pageNow } from '@/features/accounts/model';
+import { readCredentials } from '@/features/authFiles/readCredentials';
 import {
   buildPoolView,
   DEFAULT_BURN_HOURS,
@@ -9,7 +10,6 @@ import { HOUR_MS } from '@/features/taproot-quota/model/projection';
 import { defaultRange } from '@/features/taproot-quota/model/range';
 import { useQuotaData, type QuotaData } from '@/features/taproot-quota/useQuotaData';
 import { useNow } from '@/hooks/useNow';
-import { authFilesApi } from '@/services/api/authFiles';
 import type { AuthFileItem } from '@/types';
 import { getErrorMessage } from '@/utils/helpers';
 import type { PoolForecast } from './model';
@@ -58,7 +58,7 @@ export function usePoolForecast(provider: string | undefined) {
     const id = ++filesRequest.current;
     filesAsked.current = Date.now();
     try {
-      const { files: listed } = await authFilesApi.list();
+      const listed = await readCredentials();
       if (id === filesRequest.current) setFiles(listed);
       return '';
     } catch (error: unknown) {

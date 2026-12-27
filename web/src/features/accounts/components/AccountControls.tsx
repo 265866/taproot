@@ -23,6 +23,8 @@ interface AccountControlsProps {
   statusData: StatusBarData | null;
   /** The switch's state; null when the account has no switch (no file, or a runtime credential). */
   enabled: boolean | null;
+  /** The account has just changed, and nothing acts on it before the next read. */
+  held: boolean;
   toggleDisabled: boolean;
   onToggle: (enabled: boolean) => void;
   onManage: () => void;
@@ -35,6 +37,7 @@ export function AccountControls({
   statusMessage,
   statusData,
   enabled,
+  held,
   toggleDisabled,
   onToggle,
   onManage,
@@ -77,6 +80,7 @@ export function AccountControls({
           iconEnd={<IconChevronRight size={14} />}
           aria-label={t('accounts.manage_aria', { name })}
           aria-haspopup="dialog"
+          disabled={held}
           onClick={onManage}
         >
           {t('accounts.manage')}

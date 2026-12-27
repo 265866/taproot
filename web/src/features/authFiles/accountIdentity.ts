@@ -1,4 +1,3 @@
-import { authFilesApi } from '@/services/api/authFiles';
 import type { AuthFileItem } from '@/types';
 import { normalizeProviderKey } from './constants';
 
@@ -33,6 +32,23 @@ export const holdsSameAccounts = (asked: AuthFileItem[], now: AuthFileItem[]): b
   return JSON.stringify(held.sort()) === JSON.stringify(asked.map(identityOf).sort());
 };
 
-/** Reads the list right before a write to one account, and says whether it is still that account. */
-export const readIsSameAccount = async (asked: AuthFileItem): Promise<boolean> =>
-  isStillListed(asked, (await authFilesApi.list()).files);
+/** The names in `now` that hold other accounts than they did in `shown`. */
+export const replacedNames = (shown: AuthFileItem[], now: AuthFileItem[]): string[] => {
+  const listed = new Set(now.map((file) => file.name));
+  return [...new Set(shown.map((file) => file.name))].filter(
+    (name) =>
+      listed.has(name) &&
+      !holdsSameAccounts(
+        shown.filter((file) => file.name === name),
+        now
+      )
+  );
+};
+
+/** The lists on screen, for a check elsewhere on the page that found another account in a file. */
+const lists = new Set<(now: AuthFileItem[]) => void>();
+export const onCredentialsRead = (show: (now: AuthFileItem[]) => void): (() => void) => {
+  lists.add(show);
+  return () => void lists.delete(show);
+};
+export const showCredentials = (now: AuthFileItem[]): void => lists.forEach((show) => show(now));

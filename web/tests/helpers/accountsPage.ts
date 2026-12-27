@@ -132,6 +132,7 @@ const noop = () => {};
 const asyncNoop = async () => {};
 const fakeData: UseAuthFilesDataResult = {
   files: FILES,
+  heldNames: new Set(),
   selectedFiles: new Set(),
   selectionCount: 0,
   loading: false,

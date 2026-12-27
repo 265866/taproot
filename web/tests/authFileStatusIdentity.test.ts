@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { isSameAccount } from '../src/features/authFiles/accountIdentity';
 import { isStatusAnswer } from '../src/features/authFiles/answers';
 import { getAuthFileRefreshKey } from '../src/features/authFiles/manualRefresh';
 
@@ -32,6 +33,8 @@ function harness() {
     isStatusAnswer,
     notifySomeChanged: () => {},
     isStillListed: () => true,
+    isSameAccount,
+    heldRef: { current: new Set<string>() },
     apiClient: { getConnectionRevision: () => revision },
     authFilesApi: {
       setStatus: (...args: unknown[]) =>
