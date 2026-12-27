@@ -39,6 +39,7 @@ import { formatBytes } from '@/features/taproot-logs/model/format';
 import {
   backupsForm,
   backupsUpdate,
+  changes,
   ingestUpdate,
   keepsForever,
   retentionForm,
@@ -305,7 +306,7 @@ export function RetentionSection({
       id="retention"
       title={t('taproot_settings.retention.title')}
       description={t('taproot_settings.retention.description')}
-      dirty={JSON.stringify(form) !== JSON.stringify(saved)}
+      dirty={changes(form, saved, retentionUpdate)}
       validate={() => retentionUpdate(form)}
       save={(update) =>
         saveRetention(update, recording, {
@@ -454,14 +455,15 @@ export function BackupsSection({
 }) {
   const { t } = useTranslation();
   const ids = { time: useId(), keep: useId() };
-  const { form, set, dirty, reset, settle } = useDraft<BackupsForm>(backupsForm(settings));
+  const saved = backupsForm(settings);
+  const { form, set, reset, settle } = useDraft<BackupsForm>(saved);
 
   return (
     <SectionForm
       id="backups"
       title={t('taproot_settings.backups.title')}
       description={t('taproot_settings.backups.description')}
-      dirty={dirty}
+      dirty={changes(form, saved, backupsUpdate)}
       validate={() => backupsUpdate(form)}
       save={(update) => save({ backups: update })}
       onSaved={() => settle(form)}
@@ -507,14 +509,15 @@ export function BackupsSection({
 function IngestSection({ settings, save }: { settings: TaprootSettings['ingest']; save: Save }) {
   const { t } = useTranslation();
   const inputId = useId();
-  const { form, set, dirty, reset, settle } = useDraft({ interval: settings.pollInterval });
+  const saved = settings.pollInterval;
+  const { form, set, reset, settle } = useDraft({ interval: saved });
 
   return (
     <SectionForm
       id="ingest"
       title={t('taproot_settings.ingest.title')}
       description={t('taproot_settings.ingest.description')}
-      dirty={dirty}
+      dirty={changes(form.interval, saved, ingestUpdate)}
       validate={() => ingestUpdate(form.interval)}
       save={(update) => save({ ingest: update })}
       onSaved={() => settle(form)}

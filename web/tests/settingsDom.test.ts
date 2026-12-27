@@ -65,11 +65,11 @@ async function mount(saved: Saved) {
     sent,
     unsaved: () => unsaved.get('backups'),
     keep,
-    type: (value: string) =>
+    type: (value: string, input = keep()) =>
       act(async () => {
         const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-        set.call(keep(), value);
-        keep().dispatchEvent(new Event('input', { bubbles: true }));
+        set.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
       }),
     submit: () =>
       act(async () => {
@@ -129,5 +129,31 @@ test('what is typed while a save runs stays an unsaved edit', async () => {
   await page.type('7');
   await page.answer({ dailyAt: '00:00', keep: 9 });
   expect(page.keep().value).toBe('7');
+  expect(page.unsaved()).toBe(true);
+});
+
+test('a time typed for a schedule that is off again is no unsaved change', async () => {
+  const page = await mount({ dailyAt: 'off', keep: 14 });
+  const time = () => page.container.querySelector<HTMLInputElement>('input[type="time"]')!;
+  const flip = () =>
+    act(async () => page.container.querySelector<HTMLElement>('[role="switch"]')!.click());
+  await flip();
+  expect(page.unsaved()).toBe(true);
+  await page.type('08:15', time());
+  await flip();
+  expect(page.unsaved()).toBe(false);
+  await page.submit();
+  expect(page.sent).toEqual([]);
+  // The same time with the schedule on is saved, so it is a change.
+  await flip();
+  expect(time().value).toBe('08:15');
+  expect(page.unsaved()).toBe(true);
+});
+
+test('spaces around a value are no unsaved change, and an invalid one is', async () => {
+  const page = await mount({ dailyAt: '00:00', keep: 14 });
+  await page.type('14 ');
+  expect(page.unsaved()).toBe(false);
+  await page.type('14 backups');
   expect(page.unsaved()).toBe(true);
 });

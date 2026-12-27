@@ -9,7 +9,6 @@ type Fields = object;
 export interface Draft<T extends Fields> {
   form: T;
   set: (patch: Partial<T>) => void;
-  dirty: boolean;
   reset: () => void;
   /** Takes the saved value for each field that still holds what was sent. */
   settle: (sent: T) => void;
@@ -38,7 +37,6 @@ export function useDraft<T extends Fields>(saved: T): Draft<T> {
   return {
     form: current.form,
     set: (patch) => setState((now) => ({ ...now, form: { ...now.form, ...patch } })),
-    dirty: JSON.stringify(current.form) !== key,
     reset: () => setState((now) => ({ ...now, form: now.saved })),
     settle: (sent) =>
       setState((now) => ({
