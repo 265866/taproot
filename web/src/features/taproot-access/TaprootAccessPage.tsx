@@ -36,9 +36,9 @@ import {
   type TableRowState,
   type TextFieldProps,
 } from 'pergola';
+import { UnclearAnswer } from '@/features/authFiles/answers';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { readAccessFocus } from '@/router/deepLinks';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { MaskedValueChip } from '@/components/common/MaskedValueChip';
 import { useEmailMask, useHidesValue, useMaskableField } from '@/hooks/useEmailMask';

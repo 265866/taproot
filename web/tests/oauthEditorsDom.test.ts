@@ -184,7 +184,8 @@ describe.each([
     // The rules are gone on the server, which counts as a change. The next one is sent.
     await press(/^(Save|Update)/);
     expect(sent).toHaveLength(1);
-    expect(text()).toContain('did not confirm it. Your changes are still here');
+    expect(text()).toContain('did not confirm it');
+    expect(text()).not.toMatch(/failed to update/i);
     expect(text()).not.toMatch(/(aliases|disablement) updated/);
     expect(router.state.location.pathname).toBe(route);
   });

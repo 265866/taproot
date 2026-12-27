@@ -135,7 +135,6 @@
       "enable_gone": "This account's credential file is gone. Open Accounts to check.",
       "backup_done": "Backed up ({{size}}).",
       "action_failed": "That didn't work.",
-      "unclear": "The server didn't say whether that worked. Check the list, which was just read again.",
       "enable_replaced": "Another account is in its place now, so nothing was sent. Open Accounts to check."
     },
     "pools": {

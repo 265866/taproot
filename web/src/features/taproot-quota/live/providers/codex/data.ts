@@ -14,6 +14,7 @@ import type {
   CodexQuotaWindow,
   CodexUsagePayload,
 } from '@/types';
+import { UnclearAnswer } from '@/features/authFiles/answers';
 import { apiCallApi, apiClient, authFilesApi, getApiCallErrorMessage } from '@/services/api';
 import { guardConfigConnection } from '@/services/api/configValue';
 import { isRecord } from '@/utils/helpers';
@@ -543,7 +544,7 @@ const consumeCodexRateLimitResetCredit = async (
     });
   } catch {
     // The server may have applied the request before the response was lost.
-    throw new Error(t('codex_quota.reset_not_confirmed'));
+    throw new UnclearAnswer(t, 'codex_quota.reset_not_confirmed');
   }
 
   if (!isRetryableRedeemStatus(result.statusCode)) {
@@ -554,7 +555,7 @@ const consumeCodexRateLimitResetCredit = async (
   }
   const code = isRecord(result.body) ? result.body.code : undefined;
   if (code !== 'reset' && code !== 'already_redeemed') {
-    throw new Error(t('codex_quota.reset_not_confirmed'));
+    throw new UnclearAnswer(t, 'codex_quota.reset_not_confirmed');
   }
   return authIndex;
 };

@@ -120,7 +120,7 @@ test('an answer that does not say what happened is not a success', async () => {
   await act(async () => waiting[0].resolve({}));
   expect(document.body.textContent).not.toContain('Backup restored');
   expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
-    'did not say what changed'
+    'did not confirm it'
   );
 });
 
@@ -134,12 +134,12 @@ test('a lost answer is not called a failure: a backup or a restore may be done',
   await mount();
   await press(byName('Back up now')[0]);
   await act(async () => backups.waiting[0].reject(lost));
-  expect(notices).toEqual([expect.stringContaining('did not say what changed')]);
+  expect(notices).toEqual([expect.stringMatching(/^The server did not confirm it/)]);
   await askAndType();
   await press(byName('Restore')[0]);
   await act(async () => restores.waiting[0].reject(lost));
-  expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
-    'did not say what changed'
+  expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toMatch(
+    /^The server did not confirm it/
   );
 });
 
@@ -314,7 +314,7 @@ test('a list or a result without its fields is said to be unreadable', async () 
   await act(async () => waiting[0].resolve({ restored: true }));
   expect(status()).toBeNull();
   expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
-    'did not say what changed'
+    'did not confirm it'
   );
   await press(byName('Cancel')[0]);
   first.leave();

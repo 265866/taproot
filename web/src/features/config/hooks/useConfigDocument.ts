@@ -426,7 +426,7 @@ export function useConfigDocument({
         }
       } else if (written || (writeAttempted && !isRefusal(err))) {
         // It may be saved, but nothing has shown it. The text stays, and the next save compares it.
-        showNotification(t('auth_files.save_unconfirmed'), 'warning');
+        showNotification(t('common.unconfirmed'), 'warning');
       } else {
         showNotification(`${t('notification.save_failed')}: ${message}`, 'error');
       }

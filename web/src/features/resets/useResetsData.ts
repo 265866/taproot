@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { orLost } from '@/features/authFiles/answers';
+import { orLost, UnclearAnswer } from '@/features/authFiles/answers';
 import { useVisit } from '@/features/authFiles/hooks/useVisit';
 import { outcomeFromError, REFRESH_CANCELLED } from '@/hooks/useHeaderRefresh';
 import type {
@@ -113,7 +113,6 @@ export function useResetsData(api: ResetsApi = taprootApi) {
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const loadSeq = useRef(0);
   const visit = useVisit();
-  const unconfirmed = t('resets.unconfirmed');
 
   /** The API client fills in what is missing; the server dates every answer and names a provider. */
   const complete = useCallback(
@@ -177,13 +176,13 @@ export function useResetsData(api: ResetsApi = taprootApi) {
       loadSeq.current += 1;
       if (!settings || !holdsUpdate(settings, update)) {
         void load();
-        throw new Error(unconfirmed);
+        throw new UnclearAnswer(t);
       }
       setData((current) => current && { ...current, settings });
       void load();
       return settings;
     },
-    [accept, api, complete, data, load, t, unconfirmed]
+    [accept, api, complete, data, load, t]
   );
 
   /** Saves the choices of one card, one after the other, and reads the overview once at the end. */
@@ -206,7 +205,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
           sent = true;
           const choice = await orLost(api.putResetChoice(update));
           loadSeq.current += 1;
-          if (!holdsChoice(choice, update)) throw new Error(unconfirmed);
+          if (!holdsChoice(choice, update)) throw new UnclearAnswer(t);
           setData(
             (current) => current && withChoice(current, update.authIndex, update.grantId, choice)
           );
@@ -215,7 +214,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
         if (sent) void load();
       }
     },
-    [accept, api, complete, data, load, t, unconfirmed, visit]
+    [accept, api, complete, data, load, t, visit]
   );
 
   return {

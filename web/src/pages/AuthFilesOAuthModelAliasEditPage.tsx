@@ -15,6 +15,7 @@ import {
   Section,
   Spinner,
 } from 'pergola';
+import { UnclearAnswer, writeNotice } from '@/features/authFiles/answers';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { notifyOAuthRulesChanged } from '@/features/authFiles/authFilesEvents';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
@@ -403,14 +404,13 @@ export function AuthFilesOAuthModelAliasEditPage() {
         showNotification(t('taproot_settings.changed_meanwhile'), 'warning');
         return;
       }
-      if (outcome.status === 'unconfirmed') {
-        throw new Error(t('auth_files.save_unconfirmed'));
-      }
+      if (outcome.status === 'unconfirmed') throw new UnclearAnswer(t);
       showNotification(t('oauth_model_alias.save_success'), 'success');
       leaveAfterSave(handleBack);
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : '';
-      showNotification(`${t('oauth_model_alias.save_failed')}: ${errorMessage}`, 'error');
+      showNotification(
+        ...writeNotice(err, (message) => `${t('oauth_model_alias.save_failed')}: ${message}`)
+      );
     } finally {
       setSaving(false);
       notifyOAuthRulesChanged();

@@ -411,7 +411,7 @@ describe('an answer that does not say that it was saved', () => {
     await save();
     expect(sent).toHaveLength(2);
     expect(document.body.textContent).not.toContain('Saved changes');
-    expect(document.body.textContent).toContain("It isn't confirmed that everything was saved");
+    expect(document.body.textContent).toContain('did not confirm everything');
     expect(unsaved()).toBe('2');
   });
 
@@ -443,7 +443,7 @@ describe('an answer that does not say that it was saved', () => {
     }) as never;
     await press('Save changes');
     expect(document.body.textContent!.includes('Saved changes: 2')).toBe(!isEmpty);
-    expect(document.body.textContent!.includes("It isn't confirmed that")).toBe(isEmpty);
+    expect(document.body.textContent!.includes('did not confirm everything')).toBe(isEmpty);
     expect(unsaved()).toBe(isEmpty ? '2' : undefined);
     expect(order()).toEqual(['one+three+two']);
     apiClient.get = get;

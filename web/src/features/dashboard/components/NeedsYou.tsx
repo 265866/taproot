@@ -94,7 +94,7 @@ export function NeedsYou({
         : isReplaced
           ? t('dashboard.needs.enable_replaced')
           : isUnclear
-            ? t('dashboard.needs.unclear')
+            ? t('common.unconfirmed')
             : getErrorMessage(failure, t('dashboard.needs.action_failed'));
       if (!here.current) showNotification(`${item.title}: ${message}`, 'error');
       // It may have worked all the same, or the item is out of date, so the list reads again.

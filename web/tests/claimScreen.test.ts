@@ -84,7 +84,7 @@ describe('claiming the server', () => {
     const other = new TaprootApiError(403, 'claim_tailnet_only', 'only a tailnet device can claim');
     expect(await submitClaim('X', reject(other), t)).toBe('only a tailnet device can claim');
     expect(await submitClaim('X', reject(new Error('network down')), t)).toContain(
-      "didn't go through"
+      'did not confirm the claim'
     );
   });
 

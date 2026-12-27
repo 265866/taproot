@@ -73,7 +73,10 @@ describe('sending the request', () => {
     expect(await failed(new TaprootApiError(500, 'internal', 'boom'))).toBe(
       'connection_gate.request_failed_detail'
     );
-    expect(await failed(new Error('offline'))).toBe('connection_gate.request_failed');
+    expect(await failed(new Error('offline'))).toBe('connection_gate.request_unconfirmed');
+    expect(await failed(new TaprootApiError(502, 'http_error', '502 Bad Gateway'))).toBe(
+      'connection_gate.request_unconfirmed'
+    );
   });
 
   test('every string the form uses is in the shell catalog', () => {
@@ -89,6 +92,7 @@ describe('sending the request', () => {
       'request_rename',
       'request_rate_limited',
       'request_failed',
+      'request_unconfirmed',
       'request_failed_detail',
       'request_invalid_name',
       'request_unavailable',

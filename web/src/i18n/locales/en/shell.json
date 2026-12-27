@@ -67,6 +67,7 @@
     "request_rename": "Change name",
     "request_rate_limited": "Too many requests from this device. Try again in {{minutes}} minutes.",
     "request_failed": "The request didn't go through. Try again.",
+    "request_unconfirmed": "The server did not confirm the request. You can send it again.",
     "request_failed_detail": "The request didn't go through: {{message}}",
     "request_invalid_name": "Use a name of at most 64 characters, without control or invisible formatting characters.",
     "request_unavailable": "This server doesn't take access requests. Ask its admin to turn on Admin for this device on the Access page.",
@@ -83,7 +84,8 @@
     "claim_wrong_code": "That isn't the setup code. Check the newest \"setup code\" line in taproot's log.",
     "claim_rate_limited": "Too many wrong codes. Try again in {{seconds}} seconds.",
     "claim_taken": "Another device has already claimed this server. Ask its admin to turn on Admin for this device on the Access page.",
-    "claim_failed": "The claim didn't go through. Check that the server is running, then try again."
+    "claim_failed": "The claim didn't go through. Check that the server is running, then try again.",
+    "claim_unconfirmed": "The server did not confirm the claim. It may have worked all the same, so reload this page before you try again."
   },
   "footer": {
     "api_version": "CLI Proxy API Version",

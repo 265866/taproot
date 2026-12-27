@@ -15,6 +15,8 @@ const { useQuotaActions } = await import('@/features/taproot-quota/live/hooks/us
 const { QUOTA_ADAPTERS } = await import('@/features/taproot-quota/live/providers');
 const { useResetsData } = await import('@/features/resets/useResetsData');
 const { normalizeResetsOverview } = await import('@/services/api/resets');
+const { UnclearAnswer } = await import('@/features/authFiles/answers');
+const { default: i18n } = await import('@/i18n');
 const { useAuthStore } = await import('@/stores');
 const { PAGE_TRANSITION_LAYER_CONTEXT_VALUES, PageTransitionLayerContext } =
   await import('@/components/common/PageTransitionLayer');
@@ -169,11 +171,12 @@ describe('a Claude reset', () => {
 describe('a Codex reset credit', () => {
   test('is not spent on another account', async () => {
     let spent = 0;
+    let failure = new Error('no credit');
     const adapter = {
       ...QUOTA_ADAPTERS.codex,
       resetQuota: async () => {
         spent += 1;
-        throw new Error('no credit');
+        throw failure;
       },
       fetchQuota: async () => ({}) as never,
     } as unknown as Parameters<ReturnType<typeof useQuotaActions>['resetQuota']>[1];
@@ -187,13 +190,20 @@ describe('a Codex reset credit', () => {
     await act(async () => actions.now.resetQuota(asked, adapter));
     await confirm();
     expect(spent).toBe(1);
+    expect(toasts()).toContain('no credit');
+    page.clear();
+    failure = new UnclearAnswer(i18n.t, 'codex_quota.reset_not_confirmed');
+    await act(async () => actions.now.resetQuota(asked, adapter));
+    await confirm();
+    expect(toasts()).toContain('did not confirm the reset');
+    expect(toasts()).not.toMatch(/failed/i);
     await act(async () => actions.now.resetQuota(asked, adapter));
     const answer = holdReads();
     await confirm();
     await actions.leave();
     await answer();
     await page.settle();
-    expect(spent).toBe(1);
+    expect(spent).toBe(2);
     expect(toasts()).toContain('You left the page');
   });
 });

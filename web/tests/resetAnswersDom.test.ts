@@ -138,6 +138,7 @@ describe('turning automatic resets on', () => {
       await confirmLive();
       expect(sent).toEqual([{ mode: 'live' }]);
       expect(toasts()).toContain('did not confirm');
+      expect(toasts()).not.toContain('not saved');
       expect(toasts()).not.toContain('are live');
       expect(mode()).toContain('Off');
     });
@@ -162,6 +163,7 @@ describe('the backstop and the other settings', () => {
       await open(() => body);
       await press(document.querySelector<HTMLElement>('[role="switch"]')!);
       expect(toasts()).toContain('did not confirm');
+      expect(toasts()).not.toContain('not saved');
       expect(document.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
     });
   }
@@ -260,6 +262,7 @@ describe("a reset's choice", () => {
       await open(() => body);
       await hold();
       expect(toasts()).toContain('did not confirm');
+      expect(toasts()).not.toContain('not saved');
     });
   }
   test("with the server's own answer, is saved", async () => {

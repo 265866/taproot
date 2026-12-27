@@ -418,7 +418,7 @@ export function PluginsPage() {
       if (!isOkAnswer(answer)) {
         const saved = await pluginsApi.getConfig(editingPlugin.id).catch(() => null);
         if (!saved || !fields.every((field) => holds(saved, patch, field))) {
-          showNotification(t('auth_files.save_unconfirmed'), 'warning');
+          showNotification(t('common.unconfirmed'), 'warning');
           return;
         }
       }

@@ -166,7 +166,7 @@ test('an answer that leaves out what the page draws is no success, and the page 
   page.answers.push((saved) => ({ ...saved, ingest: { restartRequired: true } }));
   await page.type(page.poll(), '72m');
   await page.save('Quota polling');
-  expect(page.alert('Quota polling')).toContain('did not say what changed');
+  expect(page.alert('Quota polling')).toContain('did not confirm it');
   expect(page.container.textContent).not.toContain('Quota polling saved');
   expect(page.poll().value).toBe('72m');
 });
@@ -183,13 +183,13 @@ test('recording and the test alert are done only when the server says so', async
   await act(async () => recording().click());
   await page.save('Request logs');
   expect(write).toHaveBeenCalledTimes(1);
-  expect(page.alert('Request logs')).toContain('did not say what changed');
+  expect(page.alert('Request logs')).toContain('did not confirm it');
   await act(async () =>
     [...page.card('Alerts').querySelectorAll('button')]
       .find((b) => b.textContent === 'Send test')!
       .click()
   );
-  expect(page.alert('Alerts')).toContain('did not say what changed');
+  expect(page.alert('Alerts')).toContain('did not confirm it');
 });
 
 test('a lost answer to a save, the recording switch or a test alert is no failure', async () => {
@@ -216,10 +216,28 @@ test('a lost answer to a save, the recording switch or a test alert is no failur
       .click()
   );
   for (const card of ['Quota polling', 'Request logs', 'Alerts']) {
-    expect(page.alert(card)).toContain('did not say what changed');
+    expect(page.alert(card)).toContain('did not confirm it');
   }
   expect(page.poll().value).toBe('72m');
   spies.forEach((spy) => expect(spy).toHaveBeenCalledTimes(1));
+});
+
+test('limits that are saved are said to be, when only the recording switch is unclear', async () => {
+  const page = await mount();
+  const write = spyOn(configApi, 'updateRequestLog').mockRejectedValue(new TypeError('lost'));
+  cleanups.push(() => write.mockRestore());
+  const press = (name: string) =>
+    act(async () =>
+      page
+        .card('Request logs')
+        .querySelector<HTMLElement>(`[role="switch"][aria-label="${name}"]`)!
+        .click()
+    );
+  await press('Record requests');
+  await press('Record 404s for routes the proxy does not serve');
+  await page.save('Request logs');
+  expect(page.alert('Request logs')).toContain('The limits were saved, but the server did not');
+  expect(page.alert('Request logs')).not.toContain('was not');
 });
 
 test('settings that cannot be read say so instead of breaking the page', async () => {

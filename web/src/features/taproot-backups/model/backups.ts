@@ -1,3 +1,4 @@
+import { UnclearAnswer } from '@/features/authFiles/answers';
 import { hasFields } from '@/features/taproot-settings/answers';
 import { TaprootApiError, type Backup, type RestoreResult } from '@/services/api/taproot';
 
@@ -126,10 +127,13 @@ export type RestoreRefusal =
   | { kind: 'would_lock_out' }
   | { kind: 'incompatible'; message: string }
   | { kind: 'restart_pending' }
+  /** It may have been restored all the same. */
+  | { kind: 'unclear'; message: string }
   | { kind: 'other'; message: string };
 
 export function restoreRefusal(err: unknown): RestoreRefusal {
   const message = err instanceof Error ? err.message : String(err);
+  if (err instanceof UnclearAnswer) return { kind: 'unclear', message };
   if (!(err instanceof TaprootApiError)) return { kind: 'other', message };
   switch (err.code) {
     case 'would_lock_out':

@@ -158,7 +158,7 @@
     "gate_step3_prompt": "To confirm, type \"{{token}}\" in the box below",
     "gate_step3_action": "Install this plugin",
     "gate_step3_hint": "Enter the exact identifier shown above to enable installation.",
-    "unconfirmed": "{{name}}: it isn't confirmed that this worked. Check the list.",
+    "unconfirmed": "{{name}}: the server did not confirm it. Check the list before you try again.",
     "withdrawn": "{{name}}: nothing was sent, because you left the page.",
     "changed_ask_again": "This plugin changed in the store after you were asked, so nothing was sent. Check it again.",
     "offer_gone": "The store no longer offers {{name}} the way it did when you were asked, so nothing was sent."

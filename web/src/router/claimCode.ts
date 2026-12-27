@@ -1,3 +1,4 @@
+import { isRefusal } from '@/features/authFiles/answers';
 import { TaprootApiError } from '@/services/api/taproot';
 
 /** The setup code's length without its dash. */
@@ -49,7 +50,9 @@ export async function submitClaim(
 }
 
 function claimErrorMessage(err: unknown, t: Translate) {
-  if (!(err instanceof TaprootApiError)) return t('connection_gate.claim_failed');
+  if (!(err instanceof TaprootApiError) || !isRefusal(err)) {
+    return t('connection_gate.claim_unconfirmed');
+  }
   switch (err.code) {
     case 'wrong_code':
       return t('connection_gate.claim_wrong_code');

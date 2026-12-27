@@ -6,6 +6,7 @@
 
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { writeNotice } from '@/features/authFiles/answers';
 import {
   captureQuotaCacheGeneration,
   commitIfQuotaCacheCurrent,
@@ -118,11 +119,11 @@ export function useQuotaActions(disableControls: boolean) {
               showNotification(t('codex_quota.reset_success', { name: file.name }), 'success');
             });
           } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : t('common.unknown_error');
             const current = commitIfQuotaCacheCurrent(cacheGeneration, () => {
               showNotification(
-                t('codex_quota.reset_failed', { name: file.name, message }),
-                'error'
+                ...writeNotice(err, (message) =>
+                  t('codex_quota.reset_failed', { name: file.name, message })
+                )
               );
             });
             // The credit may be spent even though the call failed: replace the card's old

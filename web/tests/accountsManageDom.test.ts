@@ -128,7 +128,8 @@ describe('settings that somebody else has changed since Manage read them', () =>
     server.on = ({ method }) =>
       method === 'PATCH' ? Promise.reject(new TypeError('Network Error')) : undefined;
     await press(button('Save'));
-    expect(page.toasts()).toContain('did not confirm it. Your changes are still here');
+    expect(page.toasts()).toContain('did not confirm it');
+    expect(page.toasts()).not.toMatch(/failed/i);
     expect(field(/^Prefix/).value).toBe('typed');
   });
 });

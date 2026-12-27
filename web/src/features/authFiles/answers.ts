@@ -1,4 +1,5 @@
-import { isRecord } from '@/utils/helpers';
+import type { TFunction } from 'i18next';
+import { getErrorMessage, isRecord } from '@/utils/helpers';
 
 /**
  * What the management API says when it did something. Every write answers `status: "ok"`; an empty
@@ -26,6 +27,29 @@ export const orLost = async <T>(answer: Promise<T>): Promise<T | null> => {
     return null;
   }
 };
+
+/**
+ * A write whose answer got lost, or does not say what it did. It may have changed something, so it
+ * counts as neither done nor failed.
+ */
+export class UnclearAnswer extends Error {
+  constructor(t: TFunction, text = 'common.unconfirmed') {
+    super(t(text));
+    this.name = 'UnclearAnswer';
+  }
+}
+
+/**
+ * The notice about a write that threw: that it failed, in the words of `failed`, or after an unclear
+ * answer only that the server did not confirm it. Every page that writes says it with this.
+ */
+export const writeNotice = (
+  error: unknown,
+  failed: (message: string) => string
+): [text: string, tone: 'warning' | 'error'] =>
+  error instanceof UnclearAnswer
+    ? [error.message, 'warning']
+    : [failed(getErrorMessage(error)), 'error'];
 
 /** A value as JSON, whatever order its fields have. The server sorts them when it writes a file. */
 export const sortedJson = (value: unknown): string =>

@@ -224,7 +224,7 @@
     },
     "left_not_sent": "You left the page before the account was checked, so nothing was sent.",
     "incomplete_list": "The server sent an answer without the list of accounts.",
-    "unconfirmed": "The server did not confirm it. The page shows what it says now.",
+    "status_unconfirmed": "The server did not confirm this for: {{names}}. Check the list before you try again.",
     "delete_unconfirmed": "The server did not confirm that these were deleted: {{names}}. Check the list.",
     "upload_unconfirmed": "The server did not confirm that these were uploaded: {{names}}. Check the list.",
     "upload_shared_name": "The server may keep only one of these files, because it can take their names for the same: {{names}}.",
@@ -236,8 +236,7 @@
     "delete_title": "Delete File",
     "delete_all_title": "Delete All Files",
     "changed_not_sent": "{{name}} changed or was removed in the meantime, so nothing was sent.",
-    "some_changed_not_sent": "Some of these accounts changed or were removed in the meantime, so nothing was sent.",
-    "save_unconfirmed": "The server did not confirm it. Your changes are still here."
+    "some_changed_not_sent": "Some of these accounts changed or were removed in the meantime, so nothing was sent."
   },
   "oauth_excluded": {
     "editor_description": "Choose which models a provider exposes using individual selections or wildcard rules.",

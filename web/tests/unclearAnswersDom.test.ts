@@ -74,7 +74,8 @@ test.each(answers)('with %s, the application log is not called cleared', async (
   await press(button(/^Clear logs$/i));
   await press(button(/^Confirm$/, dialog()));
   expect(spies[1]).toHaveBeenCalledTimes(1);
-  expect(text()).toContain('did not say what changed');
+  expect(text()).toContain('did not confirm it');
+  expect(text()).not.toMatch(/failed/i);
   expect(text()).not.toContain('Network Error');
   expect(text()).toContain('first line');
 });
@@ -94,7 +95,8 @@ test.each(answers)('with %s, the recording switch on System is not saved', async
   await press(dialog().querySelector<HTMLElement>('[role="switch"], input[type="checkbox"]')!);
   await press(button(/^Save$/, dialog()));
   expect(write).toHaveBeenCalledWith(false);
-  expect(text()).toContain('did not say what changed');
+  expect(text()).toContain('did not confirm it');
+  expect(text()).not.toMatch(/failed/i);
   expect(text()).not.toContain('Network Error');
   expect(useConfigStore.getState().config?.requestLog).toBe(true);
 });

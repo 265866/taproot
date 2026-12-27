@@ -226,7 +226,7 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
     (status: RuleOutcome<unknown>['status'], name: string, successKey: string) => {
       if (status === 'saved') showNotification(t(successKey), 'success');
       else if (status === 'changed') notifyChanged(name);
-      else showNotification(t('auth_files.unconfirmed'), 'warning');
+      else showNotification(t('common.unconfirmed'), 'warning');
     },
     [notifyChanged, showNotification, t]
   );
@@ -343,7 +343,7 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
       try {
         const isThere = await mutateAliases(provider, mutate);
         if (isThere) showNotification(t('oauth_model_alias.save_success'), 'success');
-        else if (isThere === false) showNotification(t('auth_files.unconfirmed'), 'warning');
+        else if (isThere === false) showNotification(t('common.unconfirmed'), 'warning');
       } catch (err: unknown) {
         showAliasWriteError(err, provider, 'oauth_model_alias.save_failed');
       } finally {
@@ -377,7 +377,7 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
       } else if (
         results.some((result) => result.status === 'fulfilled' && result.value === false)
       ) {
-        showNotification(t('auth_files.unconfirmed'), 'warning');
+        showNotification(t('common.unconfirmed'), 'warning');
       } else {
         showNotification(t(messages.success), 'success');
       }
