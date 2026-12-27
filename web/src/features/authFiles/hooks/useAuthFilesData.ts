@@ -25,6 +25,7 @@ import { providerBreakdown } from '@/features/authFiles/batchSummary';
 import { useNotSent } from '@/features/authFiles/hooks/useAccountCheck';
 import { useVisit } from '@/features/authFiles/hooks/useVisit';
 import { readCredentials } from '@/features/authFiles/readCredentials';
+import { mayReplace, sharedNames, storedNames } from '@/features/authFiles/uploadNames';
 import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useNotificationStore } from '@/stores';
@@ -479,9 +480,10 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       event.target.value = '';
 
       const takenBy = (upload: string, list: AuthFileItem[]) =>
-        list.filter(({ name }) => name === upload);
+        list.filter(({ name }) => mayReplace(upload, name));
       const replacedIn = (list: AuthFileItem[]) =>
-        list.filter((file) => validFiles.some(({ name }) => name === file.name));
+        list.filter((file) => validFiles.some(({ name }) => mayReplace(name, file.name)));
+      const twins = sharedNames(validFiles.map((file) => file.name));
 
       const send = async (replaced: AuthFileItem[]) => {
         const result = await authFilesApi.uploadFiles(validFiles);
@@ -490,8 +492,11 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         const arrived = async (file: File) => {
           const there = now ? takenBy(file.name, now) : [];
           const at = (list: AuthFileItem[]) => JSON.stringify(list.map((f) => f.modtime));
-          if (there.length > 0 && at(there) !== at(takenBy(file.name, replaced))) return true;
-          return isSameJson(await authFilesApi.downloadText(file.name), await file.text());
+          if (twins.length === 0 && there.length > 0) {
+            if (at(there) !== at(takenBy(file.name, replaced))) return true;
+          }
+          const name = there[0]?.name ?? storedNames(file.name)[0];
+          return isSameJson(await authFilesApi.downloadText(name), await file.text());
         };
         const refused = new Set(result.failed.map((item) => item.name));
         const uploaded: string[] = [];
@@ -537,7 +542,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
           const now = await lookAgain();
           if (!now) return;
           const there = replacedIn(now);
-          if (agreed === null && there.length > 0) {
+          if (agreed === null && (there.length > 0 || twins.length > 0)) {
             invalidateInFlightLoads();
             setFiles(now);
             askToReplace(there);
@@ -556,20 +561,42 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         }
       };
 
-      const askToReplace = (replaced: AuthFileItem[]) =>
-        askAbout(replaced, {
-          title: t('auth_files.upload_replace_title', { defaultValue: 'Replace accounts?' }),
-          message: mask(
-            t('auth_files.upload_replace_confirm', {
+      const askToReplace = (replaced: AuthFileItem[]) => {
+        const parts: string[] = [];
+        if (twins.length > 0) {
+          parts.push(
+            t('auth_files.upload_shared_name', {
               defaultValue:
-                'This replaces accounts that are already here: {{accounts}}. Upload anyway?',
-              accounts: replaced.map((file) => `${accountText(file)} (${file.name})`).join(', '),
+                'The server may keep only one of these files, because it can take their names for the same: {{names}}.',
+              names: twins.join(', '),
             })
-          ),
+          );
+        }
+        parts.push(
+          replaced.length > 0
+            ? t('auth_files.upload_replace_confirm', {
+                defaultValue:
+                  'This replaces accounts that are already here: {{accounts}}. Upload anyway?',
+                accounts: replaced.map((file) => `${accountText(file)} (${file.name})`).join(', '),
+              })
+            : t('auth_files.upload_anyway', { defaultValue: 'Upload anyway?' })
+        );
+        askAbout(replaced, {
+          title:
+            replaced.length > 0
+              ? t('auth_files.upload_replace_title', { defaultValue: 'Replace accounts?' })
+              : t('auth_files.upload_shared_title', {
+                  defaultValue: 'Upload files with one name?',
+                }),
+          message: inParagraphs(...parts.map(mask)),
           variant: 'danger',
-          confirmText: t('auth_files.upload_replace_button', { defaultValue: 'Replace' }),
+          confirmText:
+            replaced.length > 0
+              ? t('auth_files.upload_replace_button', { defaultValue: 'Replace' })
+              : t('common.confirm'),
           onConfirm: () => upload(replaced),
         });
+      };
 
       await upload(null);
     },

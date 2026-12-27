@@ -1,12 +1,13 @@
 /**
- * What the read right before a change says, and what it may still do: an answer without its list says nothing, and a page that was left
+ * What the read right before a change says, and what it may still do: a name counts as taken the
+ * way the server stores it, an answer without its list says nothing, and a page that was left
  * asks and sends nothing any more.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import * as page from './helpers/accountsDom';
 import type { ServerFile } from './helpers/accountsDom';
 
-const { button, field, find, openAccounts, press, server, settle, toasts, type } = page;
+const { button, field, find, openAccounts, press, server, settle, toasts, top, type } = page;
 beforeAll(page.setup);
 afterEach(page.close);
 afterAll(page.dispose);
@@ -38,6 +39,43 @@ const select = async () => {
   await press(button(/Select all/, bar()));
 };
 const isList = ({ method, path }: page.Sent) => method === 'GET' && path === '/credentials';
+
+describe('an upload under a name that the server takes for one that is there', () => {
+  for (const name of [
+    ' file-1.json',
+    '\u00a0file-1.json',
+    'FILE-1.json',
+    'dir/file-1.json',
+    'C:\\dir\\file-1.json',
+  ]) {
+    test(`${JSON.stringify(name)} asks first`, async () => {
+      await openAccounts([file(1), file(2)]);
+      await choose(name);
+      expect(server.writes()).toEqual([]);
+      expect(questions()).toBe(1);
+      expect(top().textContent).toContain('pe•••1@e•••.com');
+      await press(button('Cancel'));
+      expect(server.writes()).toEqual([]);
+    });
+  }
+
+  test('asks when two files of one upload may become one', async () => {
+    await openAccounts([file(1)]);
+    await choose('new.json', ' new.json', 'else.json');
+    expect(server.writes()).toEqual([]);
+    expect(top().textContent).toContain('may keep only one of these files');
+    expect(top().textContent).not.toContain('else.json');
+    await press(button('Confirm'));
+    expect(server.writes()).toHaveLength(1);
+  });
+
+  test('other names ask nothing', async () => {
+    await openAccounts([file(1)]);
+    await choose('file-10.json', 'file-1 (1).json');
+    expect(questions()).toBe(0);
+    expect(server.writes()).toHaveLength(1);
+  });
+});
 
 const EMPTY: [string, unknown][] = [
   ['{}', {}],
