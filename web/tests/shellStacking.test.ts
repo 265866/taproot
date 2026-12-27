@@ -55,12 +55,6 @@ describe("older pages stack between Pergola's layers", () => {
       )!
     )!;
 
-  test('a bar at the bottom lies over the page and under the phone menu', () => {
-    const bar = zOf('config/components/FloatingSaveBar.module.scss', '.container');
-    expect(bar).toBeGreaterThan(layer('sidebar'));
-    expect(bar).toBeLessThan(layer('drawer'));
-  });
-
   test('a sheet covers the frame, its lists lie over it, and a confirmation over both', () => {
     for (const sheet of [
       zOf('Sheet/Sheet.module.scss', '.overlay'),

@@ -7,9 +7,9 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
-const { act, createElement } = await import('react');
+const { act, createElement, useEffect } = await import('react');
 const { createRoot } = await import('react-dom/client');
-const { clearToasts, useNeedsYouRuns } = await import('pergola');
+const { clearToasts } = await import('pergola');
 const { default: i18n } = await import('@/i18n');
 const { normalizeAttention, normalizeClientRequests, normalizePools, normalizeRequestSummary } =
   await import('@/services/api/taprootStatus');
@@ -17,7 +17,11 @@ const { taprootApi } = await import('@/services/api/taproot');
 const { windowRange } = await import('@/features/dashboard/model/window');
 const { RecentFailures } = await import('@/features/dashboard/components/Lists');
 const { NeedsYou } = await import('@/features/dashboard/components/NeedsYou');
-const { NeedsYouRunsContext } = await import('@/features/dashboard/hooks/needsYouRuns');
+const { NeedsYouRunsContext, useFixRuns } = await import('@/features/dashboard/hooks/needsYouRuns');
+const { useAttentionFeedStore } = await import('@/stores/useAttentionFeed');
+const { useAuthStore, usePrivacyStore } = await import('@/stores');
+const { reloadAfterFix, useDashboardData } =
+  await import('@/features/dashboard/hooks/useDashboardData');
 const { DashboardView } = await import('@/features/dashboard/DashboardPage');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { railLayout, reservedHeight, storeReservedHeight } =
@@ -140,15 +144,16 @@ describe('a fix in Needs you', () => {
   };
   let changed = 0;
   /** The shell, with or without the Dashboard in it. */
-  function Shell({ page, items }: { page: boolean; items: unknown[] }) {
-    const runs = useNeedsYouRuns();
+  function Shell({ page }: { page: boolean }) {
+    const runs = useFixRuns();
+    const attention = useAttentionFeedStore();
     return createElement(
       NeedsYouRunsContext,
       { value: runs },
       createElement(AppNotices),
       page
         ? createElement(NeedsYou, {
-            attention: { data: normalizeAttention({ items }), error: null },
+            attention,
             firstRun: false,
             loggingToFile: true,
             onRetry: () => {},
@@ -157,8 +162,20 @@ describe('a fix in Needs you', () => {
         : null
     );
   }
-  const shell = (page: boolean, items: unknown[] = [backup]) =>
-    createElement(Shell, { page, items });
+  const AT = new Date(NOW).toISOString();
+  /** The feed answers with `items`, and the shell shows the Dashboard or another page. */
+  const shell = (page: boolean, items: unknown[] = [backup]) => {
+    act(() =>
+      useAttentionFeedStore.setState({ data: normalizeAttention({ items, at: AT }), error: null })
+    );
+    return createElement(Shell, { page });
+  };
+  afterEach(() => {
+    act(() => {
+      useAttentionFeedStore.setState({ data: null, error: null });
+      usePrivacyStore.setState({ showEmails: false });
+    });
+  });
   const button = (container: Element) =>
     [...container.querySelectorAll('button')].find((el) =>
       /^Back up now/.test(el.getAttribute('aria-label') ?? '')
@@ -211,6 +228,26 @@ describe('a fix in Needs you', () => {
     page.unmount();
   });
 
+  test('masks what it announced too, as the switch says now', async () => {
+    const calls = held();
+    const page = mount();
+    const show = () => act(() => usePrivacyStore.getState().toggleShowEmails());
+    show();
+    page.render(shell(true));
+    await click(button(page.container));
+    await act(async () => calls[0].fail(new Error('disk of alice@example.com is full')));
+    const said = () => page.container.querySelector('[role="status"].pg-sr-only')!.textContent;
+    expect(said()).toContain('alice@example.com');
+    show();
+    expect(page.container.innerHTML).not.toContain('alice@example.com');
+    expect(page.container.textContent).toContain('is full');
+    // Turned on again, the row shows the address, and nothing is announced a second time.
+    show();
+    expect(page.container.textContent).toContain('disk of alice@example.com is full');
+    expect(said()).toBe('');
+    page.unmount();
+  });
+
   test('goes on while the user is on another page, and a toast says how it ended', async () => {
     const calls = held();
     const page = mount();
@@ -227,6 +264,113 @@ describe('a fix in Needs you', () => {
     expect(toasts()[0]).toContain('disk full');
     page.unmount();
   });
+  test('that fails after its alert was withdrawn leaves the message, and no button', async () => {
+    const calls = held();
+    const page = mount();
+    page.render(shell(true));
+    await click(button(page.container));
+    page.render(shell(true, []));
+    await act(async () => calls[0].fail(new Error('disk of alice@example.com is full')));
+    expect(page.container.textContent).toContain('is full');
+    expect(page.container.textContent).not.toContain('alice@example.com');
+    expect(button(page.container)).toBeUndefined();
+    // Nothing is counted as waiting, as the sidebar says too.
+    expect(page.container.querySelector('.pg-needs-count')).toBeNull();
+    expect(calls).toHaveLength(1);
+    page.unmount();
+  });
+
+  test('says nothing under a later alert with the same id, and runs once for both', async () => {
+    const calls = held();
+    const page = mount();
+    page.render(shell(true));
+    await click(button(page.container));
+    page.render(shell(false));
+    const later = { ...backup, title: 'The backup failed again', since: '2026-11-10T12:30:00Z' };
+    page.render(shell(true, [later]));
+    const row = () =>
+      [...page.container.querySelectorAll('li')].find((li) =>
+        li.textContent!.includes('The backup failed again')
+      )!;
+    // The first one is still writing, so the later one waits for it.
+    expect(button(row()).getAttribute('aria-busy')).toBe('true');
+    await click(button(row()));
+    expect(calls).toHaveLength(1);
+    page.render(shell(false, [later]));
+    await act(async () => calls[0].answer({ id: 'b1', bytes: 128 }));
+    page.render(shell(true, [later]));
+    expect(row().textContent).not.toContain('Backed up');
+    // What came of the first is said once, in a row of its own.
+    const list = page.container.querySelector('.pg-needs-items')!;
+    expect(list.textContent!.split('Backed up (128 B).')).toHaveLength(2);
+    await click(button(row()));
+    expect(calls).toHaveLength(2);
+    page.unmount();
+  });
+
+  test('that failed loses its button when the alert is withdrawn later', async () => {
+    const calls = held();
+    const page = mount();
+    page.render(shell(true));
+    await click(button(page.container));
+    await act(async () => calls[0].fail(new Error('disk full')));
+    expect(button(page.container)).toBeDefined();
+    page.render(shell(true, []));
+    expect(button(page.container)).toBeUndefined();
+    expect(page.container.textContent).toContain('disk full');
+    page.unmount();
+  });
+});
+
+test('Retry works in each section whose first read failed by itself', async () => {
+  const empty = { data: null, error: null };
+  const pool = {
+    data: normalizePools({ pools: [{ provider: 'claude', totalAccounts: 1 }] }),
+    error: null,
+  };
+  let retries = 0;
+  const view = (failed: Record<string, unknown>) =>
+    createElement(DashboardView, {
+      timeWindow: '24h',
+      setWindow: () => {},
+      reads: {
+        status: empty,
+        pools: pool,
+        summary: empty,
+        failures: empty,
+        anyRequest: { data: true, error: null },
+        access: empty,
+        updatedAt: null,
+        checkedAt: NOW,
+        ...failed,
+      } as never,
+      attention: empty,
+      loggingToFile: true,
+      railBeside: true,
+      baseUrl: 'http://server',
+      hint: null,
+      onRetry: () => void retries++,
+      onChanged: () => {},
+    });
+  for (const [read, sections] of [
+    ['pools', 1],
+    ['failures', 1],
+    ['summary', 3],
+  ] as const) {
+    const page = mount();
+    page.render(view({ [read]: { data: null, error: 'database is locked' } }));
+    const buttons = [...page.container.querySelectorAll('button')].filter(
+      (el) => el.textContent === i18n.t('console.retry')
+    );
+    expect(buttons).toHaveLength(sections);
+    retries = 0;
+    for (const retry of buttons) {
+      expect(retry.getAttribute('aria-busy')).toBeNull();
+      await click(retry);
+    }
+    expect(retries).toBe(sections);
+    page.unmount();
+  }
 });
 
 describe("the rail's reserved heights", () => {
@@ -326,4 +470,71 @@ describe("the rail's reserved heights", () => {
     localStorage.removeItem(KEY);
     page.unmount();
   });
+});
+
+test('an attention answer without its time keeps the last list, and counts as failed', async () => {
+  const alert = { id: 'backup', title: 'Backup overdue', since: '2026-11-10T12:00:00Z' };
+  const feed = (raw: unknown) =>
+    act(() => useAttentionFeedStore.setState({ data: normalizeAttention(raw), error: null }));
+  let read: { data: { items: unknown[] } | null; error: string | null };
+  function Reader() {
+    const { attention } = useDashboardData();
+    useEffect(() => {
+      read = attention;
+    });
+    return null;
+  }
+  const page = mount();
+  feed({ items: [alert], at: new Date(NOW).toISOString() });
+  page.render(createElement(Reader));
+  expect(read!.data!.items).toHaveLength(1);
+  feed({});
+  expect(read!.data!.items).toHaveLength(1);
+  expect(read!.error).toBe('The server sent an incomplete answer.');
+  feed({ items: [], at: new Date(NOW).toISOString() });
+  expect(read!.data!.items).toHaveLength(0);
+  expect(read!.error).toBeNull();
+  act(() => useAttentionFeedStore.setState({ data: null, error: null }));
+  expect(read!.data).toBeNull();
+  page.unmount();
+});
+
+test('after a fix, only a Dashboard that is on screen reads its data again', async () => {
+  const realAttention = taprootApi.attention;
+  let alerts = 0;
+  taprootApi.attention = async () => {
+    alerts += 1;
+    return normalizeAttention({ items: [], at: new Date(NOW).toISOString() });
+  };
+  let reads = 0;
+  const failing = async () => {
+    reads += 1;
+    throw new Error('not needed');
+  };
+  const api = Object.fromEntries(
+    ['status', 'pools', 'requestsSummary', 'requestsRecent', 'usageEvents', 'accessDevices'].map(
+      (name) => [name, failing]
+    )
+  ) as never;
+  useAuthStore.setState({ connectionStatus: 'connected' });
+  function Reader() {
+    useDashboardData(api);
+    return null;
+  }
+  try {
+    const page = mount();
+    page.render(createElement(Reader));
+    await act(async () => {});
+    const perLoad = reads;
+    expect(perLoad).toBeGreaterThan(3);
+    await act(async () => reloadAfterFix());
+    expect([reads, alerts]).toEqual([perLoad * 2, 1]);
+    page.unmount();
+    await act(async () => reloadAfterFix());
+    expect([reads, alerts]).toEqual([perLoad * 2, 2]);
+  } finally {
+    taprootApi.attention = realAttention;
+    useAuthStore.setState({ connectionStatus: 'disconnected' });
+    act(() => useAttentionFeedStore.setState({ data: null, error: null }));
+  }
 });

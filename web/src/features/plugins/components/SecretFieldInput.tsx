@@ -1,39 +1,37 @@
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/Input';
-import { IconEye, IconEyeOff } from '@/components/ui/icons';
-import styles from '../PluginsPage.module.scss';
+import { IconButton, IconEye, IconEyeOff, TextField, useFieldControl } from 'pergola';
 
-type SecretFieldInputProps = Omit<ComponentProps<typeof Input>, 'type' | 'rightElement'>;
+interface SecretFieldInputProps {
+  /** The field's name, for the button's own. */
+  name: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  disabled?: boolean;
+}
 
 /** A masked text input with a button that shows the value, because a name-based guess can be wrong. */
-export function SecretFieldInput({ className = '', ...props }: SecretFieldInputProps) {
+export function SecretFieldInput({ name, ...props }: SecretFieldInputProps) {
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
+  const field = useFieldControl();
   return (
-    <Input
+    <TextField
       {...props}
       type={visible ? 'text' : 'password'}
       autoComplete="off"
-      className={`${styles.secretInput} ${className}`.trim()}
-      rightElement={
-        <button
-          type="button"
-          className={styles.secretToggle}
-          aria-label={t('plugin_management.show_value', { name: props.label ?? '' })}
-          aria-pressed={visible}
-          aria-controls={props.id}
+      suffix={
+        <IconButton
+          size="sm"
+          icon={visible ? <IconEyeOff size={14} /> : <IconEye size={14} />}
+          label={t('plugin_management.show_value', { name })}
           title={t(visible ? 'plugin_management.hide_value' : 'plugin_management.show_value', {
-            name: props.label ?? '',
+            name,
           })}
+          pressed={visible}
+          aria-controls={field?.id}
           onClick={() => setVisible((current) => !current)}
-        >
-          {visible ? (
-            <IconEyeOff size={16} aria-hidden="true" />
-          ) : (
-            <IconEye size={16} aria-hidden="true" />
-          )}
-        </button>
+        />
       }
     />
   );

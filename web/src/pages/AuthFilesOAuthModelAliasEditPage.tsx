@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { IconInfo, IconNetwork, IconPlus } from '@/components/ui/icons';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconArrowLeft,
+  IconButton,
+  MetaRow,
+  IconPlus,
+  Page,
+  Section,
+  Spinner,
+} from 'pergola';
+import { usePageFrame } from '@/components/layout/pageFrame';
+import { notifyOAuthRulesChanged } from '@/features/authFiles/authFilesEvents';
 import { OAuthEditorProviderCard } from '@/features/authFiles/components/OAuthEditorProviderCard';
 import { OAuthAliasMappingRow } from '@/features/authFiles/components/OAuthAliasMappingRow';
-import { SecondaryScreenShell } from '@/components/common/SecondaryScreenShell';
 import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ROUTES } from '@/router/routes';
@@ -54,8 +63,12 @@ const normalizeMappingEntries = (
   }));
 };
 
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
+
 export function AuthFilesOAuthModelAliasEditPage() {
   const { t } = useTranslation();
+  const frame = usePageFrame();
   const navigate = useNavigate();
   const location = useLocation();
   const { showConfirmation, showNotification } = useNotificationStore();
@@ -131,7 +144,7 @@ export function AuthFilesOAuthModelAliasEditPage() {
     }),
     [t]
   );
-  const { allowNextNavigation, allowNavigationTo } = useUnsavedChangesGuard({
+  const { leaveAfterSave, allowNavigationTo } = useUnsavedChangesGuard({
     shouldBlock: isDirty,
     dialog: unsavedChangesDialog,
   });
@@ -386,15 +399,15 @@ export function AuthFilesOAuthModelAliasEditPage() {
         await authFilesApi.deleteOauthModelAlias(channel);
       }
       showNotification(t('oauth_model_alias.save_success'), 'success');
-      allowNextNavigation();
-      handleBack();
+      leaveAfterSave(handleBack);
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : '';
       showNotification(`${t('oauth_model_alias.save_failed')}: ${errorMessage}`, 'error');
     } finally {
       setSaving(false);
+      notifyOAuthRulesChanged();
     }
-  }, [allowNextNavigation, handleBack, isEditing, mappings, provider, showNotification, t]);
+  }, [handleBack, isEditing, leaveAfterSave, mappings, provider, showNotification, t]);
 
   const canSave =
     !disableControls &&
@@ -404,89 +417,80 @@ export function AuthFilesOAuthModelAliasEditPage() {
     initialLoadError === null;
 
   return (
-    <SecondaryScreenShell
-      ref={swipeRef}
-      title={title}
-      onBack={handleBack}
-      backLabel={t('common.back')}
-      backAriaLabel={t('common.back')}
-      contentClassName={styles.pageContent}
-      topBarClassName={styles.topBar}
-      rightAction={
-        <Button size="sm" onClick={handleSave} loading={saving} disabled={!canSave}>
-          {t('oauth_model_alias.save')}
-        </Button>
-      }
-      isLoading={initialLoading}
-      loadingLabel={t('common.loading')}
-    >
-      {modelAliasUnsupported ? (
-        <Card>
-          <EmptyState
-            title={t('oauth_model_alias.upgrade_required_title')}
-            description={t('oauth_model_alias.upgrade_required_desc')}
-          />
-        </Card>
-      ) : initialLoadError !== null ? (
-        <Card>
-          <EmptyState
+    <div className={styles.swipe} ref={swipeRef}>
+      <Page
+        {...frame}
+        heading={title}
+        meta={
+          <MetaRow>
+            {t('oauth_model_alias.title')}
+            {t('oauth_model_alias.editor_description')}
+          </MetaRow>
+        }
+        stripEnd={
+          <>
+            <IconButton
+              size="sm"
+              variant="secondary"
+              icon={<IconArrowLeft size={14} />}
+              label={t('common.back')}
+              onClick={handleBack}
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void handleSave()}
+              busy={saving}
+              disabled={!canSave}
+            >
+              {t('oauth_model_alias.save')}
+            </Button>
+          </>
+        }
+      >
+        {initialLoading ? (
+          <div className={styles.loading} role="status">
+            <Spinner label={t('common.loading')} />
+          </div>
+        ) : modelAliasUnsupported ? (
+          <EmptyState title={t('oauth_model_alias.upgrade_required_title')}>
+            {t('oauth_model_alias.upgrade_required_desc')}
+          </EmptyState>
+        ) : initialLoadError !== null ? (
+          <ErrorState
             title={t('notification.refresh_failed')}
-            description={initialLoadError || t('notification.refresh_failed')}
+            error={initialLoadError || undefined}
             action={
-              <Button variant="secondary" size="sm" onClick={() => void loadInitialData()}>
+              <Button size="sm" onClick={() => void loadInitialData()}>
                 {t('common.refresh')}
               </Button>
             }
           />
-        </Card>
-      ) : (
-        <>
-          <div className={styles.intro}>
-            <span className={styles.introIcon}>
-              <IconNetwork size={22} aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className={styles.introTitle}>{t('oauth_model_alias.title')}</h1>
-              <p className={styles.description}>{t('oauth_model_alias.editor_description')}</p>
-            </div>
-          </div>
+        ) : (
+          <>
+            <OAuthEditorProviderCard
+              provider={provider}
+              options={providerOptions}
+              onChange={updateProvider}
+              disabled={disableControls || saving}
+              translationPrefix="oauth_model_alias"
+            />
 
-          <OAuthEditorProviderCard
-            provider={provider}
-            options={providerOptions}
-            onChange={updateProvider}
-            disabled={disableControls || saving}
-            translationPrefix="oauth_model_alias"
-          />
-
-          <Card className={styles.settingsCard}>
-            <div className={styles.editorHeader}>
-              <div className={styles.sectionHeading}>
-                <span className={styles.stepNumber} aria-hidden="true">
-                  02
-                </span>
-                <div className={styles.headingCopy}>
-                  <h2 className={styles.sectionTitle}>{t('oauth_model_alias.alias_label')}</h2>
-                  <p className={styles.description}>{t('oauth_model_alias.mapping_hint')}</p>
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={addMappingEntry}
-                disabled={disableControls || saving || modelAliasUnsupported}
-              >
-                <IconPlus size={14} aria-hidden="true" />
-                {t('oauth_model_alias.add_alias')}
-              </Button>
-            </div>
-
-            <div className={styles.catalogHint}>
-              <IconInfo size={15} aria-hidden="true" />
-              <p className={styles.description}>{headerHint}</p>
-            </div>
-
-            <div className={styles.mappingsBody}>
+            <Section
+              title={t('oauth_model_alias.alias_label')}
+              caption={t('oauth_model_alias.mapping_hint')}
+              action={
+                <Button
+                  size="sm"
+                  icon={<IconPlus size={14} />}
+                  onClick={addMappingEntry}
+                  disabled={disableControls || saving || modelAliasUnsupported}
+                >
+                  {t('oauth_model_alias.add_alias')}
+                </Button>
+              }
+            >
+              <p className={styles.catalogHint}>{headerHint}</p>
               {mappings.map((entry, index) => (
                 <OAuthAliasMappingRow
                   key={entry.id}
@@ -506,10 +510,10 @@ export function AuthFilesOAuthModelAliasEditPage() {
                   onRemove={() => removeMappingEntry(index)}
                 />
               ))}
-            </div>
-          </Card>
-        </>
-      )}
-    </SecondaryScreenShell>
+            </Section>
+          </>
+        )}
+      </Page>
+    </div>
   );
 }

@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
 import type { PluginStoreAuthRule } from '@/types/visualConfig';
-import { CONFIG_TAB_ICONS, SECTION_INDEX_LABELS } from '../../constants';
+import { CONFIG_TAB_ICONS } from '../../constants';
 import type { ConfigSectionProps } from '../../types';
 import { SectionCard } from '../SectionCard';
+import { Collapsible } from '../fields/Collapsible';
 import {
   BlockSetting,
   FieldHint,
@@ -26,7 +26,6 @@ export function SectionAdvanced({
   values,
   validationErrors,
   disabled,
-  animateIn,
   onChange,
 }: ConfigSectionProps) {
   const { t } = useTranslation();
@@ -46,11 +45,9 @@ export function SectionAdvanced({
 
   return (
     <SectionCard
-      indexLabel={SECTION_INDEX_LABELS.advanced}
       icon={<Icon size={16} />}
       title={t('config_management.visual.sections.advanced.title')}
       description={t('config_management.visual.sections.advanced.description')}
-      animateIn={animateIn}
     >
       <SectionOAuthBehavior
         values={values}

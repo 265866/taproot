@@ -23,6 +23,8 @@ interface NotificationState {
     /** Counts the questions, so each gets a dialog of its own. */
     id: number;
     isOpen: boolean;
+    /** It was confirmed, and what it asked about is being done. */
+    answered: boolean;
     options: ConfirmationOptions | null;
   };
   /**
@@ -31,7 +33,13 @@ interface NotificationState {
    * replace the toast that has them.
    */
   showNotification: (message: string, type?: NotificationType, duration?: number) => void;
-  showConfirmation: (options: ConfirmationOptions) => void;
+  /**
+   * Asks. The returned function withdraws the question, and counts as Cancel while it is unanswered.
+   * A page's own questions go through `usePageConfirmation`, which does that when the page is left.
+   */
+  showConfirmation: (options: ConfirmationOptions) => () => void;
+  /** Does what the open question asked about. */
+  answerConfirmation: () => Promise<void>;
   hideConfirmation: () => void;
 }
 
@@ -43,17 +51,41 @@ const TONE: Record<NotificationType, ToastOptions['tone']> = {
 };
 
 export const useNotificationStore = create<NotificationState>((set, get) => ({
-  confirmation: { id: 0, isOpen: false, options: null },
+  confirmation: { id: 0, isOpen: false, answered: false, options: null },
 
   showNotification: (message, type = 'info', duration) => {
     toast({ tone: TONE[type], title: message, about: `${type}:${message}`, duration });
   },
 
   showConfirmation: (options) => {
+    const { confirmation } = get();
+    const id = confirmation.id + 1;
     // A dialog replaced before it was answered was declined; its caller may be waiting on it.
-    const replaced = get().confirmation;
-    if (replaced.isOpen && replaced.options !== options) replaced.options?.onCancel?.();
-    set({ confirmation: { id: replaced.id + 1, isOpen: true, options } });
+    const declined = confirmation.isOpen && !confirmation.answered ? confirmation.options : null;
+    set({ confirmation: { id, isOpen: true, answered: false, options } });
+    declined?.onCancel?.();
+    return () => {
+      const now = get().confirmation;
+      if (now.id !== id || !now.isOpen) return;
+      get().hideConfirmation();
+      if (!now.answered) options.onCancel?.();
+    };
+  },
+
+  answerConfirmation: async () => {
+    const { id, options } = get().confirmation;
+    const mark = (answered: boolean) =>
+      set(({ confirmation }) => ({
+        confirmation: confirmation.id === id ? { ...confirmation, answered } : confirmation,
+      }));
+    mark(true);
+    try {
+      await options?.onConfirm();
+    } catch (error: unknown) {
+      // The dialog shows why and stays, to be tried again or declined.
+      mark(false);
+      throw error;
+    }
   },
 
   // The options stay, so the dialog keeps its words while it closes.

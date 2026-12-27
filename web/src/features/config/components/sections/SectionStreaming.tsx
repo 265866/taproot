@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { CONFIG_TAB_ICONS, SECTION_INDEX_LABELS } from '../../constants';
+import { CONFIG_TAB_ICONS } from '../../constants';
 import type { ConfigSectionProps } from '../../types';
 import { SectionCard } from '../SectionCard';
 import { SettingList, TextSetting } from '../fields/FieldPrimitives';
@@ -12,7 +12,6 @@ export function SectionStreaming({
   values,
   validationErrors,
   disabled,
-  animateIn,
   onChange,
 }: ConfigSectionProps) {
   const { t } = useTranslation();
@@ -30,11 +29,9 @@ export function SectionStreaming({
 
   return (
     <SectionCard
-      indexLabel={SECTION_INDEX_LABELS.streaming}
       icon={<Icon size={16} />}
       title={t('config_management.visual.sections.streaming.title')}
       description={t('config_management.visual.sections.streaming.description')}
-      animateIn={animateIn}
     >
       <SettingList>
         <TextSetting

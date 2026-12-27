@@ -1,12 +1,21 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  IconChevronUp,
+  List,
+  ListRow,
+  Section,
+  SegmentedControl,
+} from 'pergola';
 import { ModelMappingDiagram, type ModelMappingDiagramRef } from '@/components/modelAlias';
-import { IconChevronUp } from '@/components/ui/icons';
+import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import type { OAuthModelAliasEntry } from '@/types';
 import type { AuthFileModelItem, OAuthConfigLoadError } from '@/features/authFiles/constants';
-import styles from './OAuthConfigPanels.module.scss';
+import styles from './OAuthModelAliasCard.module.scss';
 
 type ViewMode = 'diagram' | 'list';
 
@@ -14,7 +23,7 @@ export type OAuthModelAliasCardProps = {
   disableControls: boolean;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
-  onRetry: () => void | Promise<void>;
+  onRetry: () => unknown;
   onAdd: () => void;
   onEditProvider: (provider?: string) => void;
   onDeleteProvider: (provider: string) => void;
@@ -54,113 +63,103 @@ export function OAuthModelAliasCard(props: OAuthModelAliasCardProps) {
     onDeleteAlias,
   } = props;
 
+  const blocked = disableControls || modelAliasError !== null;
+
   return (
-    <section className={styles.panel}>
-      <header className={styles.panelHead}>
-        <h3 className={styles.panelTitle}>{t('oauth_model_alias.title')}</h3>
-        <div className={styles.panelExtra}>
-          <div className={styles.viewModeSwitch}>
-            <Button
-              variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+    <Section
+      title={t('oauth_model_alias.title')}
+      headingLevel={3}
+      loading={modelAliasError === 'loading'}
+      action={
+        <div className={styles.actions}>
+          <BlockedGroup blocked={blocked}>
+            <SegmentedControl
               size="sm"
-              onClick={() => onViewModeChange('list')}
-              disabled={disableControls || modelAliasError !== null}
-              aria-pressed={viewMode === 'list'}
-            >
-              {t('oauth_model_alias.view_mode_list')}
-            </Button>
-            <Button
-              variant={viewMode === 'diagram' ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => onViewModeChange('diagram')}
-              disabled={disableControls || modelAliasError !== null}
-              aria-pressed={viewMode === 'diagram'}
-            >
-              {t('oauth_model_alias.view_mode_diagram')}
-            </Button>
-          </div>
-          <Button size="sm" onClick={onAdd} disabled={disableControls || modelAliasError !== null}>
+              label={t('oauth_model_alias.title')}
+              value={viewMode}
+              onChange={onViewModeChange}
+              options={[
+                { value: 'list', label: t('oauth_model_alias.view_mode_list') },
+                { value: 'diagram', label: t('oauth_model_alias.view_mode_diagram') },
+              ]}
+            />
+          </BlockedGroup>
+          <Button size="sm" onClick={onAdd} disabled={blocked}>
             {t('oauth_model_alias.add')}
           </Button>
         </div>
-      </header>
-      <div className={styles.panelBody}>
-        {modelAliasError === 'unsupported' ? (
-          <EmptyState
-            title={t('oauth_model_alias.upgrade_required_title')}
-            description={t('oauth_model_alias.upgrade_required_desc')}
+      }
+    >
+      {modelAliasError === 'unsupported' ? (
+        <EmptyState look="line" title={t('oauth_model_alias.upgrade_required_title')}>
+          {t('oauth_model_alias.upgrade_required_desc')}
+        </EmptyState>
+      ) : modelAliasError === 'load' ? (
+        <ErrorState
+          look="line"
+          title={t('notification.refresh_failed')}
+          action={
+            <Button size="sm" onClick={() => void onRetry()}>
+              {t('common.refresh')}
+            </Button>
+          }
+        />
+      ) : modelAliasError === 'loading' ? null : Object.keys(modelAlias).length === 0 ? (
+        <EmptyState look="line" title={t('oauth_model_alias.list_empty_all')} />
+      ) : viewMode === 'diagram' ? (
+        <div className={styles.chart}>
+          <div className={styles.chartHead}>
+            <h4 className={styles.chartTitle}>{t('oauth_model_alias.chart_title')}</h4>
+            <IconButton
+              size="sm"
+              icon={<IconChevronUp size={14} />}
+              label={t('oauth_model_alias.diagram_collapse')}
+              onClick={() => diagramRef.current?.collapseAll()}
+              disabled={blocked}
+            />
+          </div>
+          <ModelMappingDiagram
+            ref={diagramRef}
+            modelAlias={modelAlias}
+            allProviderModels={allProviderModels}
+            onUpdate={onUpdate}
+            onDeleteLink={onDeleteLink}
+            onToggleFork={onToggleFork}
+            onRenameAlias={onRenameAlias}
+            onDeleteAlias={onDeleteAlias}
+            onEditProvider={onEditProvider}
+            onDeleteProvider={onDeleteProvider}
           />
-        ) : modelAliasError === 'load' ? (
-          <EmptyState
-            title={t('notification.refresh_failed')}
-            action={
-              <Button variant="secondary" size="sm" onClick={() => void onRetry()}>
-                {t('common.refresh')}
-              </Button>
-            }
-          />
-        ) : modelAliasError === 'loading' ? (
-          <EmptyState title={t('common.loading')} />
-        ) : viewMode === 'diagram' ? (
-          Object.keys(modelAlias).length === 0 ? (
-            <EmptyState title={t('oauth_model_alias.list_empty_all')} />
-          ) : (
-            <div className={styles.aliasChartSection}>
-              <div className={styles.aliasChartHeader}>
-                <h4 className={styles.aliasChartTitle}>{t('oauth_model_alias.chart_title')}</h4>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => diagramRef.current?.collapseAll()}
-                  disabled={disableControls || modelAliasError !== null}
-                  title={t('oauth_model_alias.diagram_collapse')}
-                  aria-label={t('oauth_model_alias.diagram_collapse')}
-                >
-                  <IconChevronUp size={16} />
-                </Button>
-              </div>
-              <ModelMappingDiagram
-                ref={diagramRef}
-                modelAlias={modelAlias}
-                allProviderModels={allProviderModels}
-                onUpdate={onUpdate}
-                onDeleteLink={onDeleteLink}
-                onToggleFork={onToggleFork}
-                onRenameAlias={onRenameAlias}
-                onDeleteAlias={onDeleteAlias}
-                onEditProvider={onEditProvider}
-                onDeleteProvider={onDeleteProvider}
-                className={styles.aliasChart}
-              />
-            </div>
-          )
-        ) : Object.keys(modelAlias).length === 0 ? (
-          <EmptyState title={t('oauth_model_alias.list_empty_all')} />
-        ) : (
-          <div className={styles.list}>
-            {Object.entries(modelAlias).map(([provider, mappings]) => (
-              <div key={provider} className={styles.item}>
-                <div className={styles.itemInfo}>
-                  <div className={styles.itemProvider}>{provider}</div>
-                  <div className={styles.itemCount}>
-                    {mappings?.length
-                      ? t('oauth_model_alias.model_count', { count: mappings.length })
-                      : t('oauth_model_alias.no_models')}
-                  </div>
-                </div>
-                <div className={styles.itemActions}>
-                  <Button variant="secondary" size="sm" onClick={() => onEditProvider(provider)}>
+        </div>
+      ) : (
+        <List label={t('oauth_model_alias.title')}>
+          {Object.entries(modelAlias).map(([provider, mappings]) => (
+            <ListRow
+              key={provider}
+              title={provider}
+              end={
+                mappings?.length
+                  ? t('oauth_model_alias.model_count', { count: mappings.length })
+                  : t('oauth_model_alias.no_models')
+              }
+              actions={
+                <>
+                  <Button size="sm" onClick={() => onEditProvider(provider)}>
                     {t('common.edit')}
                   </Button>
-                  <Button variant="danger" size="sm" onClick={() => onDeleteProvider(provider)}>
+                  <Button
+                    size="sm"
+                    variant="danger-quiet"
+                    onClick={() => onDeleteProvider(provider)}
+                  >
                     {t('oauth_model_alias.delete')}
                   </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+                </>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </Section>
   );
 }

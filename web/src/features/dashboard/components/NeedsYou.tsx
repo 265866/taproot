@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Callout,
   NeedsYouList,
   Section,
-  useNeedsYouRuns,
   type NeedsYouAction,
   type NeedsYouItem,
   type Severity,
@@ -14,11 +14,12 @@ import type {
   AttentionItem,
   AttentionSeverityLevel,
 } from '@/services/api/taprootStatus';
+import { useEmailMask } from '@/hooks/useEmailMask';
 import { useNotificationStore } from '@/stores';
 import { formatFileSize } from '@/utils/format';
 import { getErrorMessage } from '@/utils/helpers';
 import type { Read } from '../hooks/useDashboardData';
-import { NeedsYouRunsContext } from '../hooks/needsYouRuns';
+import { NeedsYouRunsContext, occurrenceOf, useFixRuns } from '../hooks/needsYouRuns';
 import { useReservedHeight } from '../hooks/useReservedHeight';
 import { itemAction, itemCategoryKey, shortLabelKey } from '../model/attentionActions';
 import {
@@ -27,6 +28,7 @@ import {
   backupNow,
   enableAccount,
 } from '../model/inlineActions';
+import styles from './Main.module.scss';
 
 interface NeedsYouProps {
   attention: Read<Attention>;
@@ -55,7 +57,8 @@ export function NeedsYou({
 }: NeedsYouProps) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const own = useNeedsYouRuns();
+  const { mask, showEmails } = useEmailMask();
+  const own = useFixRuns();
   const runs = useContext(NeedsYouRunsContext) ?? own;
   const { data, error } = attention;
   const [sectionRef, reservedStyle] = useReservedHeight('needs', {
@@ -121,7 +124,7 @@ export function NeedsYou({
   };
 
   const items = (data?.items ?? []).map((item): NeedsYouItem => ({
-    id: item.id,
+    id: occurrenceOf(item),
     severity: SEVERITY[item.severity],
     category: t(itemCategoryKey(item)),
     since: item.since || null,
@@ -133,12 +136,14 @@ export function NeedsYou({
   const calm = firstRun ? 'dashboard.needs.clear_first_run' : 'dashboard.needs.clear';
 
   return (
-    <div ref={sectionRef} style={reservedStyle}>
+    <div ref={sectionRef} className={styles.needs} style={reservedStyle}>
       {!data && attention.quiet ? (
         // The page says why above, so this must not say that nothing needs the user.
         <Section title={t('dashboard.needs.title')} unavailable />
       ) : (
         <NeedsYouList
+          // Pergola 0.1.2 keeps its last announcement as it was masked then; a new list says nothing.
+          key={String(showEmails)}
           title={t('dashboard.needs.title')}
           items={items}
           runs={runs}
@@ -150,6 +155,11 @@ export function NeedsYou({
           onRetry={onRetry}
         />
       )}
+      {runs.leftovers.map((run) => (
+        <Callout key={run.id} tone="danger" look="line" announce="soon" title={mask(run.title)}>
+          {mask(run.text)}
+        </Callout>
+      ))}
     </div>
   );
 }

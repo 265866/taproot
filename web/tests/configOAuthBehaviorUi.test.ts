@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@/i18n';
 import { DEFAULT_VISUAL_VALUES } from '@/types/visualConfig';
+import { openControls } from './helpers/blockedControls';
 import { SectionAdvanced } from '@/features/config/components/sections/SectionAdvanced';
 import { SectionNetwork } from '@/features/config/components/sections/SectionNetwork';
 import { SectionOAuthBehavior } from '@/features/config/components/sections/SectionOAuthBehavior';
@@ -46,7 +47,7 @@ describe('OAuth behavior configuration UI', () => {
       expect(entry.yamlKeys?.join('.')).toMatch(/^(routing|multimedia|oauth|upstream|client)\./);
     }
     const oauth = render(createElement(SectionOAuthBehavior, props));
-    expect(oauth).toContain('<details');
+    expect(oauth).toContain('data-config-fold');
     expect(oauth).toContain(text('oauthTitle'));
     expect(oauth).toContain(text('oauthHint'));
     expect(oauth).not.toContain('cfg-field-claudeHeaderTimezone');
@@ -66,8 +67,9 @@ describe('OAuth behavior configuration UI', () => {
     expect(passwordInputs).toHaveLength(2);
     for (const input of passwordInputs) {
       expect(input).toContain('autoComplete="new-password"');
-      expect(input).toContain(`value="${server.credential}"`);
     }
+    // A password is only in the field itself, never in the page's HTML.
+    expect(markup).not.toContain(server.credential);
     const inputs = markup.match(/<(?:input|textarea)\b[^>]*>/g) ?? [];
     expect(inputs).toHaveLength(6);
     for (const input of inputs) {
@@ -87,9 +89,8 @@ describe('OAuth behavior configuration UI', () => {
     const values = { ...DEFAULT_VISUAL_VALUES, codexLiveMediaRelayICEServers: [server] };
     for (const Section of [SectionOAuthBehavior, SectionNetwork, SectionAdvanced]) {
       const markup = render(createElement(Section, { ...props, values, disabled: true }));
-      const controls = markup.match(/<(?:input|textarea|button)\b[^>]*>/g) ?? [];
-      expect(controls.length).toBeGreaterThan(0);
-      for (const control of controls) expect(control).toContain('disabled=""');
+      expect(markup.match(/<(?:input|textarea|button)\b[^>]*>/g)?.length).toBeGreaterThan(0);
+      expect(openControls(markup)).toEqual([]);
     }
   });
 

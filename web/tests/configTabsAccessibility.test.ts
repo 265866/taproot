@@ -14,14 +14,18 @@ describe('ConfigTabs accessibility', () => {
         errorCounts: { streaming: 2 },
         dirtyTabs: new Set(['streaming']),
         onChange: noop,
+        children: null,
       })
     );
-    const accessibleLabel = [
-      i18n.t('config_management.visual.sections.streaming.title'),
-      i18n.t('config_management.meta_errors', { count: 2 }),
-      i18n.t('config_management.status_dirty_short'),
-    ].join(', ');
-
-    expect(markup).toContain(`aria-label="${accessibleLabel}"`);
+    const tab = markup
+      .split('role="tab"')
+      .find((part) => part.includes(i18n.t('config_management.visual.sections.streaming.title')));
+    // The count and the dot are drawn; these words say them.
+    expect(tab).toContain(
+      `<span class="pg-sr-only">${i18n.t('config_management.meta_errors', { count: 2 })}</span>`
+    );
+    expect(tab).toMatch(
+      /class="pg-tab-dirty" aria-hidden="true"><\/span><span class="pg-sr-only">/
+    );
   });
 });

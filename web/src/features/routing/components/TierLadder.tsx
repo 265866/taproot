@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatusLabel, type Tone } from 'pergola';
 import type { ResolvedTheme } from '@/types';
 import type {
   RoutePreview,
@@ -13,12 +14,17 @@ import { useDragAutoScroll } from '../useDragAutoScroll';
 import { MemberCard } from './MemberCard';
 import styles from '../RoutingPage.module.scss';
 
-const TIER_STATE_CLASS: Record<RouteTierState, string> = {
+const TIER_STATE_CLASS: Partial<Record<RouteTierState, string>> = {
   active: styles.tierActive,
-  standby: styles.tierStandby,
   skipped: styles.tierSkipped,
-  cooling: styles.tierCooling,
-  unknown: styles.tierUnknown,
+};
+
+const TIER_STATE_TONE: Record<RouteTierState, Tone> = {
+  active: 'ok',
+  standby: 'neutral',
+  skipped: 'neutral',
+  cooling: 'warning',
+  unknown: 'neutral',
 };
 
 export interface TierLadderProps {
@@ -130,7 +136,7 @@ export function TierLadder({
           <span className={styles.gapDrop}>{t('routing.drop_new_tier')}</span>
         ) : between ? (
           // The rail already draws the fall-through; the sentence is for assistive tech only.
-          <span className={styles.srOnly}>{t('routing.connector')}</span>
+          <span className="pg-sr-only">{t('routing.connector')}</span>
         ) : null}
       </li>
     );
@@ -154,7 +160,7 @@ export function TierLadder({
         const changed = tierMembers.some((member) => priorities[member.key] !== member.priority);
         const className = [
           styles.tier,
-          route ? TIER_STATE_CLASS[route.state] : '',
+          route ? TIER_STATE_CLASS[route.state] : undefined,
           sameTarget(hover, target) ? styles.tierHover : '',
         ]
           .filter(Boolean)
@@ -174,7 +180,15 @@ export function TierLadder({
                     ? t('routing.tier_priority_changed', { from: original, to: priority })
                     : t('routing.tier_priority', { priority })}
                 </span>
-                <span className={styles.tierState}>{tierStateText(route?.state)}</span>
+                <span className={styles.tierState}>
+                  <StatusLabel
+                    tone={TIER_STATE_TONE[route?.state ?? 'skipped']}
+                    look="dot"
+                    overflow="wrap"
+                  >
+                    {tierStateText(route?.state)}
+                  </StatusLabel>
+                </span>
               </div>
               <div className={styles.tierMembers}>
                 {tierMembers.map((member) => (

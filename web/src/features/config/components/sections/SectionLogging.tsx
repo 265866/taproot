@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { CONFIG_TAB_ICONS, SECTION_INDEX_LABELS } from '../../constants';
+import { CONFIG_TAB_ICONS } from '../../constants';
 import type { ConfigSectionProps } from '../../types';
 import { SectionCard } from '../SectionCard';
 import { SettingList, TextSetting, ToggleSetting } from '../fields/FieldPrimitives';
@@ -13,7 +13,6 @@ export function SectionLogging({
   values,
   validationErrors,
   disabled,
-  animateIn,
   onChange,
 }: ConfigSectionProps) {
   const { t } = useTranslation();
@@ -21,11 +20,9 @@ export function SectionLogging({
 
   return (
     <SectionCard
-      indexLabel={SECTION_INDEX_LABELS.logging}
       icon={<Icon size={16} />}
       title={t('config_management.visual.sections.logging.title')}
       description={t('config_management.visual.sections.logging.description')}
-      animateIn={animateIn}
     >
       <SettingList>
         <DebugToggle {...fieldProps} />

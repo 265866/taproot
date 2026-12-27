@@ -1,9 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
-import { IconAlertTriangle, IconExternalLink, IconPlug } from '@/components/ui/icons';
+import {
+  Button,
+  Callout,
+  Dialog,
+  FormField,
+  KeyValue,
+  KeyValueRow,
+  LinkButton,
+  TextField,
+} from 'pergola';
 import { useAuthStore } from '@/stores';
 import type { PluginStoreEntry } from '@/types';
 import {
@@ -13,6 +19,7 @@ import {
   isDefaultPluginStoreSource,
   resolvePluginAssetURL,
 } from '../pluginResources';
+import { PluginLogo } from './PluginLogo';
 import styles from './PluginInstallGateModal.module.scss';
 
 interface PluginInstallGateModalProps {
@@ -22,15 +29,6 @@ interface PluginInstallGateModalProps {
   installing: boolean;
   onClose: () => void;
   onConfirm: () => void | Promise<void>;
-}
-
-function GateLogo({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  return src && !failed ? (
-    <img src={src} alt="" onError={() => setFailed(true)} />
-  ) : (
-    <IconPlug size={26} />
-  );
 }
 
 export function PluginInstallGateModal({
@@ -85,27 +83,22 @@ export function PluginInstallGateModal({
 
   const identity = (
     <div className={styles.identity}>
-      <div className={styles.logoBox} aria-hidden="true">
-        <GateLogo src={logo} />
-      </div>
+      <PluginLogo key={logo} src={logo} />
       <h3 className={styles.name}>{title}</h3>
       {repositoryURL ? (
-        <a
-          className={styles.repoLink}
+        <LinkButton
+          variant="link"
           href={repositoryURL}
-          target="_blank"
-          rel="noreferrer"
+          external
           title={t('plugin_store.open_repository')}
-          aria-label={t('plugin_store.open_repository')}
         >
-          <span>{repoLabel}</span>
-          <IconExternalLink size={12} />
-        </a>
+          {repoLabel}
+        </LinkButton>
       ) : (
-        <p className={styles.slug}>{repoLabel}</p>
+        <p className={styles.fact}>{repoLabel}</p>
       )}
       {sourceText ? (
-        <p className={styles.source}>{t('plugin_store.source_name', { source: sourceText })}</p>
+        <p className={styles.fact}>{t('plugin_store.source_name', { source: sourceText })}</p>
       ) : null}
     </div>
   );
@@ -116,7 +109,7 @@ export function PluginInstallGateModal({
   if (step === 1) {
     body = identity;
     footer = (
-      <Button variant="secondary" fullWidth onClick={() => setStep(2)}>
+      <Button block onClick={() => setStep(2)}>
         {t('plugin_store.gate_step1_action')}
       </Button>
     );
@@ -124,28 +117,26 @@ export function PluginInstallGateModal({
     body = (
       <>
         {identity}
-        <div className={styles.warningBanner}>
-          <IconAlertTriangle size={18} />
-          <span>{t('plugin_store.gate_warning')}</span>
-        </div>
+        <Callout tone="warning">{t('plugin_store.gate_warning')}</Callout>
         <ul className={styles.effects}>
           <li>{t('plugin_store.gate_effect_runs_code')}</li>
           <li>{t('plugin_store.gate_effect_no_review')}</li>
           <li>{t('plugin_store.gate_effect_restart')}</li>
         </ul>
-        <div className={styles.untrustedAlert}>
-          <p className={styles.untrustedText}>{t('plugin_store.gate_untrusted_alert')}</p>
-          <dl className={styles.originGrid}>
-            <dt>{t('plugin_store.gate_repository_label')}</dt>
-            <dd>{repoSlug || entry.repository || '—'}</dd>
-            <dt>{t('plugin_store.gate_source_label')}</dt>
-            <dd>{sourceText || '—'}</dd>
-          </dl>
-        </div>
+        <Callout tone="danger" announce="off" title={t('plugin_store.gate_untrusted_alert')}>
+          <KeyValue>
+            <KeyValueRow label={t('plugin_store.gate_repository_label')}>
+              {repoSlug || entry.repository || '—'}
+            </KeyValueRow>
+            <KeyValueRow label={t('plugin_store.gate_source_label')}>
+              {sourceText || '—'}
+            </KeyValueRow>
+          </KeyValue>
+        </Callout>
       </>
     );
     footer = (
-      <Button variant="secondary" fullWidth onClick={() => setStep(3)}>
+      <Button block onClick={() => setStep(3)}>
         {t('plugin_store.gate_step2_action')}
       </Button>
     );
@@ -153,30 +144,27 @@ export function PluginInstallGateModal({
     body = (
       <>
         {identity}
-        <div className={styles.confirmBlock}>
-          <label className={styles.confirmPrompt} htmlFor="plugin-gate-confirm">
-            {t('plugin_store.gate_step3_prompt', { token })}
-          </label>
-          <Input
-            id="plugin-gate-confirm"
+        <FormField
+          label={t('plugin_store.gate_step3_prompt', { token })}
+          hint={t('plugin_store.gate_step3_hint')}
+        >
+          <TextField
+            mono
             value={typed}
-            onChange={(event) => setTyped(event.target.value)}
+            onValueChange={setTyped}
             autoComplete="off"
-            spellCheck={false}
             disabled={installing}
-            aria-label={t('plugin_store.gate_step3_prompt', { token })}
           />
-          <p className={styles.confirmHint}>{t('plugin_store.gate_step3_hint')}</p>
-        </div>
+        </FormField>
       </>
     );
     footer = (
       <Button
         variant="danger"
-        fullWidth
-        onClick={handleFinalConfirm}
+        block
+        onClick={() => void handleFinalConfirm()}
         disabled={!tokenMatches || installing}
-        loading={installing}
+        busy={installing}
       >
         {t('plugin_store.gate_step3_action')}
       </Button>
@@ -184,18 +172,16 @@ export function PluginInstallGateModal({
   }
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={handleClose}
       title={t(isUpdate ? 'plugin_store.gate_title_update' : 'plugin_store.gate_title', {
         name: title,
       })}
-      closeDisabled={installing}
+      busy={installing}
       footer={footer}
-      width={520}
-      className={styles.gateModal}
     >
-      {body}
-    </Modal>
+      <div className={styles.body}>{body}</div>
+    </Dialog>
   );
 }

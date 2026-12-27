@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import i18n from '@/i18n';
 import { taprootApi, type AccessDevices } from '@/services/api/taproot';
 import type {
+  Attention,
   ClientRequest,
   Pools,
   RequestSummary,
@@ -17,6 +19,7 @@ import { getErrorMessage } from '@/utils/helpers';
 import { browserStorage } from '@/utils/browserStorage';
 import { pollWhileVisible } from '@/utils/pollWhileVisible';
 import { hasAccounts, showFirstRun } from '../model/firstRun';
+import { UnclearAnswerError } from '../model/inlineActions';
 import {
   browserTimeZone,
   readStoredWindow,
@@ -46,11 +49,14 @@ export function sharedError(errors: (string | null)[]): string | null {
 
 export const quietRead = <R extends Read<unknown>>(read: R): R => ({ ...read, quiet: true });
 
-/** A `Section`'s loading, error, and stale props for a read. */
+/**
+ * A `Section`'s loading, error, and stale props for a read. One that failed is no longer loading: a
+ * section that is loading keeps its Retry busy.
+ */
 export const sectionState = (read: Read<unknown>, loading: boolean) =>
   read.quiet
     ? { loading: false, error: null, stale: read.error !== null, unavailable: true }
-    : { loading, error: read.error };
+    : { loading: loading && read.error === null, error: read.error };
 
 const EMPTY: Read<never> = { data: null, error: null };
 
@@ -121,10 +127,41 @@ export function windowSummary(
   return read.data && read.data.range.window !== timeWindow ? EMPTY : read;
 }
 
+/**
+ * The API client fills in what an answer leaves out, so an empty one reads as a server without
+ * accounts, alerts or requests. The server puts a time on each of these answers and at least one
+ * bar in every summary; without them the last good data stays.
+ */
+const isDated = ({ at }: { at: string }) => at !== '';
+const hasBars = ({ buckets }: RequestSummary) =>
+  buckets.length > 0 && buckets.every(({ t }) => t !== '');
+
+async function complete<T>(answer: Promise<T>, isComplete: (value: T) => boolean): Promise<T> {
+  const value = await answer;
+  if (!isComplete(value)) throw new UnclearAnswerError();
+  return value;
+}
+
+const incompleteAnswer = () =>
+  i18n.t('dashboard.incomplete_answer', 'The server sent an incomplete answer.');
+const failureText = (reason: unknown): string =>
+  reason instanceof UnclearAnswerError
+    ? incompleteAnswer()
+    : getErrorMessage(reason, 'Request failed');
+
+/** The shell's attention feed, in which an incomplete answer counts as a failed read. */
+function useAttentionRead(): Read<Attention> {
+  const { data, error } = useAttentionFeedStore();
+  const [good, setGood] = useState<Attention | null>(null);
+  const isIncomplete = data !== null && !isDated(data);
+  if (!isIncomplete && good !== data) setGood(data);
+  return isIncomplete ? { data: good, error: error ?? incompleteAnswer() } : { data, error };
+}
+
 const settle = <T>(previous: Read<T>, result: PromiseSettledResult<T>): Read<T> =>
   result.status === 'fulfilled'
     ? { data: result.value, error: null }
-    : { data: previous.data, error: getErrorMessage(result.reason, 'Request failed') };
+    : { data: previous.data, error: failureText(result.reason) };
 
 /**
  * Reads everything the page shows for `timeWindow` as of `nowMs`. Resolves to the first failure's
@@ -140,14 +177,17 @@ export async function readDashboard(
   const range = windowRange(timeWindow, nowMs);
   const knownServed = previous.anyRequest.data === true;
   const [status, pools, summary, failures, anyRequest] = await Promise.allSettled([
-    api.status(),
-    api.pools(),
-    api.requestsSummary({
-      from: new Date(range.fromMs).toISOString(),
-      to: new Date(range.toMs).toISOString(),
-      bucket: range.bucket,
-      tz: range.bucket === '1d' ? browserTimeZone() : undefined,
-    }),
+    complete(api.status(), isDated),
+    complete(api.pools(), isDated),
+    complete(
+      api.requestsSummary({
+        from: new Date(range.fromMs).toISOString(),
+        to: new Date(range.toMs).toISOString(),
+        bucket: range.bucket,
+        tz: range.bucket === '1d' ? browserTimeZone() : undefined,
+      }),
+      hasBars
+    ),
     api.requestsRecent({ failed: true, limit: 5 }),
     // Once the server has served, the answer stays yes.
     knownServed ? Promise.resolve(true) : everServed(api, nowMs),
@@ -161,7 +201,7 @@ export async function readDashboard(
 
   const results = [status, pools, summary, failures, anyRequest, ...(access ?? [])];
   const failed = results.find((result) => result.status === 'rejected');
-  const error = failed ? getErrorMessage(failed.reason, 'Request failed') : null;
+  const error = failed ? failureText(failed.reason) : null;
   return {
     error,
     apply: (reads) => {
@@ -170,7 +210,7 @@ export async function readDashboard(
           ? { data: { range, summary: summary.value }, error: null }
           : {
               data: reads.summary.data?.range.window === timeWindow ? reads.summary.data : null,
-              error: getErrorMessage(summary.reason, 'Request failed'),
+              error: failureText(summary.reason),
             };
       return {
         status: settle(reads.status, status),
@@ -186,6 +226,17 @@ export async function readDashboard(
   };
 }
 
+const FIX_DONE_EVENT = 'dashboard-fix-done';
+
+/**
+ * After a fix in Needs you: the item, its badge, the pools, and the verdict all move together. The
+ * fix may outlast the page it was sent from, so the Dashboard on screen reads again, if there is one.
+ */
+export function reloadAfterFix() {
+  window.dispatchEvent(new Event(FIX_DONE_EVENT));
+  void refreshAttention();
+}
+
 /**
  * The Dashboard's data. One poll every 30 s while the tab is visible reads the verdict, the pools,
  * and the window's summary and failures; the attention list comes from the shell's feed, which
@@ -193,7 +244,7 @@ export async function readDashboard(
  */
 export function useDashboardData(api: DashboardApi = taprootApi) {
   const connected = useAuthStore((state) => state.connectionStatus === 'connected');
-  const attention = useAttentionFeedStore();
+  const attention = useAttentionRead();
   const [timeWindow, setWindowState] = useState<DashboardWindow>(() =>
     readStoredWindow(browserStorage())
   );
@@ -225,6 +276,12 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
     return pollWhileVisible(load);
   }, [connected, load]);
 
+  useEffect(() => {
+    const reload = () => void load();
+    window.addEventListener(FIX_DONE_EVENT, reload);
+    return () => window.removeEventListener(FIX_DONE_EVENT, reload);
+  }, [load]);
+
   const setWindow = useCallback(
     (next: DashboardWindow) => {
       storeWindow(browserStorage(), next);
@@ -239,13 +296,10 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
   const refresh = useCallback(async (): Promise<HeaderRefreshOutcome> => {
     if (!connected) return REFRESH_CANCELLED;
     const [pageError, attentionError] = await Promise.all([load(), refreshAttention()]);
-    return outcomeFromError(pageError ?? attentionError);
+    const { data } = useAttentionFeedStore.getState();
+    const incomplete = data && !isDated(data) ? incompleteAnswer() : null;
+    return outcomeFromError(pageError ?? attentionError ?? incomplete);
   }, [connected, load]);
-
-  /** After an inline fix: the item, its badge, the pools, and the verdict all move together. */
-  const reloadAfterAction = useCallback(async () => {
-    await Promise.all([load(), refreshAttention()]);
-  }, [load]);
 
   return {
     connected,
@@ -255,6 +309,5 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
     attention,
     load,
     refresh,
-    reloadAfterAction,
   };
 }

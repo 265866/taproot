@@ -1,8 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { IconChevronDown, IconChevronUp, IconSearch } from '@/components/ui/icons';
+import { IconButton, IconChevronDown, IconChevronUp, IconSearch, SearchField } from 'pergola';
+import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import type { UseSourceSearchResult } from '../hooks/useSourceSearch';
 import styles from './SourcePanel.module.scss';
 
@@ -26,60 +25,49 @@ export function SourceSearchBar({ search, disabled }: SourceSearchBarProps) {
     handlePrevMatch,
     handleNextMatch,
   } = search;
+  const searched = Boolean(searchQuery) && lastSearchedQuery === searchQuery;
+  const noMatch = !searched || searchResults.total === 0;
 
   return (
     <div className={styles.searchBar}>
-      <div className={styles.searchInputWrapper}>
-        <Input
-          value={searchQuery}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          onKeyDown={handleSearchKeyDown}
-          placeholder={t('config_management.search_placeholder')}
-          disabled={disabled}
-          className={styles.searchInput}
-          rightElement={
-            <div className={styles.searchRight}>
-              {searchQuery && lastSearchedQuery === searchQuery && (
-                <span className={styles.searchCount}>
-                  {searchResults.total > 0
-                    ? `${searchResults.current} / ${searchResults.total}`
-                    : t('config_management.search_no_results')}
-                </span>
-              )}
-              <button
-                type="button"
-                className={styles.searchButton}
-                onClick={() => executeSearch('next')}
-                disabled={!searchQuery || disabled}
-                title={t('config_management.search_button')}
-              >
-                <IconSearch size={16} />
-              </button>
-            </div>
-          }
-        />
+      <div className={styles.searchField}>
+        <BlockedGroup blocked={disabled}>
+          <SearchField
+            label={t('config_management.search_placeholder')}
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onKeyDown={handleSearchKeyDown}
+          />
+        </BlockedGroup>
       </div>
-
-      <div className={styles.searchActions}>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handlePrevMatch}
-          disabled={!searchQuery || lastSearchedQuery !== searchQuery || searchResults.total === 0}
-          title={t('config_management.search_prev')}
-        >
-          <IconChevronUp size={16} />
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleNextMatch}
-          disabled={!searchQuery || lastSearchedQuery !== searchQuery || searchResults.total === 0}
-          title={t('config_management.search_next')}
-        >
-          <IconChevronDown size={16} />
-        </Button>
-      </div>
+      <span className={styles.searchCount} role="status">
+        {searched
+          ? searchResults.total > 0
+            ? `${searchResults.current} / ${searchResults.total}`
+            : t('config_management.search_no_results')
+          : null}
+      </span>
+      <IconButton
+        variant="secondary"
+        icon={<IconSearch size={16} />}
+        label={t('config_management.search_button')}
+        onClick={() => executeSearch('next')}
+        disabled={!searchQuery || disabled}
+      />
+      <IconButton
+        variant="secondary"
+        icon={<IconChevronUp size={16} />}
+        label={t('config_management.search_prev')}
+        onClick={handlePrevMatch}
+        disabled={noMatch}
+      />
+      <IconButton
+        variant="secondary"
+        icon={<IconChevronDown size={16} />}
+        label={t('config_management.search_next')}
+        onClick={handleNextMatch}
+        disabled={noMatch}
+      />
     </div>
   );
 }

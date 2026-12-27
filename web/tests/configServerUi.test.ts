@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@/i18n';
 import { DEFAULT_VISUAL_VALUES } from '@/types/visualConfig';
+import { openControls } from './helpers/blockedControls';
 import { SectionConnectivity } from '@/features/config/components/sections/SectionConnectivity';
 import { SectionDiscovery } from '@/features/config/components/sections/SectionDiscovery';
 import {
@@ -54,10 +55,11 @@ describe('server configuration UI', () => {
     ]);
   });
 
-  test('discovery stays mounted in its own closed details even when disabled', () => {
+  test('discovery stays mounted in its own closed fold even when disabled', () => {
     const markup = render(createElement(SectionDiscovery, props));
-    expect(markup.match(/<details\b/g)).toHaveLength(1);
-    expect(markup.match(/<details\b[^>]*>/)?.[0]).not.toContain('open=');
+    expect(markup.match(/data-config-fold/g)).toHaveLength(1);
+    expect(markup).toMatch(/aria-expanded="false"/);
+    expect(markup).toMatch(/class="pg-collapsible-body"[^>]*hidden=""/);
     expect(markup).toContain(
       escapeText(translations.t('config_management.visual.serverExtras.discoveryTitle'))
     );
@@ -70,7 +72,7 @@ describe('server configuration UI', () => {
     const auth = markup
       .split('id="cfg-field-discoveryAuthRequired"')[1]
       .split('id="cfg-field-discoveryAdvertiseManagement"')[0];
-    expect(auth).toContain('checked=""');
+    expect(auth).toContain('aria-checked="true"');
     for (const input of markup.match(/<input\b[^>]*type="text"[^>]*>/g) ?? []) {
       expect(input).toContain('value=""');
     }
@@ -113,9 +115,8 @@ describe('server configuration UI', () => {
     const markup = render(
       createElement(SectionConnectivity, { ...props, values: populated, disabled: true })
     );
-    const controls = markup.match(/<(?:input|textarea|button)\b[^>]*>/g) ?? [];
-    expect(controls.length).toBeGreaterThan(10);
-    for (const control of controls) expect(control).toContain('disabled=""');
+    expect(markup.match(/<(?:input|textarea|button)\b[^>]*>/g)?.length).toBeGreaterThan(10);
+    expect(openControls(markup)).toEqual([]);
   });
 
   test('renders and associates both validation errors', () => {
