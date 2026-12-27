@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Button,
+  Callout,
+  EmptyState,
+  IconRefresh,
+  Menu,
+  Page,
+  Select,
+  Skeleton,
+  type ActionItem,
+} from 'pergola';
 import { readAccountsLink, withoutAccountsLink } from '@/router/deepLinks';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { Select } from '@/components/ui/Select';
+import { usePageFrame } from '@/components/layout/pageFrame';
 import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { IconRefreshCw } from '@/components/ui/icons';
 import { invalidateAuthFileDerivedCaches } from '@/features/authFiles/cacheInvalidation';
 import { AuthFileRefreshResults } from '@/features/authFiles/components/AuthFileRefreshResults';
 import { BatchActionBar } from '@/features/authFiles/components/BatchActionBar';
-import { ProviderTabs } from '@/features/authFiles/components/ProviderTabs';
 import {
   getAuthFileStatusMessage,
   getTypeLabel,
@@ -38,7 +44,6 @@ import {
 import { defaultRange, type DateRange } from '@/features/taproot-quota/model/range';
 import { useQuotaData } from '@/features/taproot-quota/useQuotaData';
 import { REFRESHABLE_PROVIDERS, useQuotaRefresh } from '@/features/taproot-quota/useQuotaRefresh';
-import quotaStyles from '@/features/taproot-quota/quota.module.scss';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useInterval } from '@/hooks/useInterval';
@@ -51,8 +56,8 @@ import { copyToClipboard } from '@/utils/clipboard';
 import { statusBarDataFromRecentRequests } from '@/utils/recentRequests';
 import { AccountControls } from './components/AccountControls';
 import { AccountSheet } from './components/AccountSheet';
-import { AccountsMenu, type AccountsMenuItem } from './components/AccountsMenu';
 import { AddAccount } from './components/AddAccount';
+import { ProviderFilter } from './components/ProviderFilter';
 import { ViewControls } from './components/ViewControls';
 import {
   STATUS_FILTERS,
@@ -69,6 +74,9 @@ import styles from './AccountsPage.module.scss';
 /** Credential files reload in the background this often, as Auth Files did. */
 const FILES_REFRESH_MS = 240_000;
 
+/** The page draws Pergola's `Page` itself; see `MainRoutes`. */
+export const drawsFrame = true;
+
 /**
  * Accounts: the pooled quota charts, then one row per account with its quota, health, and enable
  * switch. Manage opens everything else about an account; Add account signs in or uploads.
@@ -83,8 +91,9 @@ export function AccountsPage() {
   const pageTransitionLayer = usePageTransitionLayer();
   const isCurrentLayer = pageTransitionLayer ? pageTransitionLayer.status === 'current' : true;
   const clock = useNow();
+  const frame = usePageFrame();
   const navigate = useNavigate();
-  // `$breakpoint-mobile`: phones get the View sheet, and Refresh all moves into the ⋯ menu.
+  // `$breakpoint-mobile`: phones get the View dialog, and Refresh all moves into the ⋯ menu.
   const phone = useMediaQuery('(max-width: 767.98px)');
   const metricBeside = useMediaQuery('(min-width: 375px)');
 
@@ -312,60 +321,63 @@ export function AccountsPage() {
     setStatusFilter('all');
     setTab('all');
   };
-  const bulkDisabled = disableControls || filesLoading || deletingAll || files.length === 0;
-  const menuItems: AccountsMenuItem[] = [
+  const bulkBusy = disableControls || filesLoading || deletingAll;
+  const noFiles = !filesLoading && files.length === 0 ? t('accounts.empty_title') : undefined;
+  const menuItems: ActionItem[] = [
     ...(phone
       ? [
           {
-            key: 'refresh-quota',
+            id: 'refresh-quota',
             label: t('taproot_quota.ledger.refresh_all'),
-            disabled: refreshBusy,
+            busy: refreshBusy,
             onSelect: refreshAll,
           },
         ]
       : []),
     {
-      key: 'refresh-credentials',
+      id: 'refresh-credentials',
       label: t('auth_files.refresh_all_button'),
-      disabled: disableControls || filesLoading || Object.keys(manualRefreshing).length > 0,
+      busy: disableControls || filesLoading || Object.keys(manualRefreshing).length > 0,
       onSelect: handleRefreshAllCredentials,
     },
     {
-      key: 'select',
+      id: 'select',
       label: selecting ? t('accounts.menu.stop_selecting') : t('accounts.menu.select'),
       onSelect: selecting ? stopSelecting : () => setSelecting(true),
     },
     {
-      key: 'model-rules',
+      id: 'model-rules',
       label: t('accounts.menu.model_rules'),
       onSelect: () => navigate(ROUTES.routing),
     },
     {
-      key: 'delete-problem',
+      id: 'delete-problem',
       label: scope
         ? t('accounts.menu.delete_problem_in', { provider: scope })
         : t('accounts.menu.delete_problem'),
       danger: true,
-      divided: true,
-      disabled: bulkDisabled,
+      busy: bulkBusy,
+      disabledReason: noFiles,
       onSelect: () => deleteMatching(true, false),
     },
     {
-      key: 'delete-disabled',
+      id: 'delete-disabled',
       label: scope
         ? t('accounts.menu.delete_disabled_in', { provider: scope })
         : t('accounts.menu.delete_disabled'),
       danger: true,
-      disabled: bulkDisabled,
+      busy: bulkBusy,
+      disabledReason: noFiles,
       onSelect: () => deleteMatching(false, true),
     },
     {
-      key: 'delete-all',
+      id: 'delete-all',
       label: scope
         ? t('accounts.menu.delete_all_in', { provider: scope })
         : t('accounts.menu.delete_all'),
       danger: true,
-      disabled: bulkDisabled,
+      busy: bulkBusy,
+      disabledReason: noFiles,
       onSelect: () => deleteMatching(false, false),
     },
   ];
@@ -400,33 +412,35 @@ export function AccountsPage() {
   const loadError = quotaError || filesError;
   const now = pageNow(clock, quotaData?.now);
 
+  // On a phone the header's buttons take a line of their own, which starts with the main one.
+  const menu = <Menu label={t('accounts.menu.label')} items={menuItems} />;
+
   return (
-    <div className={`${quotaStyles.page} ${styles.page}`}>
-      <header className={`${quotaStyles.header} ${styles.header}`}>
-        <div className={`${quotaStyles.titleBlock} ${styles.titleBlock}`}>
-          <h1 ref={titleRef} tabIndex={-1} className={`${quotaStyles.title} ${styles.title}`}>
-            {t('accounts.title')}
-          </h1>
-          {!firstLoad && (
-            <span className={`${quotaStyles.meta} ${styles.meta}`}>
-              {t('accounts.meta', { count: counts.all, reporting })}
-              {problems > 0 && (
-                <span className={styles.metaProblem}>
-                  {' · '}
-                  {t('accounts.meta_problem', { count: problems })}
-                </span>
-              )}
-            </span>
-          )}
-        </div>
-        <div className={`${quotaStyles.headerActions} ${styles.headerActions}`}>
+    <Page
+      {...frame}
+      titleRef={titleRef}
+      className={styles.page}
+      meta={
+        firstLoad ? undefined : (
+          <>
+            {t('accounts.meta', { count: counts.all, reporting })}
+            {problems > 0 && (
+              <span className={styles.metaProblem}>
+                {' · '}
+                {t('accounts.meta_problem', { count: problems })}
+              </span>
+            )}
+          </>
+        )
+      }
+      headerEnd={
+        <div className={styles.headerActions}>
           {phone ? null : (
-            <Button variant="secondary" size="sm" onClick={refreshAll} loading={refreshBusy}>
-              {!refreshBusy && <IconRefreshCw size={15} />}
+            <Button icon={<IconRefresh size={15} />} onClick={refreshAll} busy={refreshBusy}>
               {t('taproot_quota.ledger.refresh_all')}
             </Button>
           )}
-          <AccountsMenu items={menuItems} />
+          {phone ? null : menu}
           <AddAccount
             open={addOpen}
             onOpenChange={setAddOpen}
@@ -438,9 +452,15 @@ export function AccountsPage() {
             onStartHandled={clearDeepLink}
             compact={phone}
           />
+          {phone ? menu : null}
         </div>
-      </header>
-
+      }
+      notice={
+        loadError && (
+          <Callout tone="danger">{mask(t('accounts.load_failed', { message: loadError }))}</Callout>
+        )
+      }
+    >
       <AuthFileRefreshResults results={refreshResults} onClose={closeRefreshResults} />
       <input
         ref={fileInputRef}
@@ -452,15 +472,7 @@ export function AccountsPage() {
       />
 
       {phone && groups.length > 0 && (
-        <div className={quotaStyles.tabsRow}>
-          <ProviderTabs
-            types={tabTypes}
-            counts={counts}
-            active={activeTab}
-            resolvedTheme={resolvedTheme}
-            onChange={setTab}
-          />
-        </div>
+        <ProviderFilter types={tabTypes} counts={counts} active={activeTab} onChange={setTab} />
       )}
 
       <ViewControls
@@ -480,39 +492,29 @@ export function AccountsPage() {
         onProviderChange={setTab}
       />
 
-      {loadError && (
-        <div className={quotaStyles.error} role="alert">
-          {mask(t('accounts.load_failed', { message: loadError }))}
-        </div>
-      )}
-
       {firstLoad ? (
-        <div className={quotaStyles.cards} aria-busy="true">
-          <Skeleton height={420} rounded={16} />
-          <Skeleton height={320} rounded={16} />
+        <div className={styles.waiting} aria-busy="true">
+          <Skeleton height={420} />
+          <Skeleton height={320} />
         </div>
       ) : groups.length === 0 ? (
         <EmptyState
           title={t('accounts.empty_title')}
-          description={t('accounts.empty_desc')}
           action={
             <div className={styles.emptyActions}>
-              <Button size="sm" onClick={() => setAddOpen(true)} disabled={disableControls}>
+              <Button variant="primary" onClick={() => setAddOpen(true)} disabled={disableControls}>
                 {t('accounts.add.button')}
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleUploadClick}
-                disabled={disableControls || uploading}
-              >
+              <Button onClick={handleUploadClick} disabled={disableControls || uploading}>
                 {t('accounts.add.upload')}
               </Button>
             </div>
           }
-        />
+        >
+          {t('accounts.empty_desc')}
+        </EmptyState>
       ) : (
-        <div className={quotaStyles.cards}>
+        <>
           {visible.map((group) => (
             <ProviderCard
               key={group.provider}
@@ -543,11 +545,9 @@ export function AccountsPage() {
             toolbarExtra={
               <Select
                 value={statusFilter}
-                onChange={(value) => setStatusFilter(value as StatusFilter)}
+                onChange={setStatusFilter}
                 options={statusOptions}
-                ariaLabel={t('accounts.status.label')}
-                size="sm"
-                fullWidth={false}
+                label={t('accounts.status.label')}
               />
             }
             renderLeading={
@@ -582,7 +582,7 @@ export function AccountsPage() {
               );
             }}
           />
-        </div>
+        </>
       )}
 
       <AccountSheet
@@ -626,6 +626,6 @@ export function AccountsPage() {
         onDisable={() => void batchSetStatus([...selectedFiles], false)}
         onDelete={() => batchDelete([...selectedFiles])}
       />
-    </div>
+    </Page>
   );
 }

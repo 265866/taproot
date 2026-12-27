@@ -1,11 +1,18 @@
 import { useTranslation } from 'react-i18next';
+import { Button, IconChevronRight, StatusLabel, Switch, type Tone } from 'pergola';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconChevronLeft } from '@/components/ui/icons';
 import type { StatusBarData } from '@/utils/recentRequests';
 import type { AccountHealth } from '../model';
 import bar from './statusBar.module.scss';
 import styles from './AccountControls.module.scss';
+
+const HEALTH_TONES: Record<AccountHealth, Tone> = {
+  healthy: 'ok',
+  cooling: 'warning',
+  blocked: 'danger',
+  problem: 'danger',
+  disabled: 'neutral',
+};
 
 interface AccountControlsProps {
   health: AccountHealth;
@@ -36,9 +43,10 @@ export function AccountControls({
   return (
     <div className={styles.controls}>
       <div className={styles.status}>
-        <span className={styles.health} data-health={health} title={statusMessage || undefined}>
-          <span className={styles.dot} aria-hidden="true" />
-          {t(`accounts.health.${health}`)}
+        <span data-health={health} title={statusMessage || undefined}>
+          <StatusLabel tone={HEALTH_TONES[health]} look="dot">
+            {t(`accounts.health.${health}`)}
+          </StatusLabel>
         </span>
         {statusData && (
           <div
@@ -51,23 +59,25 @@ export function AccountControls({
       </div>
       <div className={styles.actions}>
         {enabled !== null && (
-          <ToggleSwitch
-            ariaLabel={t('accounts.enable', { name })}
+          <Switch
+            label={t('accounts.enable', { name })}
+            hideLabel
             checked={enabled}
-            disabled={toggleDisabled}
+            busy={toggleDisabled}
             onChange={onToggle}
           />
         )}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           className={styles.manage}
+          iconEnd={<IconChevronRight size={14} />}
           aria-label={t('accounts.manage_aria', { name })}
           aria-haspopup="dialog"
           onClick={onManage}
         >
           {t('accounts.manage')}
-          <IconChevronLeft size={14} className={styles.chevron} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </div>
   );

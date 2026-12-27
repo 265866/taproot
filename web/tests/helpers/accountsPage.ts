@@ -186,6 +186,21 @@ mock.module(
 );
 
 const { AccountsPage } = await import('../../src/features/accounts/AccountsPage');
+const { PageFrameContext } = await import('../../src/components/layout/pageFrame');
+
+/** What the shell gives the page: its name and Refresh All. */
+const frame = {
+  title: 'Accounts',
+  documentTitle: undefined,
+  refreshing: false,
+  onRefresh: noop,
+};
 
 export const renderAccountsPage = () =>
-  renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AccountsPage)));
+  renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(PageFrameContext.Provider, { value: frame }, createElement(AccountsPage))
+    )
+  );

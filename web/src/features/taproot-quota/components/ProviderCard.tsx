@@ -1,11 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  getAuthFileIcon,
-  getThemeSurfaceIconBackground,
-  getTypeLabel,
-  isThemeSurfaceIconProvider,
-} from '@/features/authFiles/constants';
+import { Section } from 'pergola';
+import { getTypeLabel } from '@/features/authFiles/constants';
 import type { ResolvedTheme } from '@/types';
 import type { QuotaFileEntry } from '../live/logic';
 import { drainRows, niceCeiling, remainingRows, type ChartView } from '../model/chart';
@@ -22,6 +18,7 @@ import { buildPoolView, type FutureUsage } from '../model/poolView';
 import { lastDay, type DateRange } from '../model/range';
 import { LiveQuotaGrid } from './LiveQuota';
 import { PoolChart } from './PoolChart';
+import { ProviderIcon } from './ProviderIcon';
 import styles from '../quota.module.scss';
 
 const ACCENTS: Record<string, string> = {
@@ -41,36 +38,6 @@ interface ProviderCardProps {
   liveEntries: QuotaFileEntry[];
 }
 
-function ProviderTitle({
-  provider,
-  resolvedTheme,
-  detail,
-}: {
-  provider: string;
-  resolvedTheme: ResolvedTheme;
-  detail: string;
-}) {
-  const { t } = useTranslation();
-  const icon = getAuthFileIcon(provider, resolvedTheme);
-  const label = getTypeLabel(t, provider);
-  return (
-    <header className={styles.cardHead}>
-      <span
-        className={styles.cardIcon}
-        style={
-          isThemeSurfaceIconProvider(provider)
-            ? { background: getThemeSurfaceIconBackground(resolvedTheme) }
-            : undefined
-        }
-      >
-        {icon ? <img src={icon} alt="" /> : <span>{label.slice(0, 1).toUpperCase()}</span>}
-      </span>
-      <h2 className={styles.cardTitle}>{label}</h2>
-      <span className={styles.cardDetail}>{detail}</span>
-    </header>
-  );
-}
-
 /** A provider's pooled quota: headline, stats, and the recorded and projected chart. */
 export function ProviderCard(props: ProviderCardProps) {
   const { group, now, range, view, burnWindowHours, future, showEmails } = props;
@@ -81,7 +48,7 @@ export function ProviderCard(props: ProviderCardProps) {
     () => buildPoolView(group, { now, range, burnWindowMs, future }),
     [group, now, range, burnWindowMs, future]
   );
-  const accent = ACCENTS[group.provider] ?? 'var(--text-secondary)';
+  const accent = ACCENTS[group.provider] ?? 'var(--pg-text-muted)';
   const label = getTypeLabel(t, group.provider);
   const { projection } = pool;
 
@@ -113,17 +80,16 @@ export function ProviderCard(props: ProviderCardProps) {
     .filter(Boolean)
     .join(' · ');
 
+  const icon = <ProviderIcon provider={group.provider} theme={props.resolvedTheme} />;
+
   if (!group.hasQuotaData) {
     return (
-      <section className={styles.card} aria-label={label}>
-        <ProviderTitle
-          provider={group.provider}
-          resolvedTheme={props.resolvedTheme}
-          detail={detail}
-        />
-        <p className={styles.muted}>{t('taproot_quota.live.description')}</p>
-        <LiveQuotaGrid entries={props.liveEntries} />
-      </section>
+      <Section title={label} caption={detail} icon={icon} frame="padded">
+        <div className={styles.pool}>
+          <p className={styles.muted}>{t('taproot_quota.live.description')}</p>
+          <LiveQuotaGrid entries={props.liveEntries} />
+        </div>
+      </Section>
     );
   }
 
@@ -137,23 +103,14 @@ export function ProviderCard(props: ProviderCardProps) {
       : t('taproot_quota.stats.in', { duration: compactDuration(at - now) });
 
   return (
-    <section
-      className={styles.card}
-      aria-label={label}
-      style={{ ['--chart-accent' as string]: accent }}
-    >
-      <ProviderTitle
-        provider={group.provider}
-        resolvedTheme={props.resolvedTheme}
-        detail={detail}
-      />
+    <Section title={label} caption={detail} icon={icon} frame="padded">
       {pool.accounts.length === 0 ? (
         <p className={styles.muted}>{t('taproot_quota.card.no_enabled')}</p>
       ) : (
-        <>
+        <div className={styles.pool} style={{ ['--chart-accent' as string]: accent }}>
           <div className={styles.summary}>
             <div className={styles.headline}>
-              <span className="numeral-xl">{percent(projection.remainingNow)}</span>
+              <span className={styles.figure}>{percent(projection.remainingNow)}</span>
               <span className={styles.headlineOf}>
                 {t('taproot_quota.card.of', { capacity: percent(projection.capacity) })}
               </span>
@@ -230,8 +187,8 @@ export function ProviderCard(props: ProviderCardProps) {
               {t('taproot_quota.chart.projected_legend')}
             </span>
           </div>
-        </>
+        </div>
       )}
-    </section>
+    </Section>
   );
 }

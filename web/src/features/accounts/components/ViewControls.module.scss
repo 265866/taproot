@@ -1,112 +1,84 @@
-@use '../../../styles/mixins' as *;
+/* The chart's controls. Desktop: one row, which wraps rather than scroll on a narrow window. */
 
-// Desktop: one row between hairlines; it wraps rather than scroll on a narrow window.
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
   min-width: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
 }
 
-// The range and its arrows stay together, at the row's end even when the row wraps.
+/* The range and its arrows stay together, at the row's end even when the row wraps. */
 .dates {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .rangeLabel {
-  color: var(--text-secondary);
-  font-size: var(--fs-table);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-table);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+.projection {
+  position: relative;
+  min-width: 0;
 }
 
-.count {
-  color: var(--text-tertiary);
-  font-size: var(--fs-small);
+.projectionLabel {
+  margin-right: 4px;
+  color: var(--pg-text-muted);
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 
-.iconButton,
-.today {
-  @include button-reset;
-  display: inline-grid;
-  place-items: center;
-  height: 32px;
-  border: 1px solid var(--border-primary);
-  border-radius: 5px;
-  color: var(--text-primary);
-
-  &:disabled {
-    color: var(--text-quaternary);
-    cursor: default;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  @media (pointer: coarse) {
-    min-width: 44px;
-    height: 44px;
-  }
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--pg-z-popup);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
+  background: var(--pg-surface);
+  box-shadow: var(--pg-shadow);
 }
 
-.iconButton {
-  width: 32px;
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.today {
-  padding: 0 10px;
-  font-size: var(--fs-table);
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .iconButton:hover:not(:disabled),
-  .today:hover:not(:disabled) {
-    background: var(--bg-tertiary);
-  }
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
 }
 
-.iconButton.large,
-.today.large {
-  flex: none;
-  height: 44px;
-  border-color: var(--border-raised);
-  border-radius: 8px;
-  background: var(--surface-raised);
-  font-size: 14px;
+.groupNote {
+  color: var(--pg-text-faint);
 }
 
-.iconButton.large {
-  width: 44px;
-}
-
-.today.large {
-  padding: 0 14px;
-}
-
-.flip {
-  transform: scaleX(-1);
-}
-
-// Phone: the metric (where it fits) beside the View button, both the same height.
+/* Phone: the metric (where it fits) beside the View button, both the same height. */
 .phoneRow {
   display: flex;
   align-items: stretch;
@@ -115,18 +87,32 @@
 }
 
 .metric {
-  flex: none;
-}
-
-// Narrower segments leave the View button room to sum up its choices.
-.phoneRow .metric > button {
-  padding: 0 10px;
+  display: flex;
+  flex: 0 0 188px;
 }
 
 .phoneRow .viewButton {
   flex: 1;
+  justify-content: space-between;
+  min-width: 0;
   height: auto;
   min-height: 44px;
+
+  > span {
+    min-width: 0;
+  }
+}
+
+.viewSummary {
+  display: block;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  b {
+    font-weight: 600;
+  }
 }
 
 .pager {
@@ -138,8 +124,8 @@
 .pagerLabel {
   flex: 1;
   min-width: 0;
-  color: var(--text-primary);
-  font-size: 14px;
+  color: var(--pg-text);
+  font-size: var(--pg-fs-body);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }

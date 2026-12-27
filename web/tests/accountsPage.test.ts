@@ -30,7 +30,6 @@ import {
 } from './helpers/accountsPage';
 
 const { AccountSheet } = await import('@/features/accounts/components/AccountSheet');
-const { AccountsMenu } = await import('@/features/accounts/components/AccountsMenu');
 const { MainLayout } = await import('@/components/layout/MainLayout');
 
 beforeAll(async () => {
@@ -103,38 +102,17 @@ describe('Accounts page', () => {
 });
 
 describe('overflow menu', () => {
-  test('lists its actions as menu items', () => {
-    const html = renderToStaticMarkup(
-      createElement(AccountsMenu, {
-        defaultOpen: true,
-        items: [
-          { key: 'a', label: 'Refresh all credentials', onSelect: () => {} },
-          {
-            key: 'b',
-            label: 'Delete all accounts…',
-            danger: true,
-            divided: true,
-            onSelect: () => {},
-          },
-        ],
-      })
-    );
-    expect(html).toContain('role="menu"');
-    expect(html.match(/role="menuitem"/g)).toHaveLength(2);
-    expect(html).toContain('data-danger="true"');
-  });
-
   test('the page offers credential refresh, selection, model rules, and three bulk deletes', () => {
     const source = readFileSync('src/features/accounts/AccountsPage.tsx', 'utf8');
-    for (const key of [
-      "key: 'refresh-credentials'",
-      "key: 'select'",
-      "key: 'model-rules'",
-      "key: 'delete-problem'",
-      "key: 'delete-disabled'",
-      "key: 'delete-all'",
+    for (const id of [
+      'refresh-credentials',
+      'select',
+      'model-rules',
+      'delete-problem',
+      'delete-disabled',
+      'delete-all',
     ]) {
-      expect(source).toContain(key);
+      expect(source).toContain(`id: '${id}'`);
     }
     // Every bulk delete goes through handleDeleteAll, which asks for confirmation first.
     expect(source.match(/onSelect: \(\) => deleteMatching\(/g)).toHaveLength(3);

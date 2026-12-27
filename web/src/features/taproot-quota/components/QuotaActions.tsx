@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconRefreshCw, IconTimer } from '@/components/ui/icons';
 import { REFRESHABLE_PROVIDERS, type RefreshTarget } from '../useQuotaRefresh';
-import styles from './Ledger.module.scss';
+import styles from './QuotaActions.module.scss';
 
 interface QuotaActionsProps {
   provider: string;

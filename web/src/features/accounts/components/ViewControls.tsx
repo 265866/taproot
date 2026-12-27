@@ -1,11 +1,15 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BottomSheet, SheetButton, SheetGroup } from '@/components/ui/BottomSheet';
-import { PopoverButton, PopoverGroup } from '@/components/ui/Dropdown';
+import {
+  Button,
+  Dialog,
+  IconButton,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  SegmentedControl,
+} from 'pergola';
 import { RadioList } from '@/components/ui/RadioList';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { IconChevronLeft, IconSlidersHorizontal } from '@/components/ui/icons';
-import { getTypeLabel } from '@/features/authFiles/constants';
 import type { ChartView } from '@/features/taproot-quota/model/chart';
 import {
   BURN_WINDOWS_HOURS,
@@ -19,7 +23,9 @@ import {
   shiftRange,
   type DateRange,
 } from '@/features/taproot-quota/model/range';
+import { usePopover } from '@/hooks/usePopover';
 import { rangeText, viewSummary, type ViewChoices } from '../viewSummary';
+import { ProviderFilter, type ProviderChoices } from './ProviderFilter';
 import styles from './ViewControls.module.scss';
 
 interface ViewControlsProps extends ViewChoices {
@@ -34,31 +40,25 @@ interface ViewControlsProps extends ViewChoices {
   /** The clock "Today" returns to, and which marks the default range. */
   clock: number;
   locale?: string;
-  /** The provider filter, drawn in the desktop row; phones keep the provider tabs above. */
-  providers: { types: string[]; counts: Record<string, number>; active: string } | null;
+  /** The provider filter, drawn in the desktop row; the page draws it above a phone's. */
+  providers: ProviderChoices | null;
   onProviderChange: (type: string) => void;
 }
 
 const FUTURES = Object.keys(FUTURE_USAGE) as FutureUsage[];
 
-function providerDot(type: string): string {
-  return type === 'claude' || type === 'codex' ? `var(--provider-${type})` : 'var(--text-tertiary)';
-}
-
 /**
  * The Accounts chart's controls. Desktop: one row of the provider, the metric, a Projection menu
  * (burn window and future usage), and the dates. Phone: the metric beside a View button whose
- * sheet holds the rest.
+ * dialog holds the rest.
  */
 export function ViewControls(props: ViewControlsProps) {
   const { t } = useTranslation();
   const { phone, view, burnHours, future, range, clock, locale } = props;
-  const [sheetOpen, setSheetOpen] = useState(false);
-  // Turning a phone to a wider layout drops the sheet; turning back must not reopen it.
-  if (!phone && sheetOpen) setSheetOpen(false);
-  const burnLabelId = useId();
+  const [viewOpen, setViewOpen] = useState(false);
+  // Turning a phone to a wider layout drops the dialog; turning back must not reopen it.
+  if (!phone && viewOpen) setViewOpen(false);
   const futureLabelId = useId();
-  const metricLabelId = useId();
 
   const metricOptions = [
     { value: 'remaining' as const, label: t('taproot_quota.controls.remaining') },
@@ -76,95 +76,69 @@ export function ViewControls(props: ViewControlsProps) {
     props.onBurnHoursChange(Number(value) as BurnWindowHours);
   const atToday = isDefaultRange(range, clock);
 
-  const dateControls = (large: boolean): ReactNode => (
+  const size = phone ? 'md' : 'sm';
+  const dateControls = (inDialog: boolean): ReactNode => (
     <>
-      <button
-        type="button"
-        className={`${styles.iconButton} ${large ? styles.large : ''}`}
-        aria-label={t('taproot_quota.controls.previous')}
+      <IconButton
+        variant="secondary"
+        size={size}
+        label={t('taproot_quota.controls.previous')}
+        icon={<IconChevronLeft size={16} />}
         onClick={() => props.onRangeChange(shiftRange(range, -1))}
-      >
-        <IconChevronLeft size={large ? 18 : 14} />
-      </button>
-      {large ? (
+      />
+      {inDialog ? (
         <span className={styles.pagerLabel} aria-live="polite">
           {rangeText(range, locale, t)}
         </span>
       ) : null}
-      <button
-        type="button"
-        className={`${styles.iconButton} ${large ? styles.large : ''}`}
-        aria-label={t('taproot_quota.controls.next')}
+      <IconButton
+        variant="secondary"
+        size={size}
+        label={t('taproot_quota.controls.next')}
+        icon={<IconChevronRight size={16} />}
         onClick={() => props.onRangeChange(shiftRange(range, 1))}
-      >
-        <IconChevronLeft size={large ? 18 : 14} className={styles.flip} />
-      </button>
-      <button
-        type="button"
-        className={`${styles.today} ${large ? styles.large : ''}`}
+      />
+      <Button
+        size={size}
         disabled={atToday}
         onClick={() => props.onRangeChange(defaultRange(clock))}
       >
         {t('taproot_quota.controls.today')}
-      </button>
+      </Button>
     </>
+  );
+
+  const metric = (label: string) => (
+    <SegmentedControl<ChartView>
+      label={label}
+      value={view}
+      onChange={props.onViewChange}
+      options={metricOptions}
+    />
+  );
+  const burn = (
+    <SegmentedControl
+      label={t('taproot_quota.controls.burn_over')}
+      block
+      value={`${burnHours}` as `${BurnWindowHours}`}
+      onChange={setBurn}
+      options={burnOptions}
+    />
   );
 
   if (!phone) {
     const { providers } = props;
     return (
       <div className={styles.row}>
-        {providers ? (
-          <SegmentedControl
-            ariaLabel={t('taproot_quota.controls.providers')}
-            value={providers.active}
-            onChange={props.onProviderChange}
-            options={providers.types.map((type) => {
-              const label = type === 'all' ? t('auth_files.filter_all') : getTypeLabel(t, type);
-              const count = providers.counts[type] ?? 0;
-              return {
-                value: type,
-                label: `${label}, ${count}`,
-                content: (
-                  <>
-                    {type === 'all' ? null : (
-                      <span
-                        className={styles.dot}
-                        style={{ background: providerDot(type) }}
-                        aria-hidden="true"
-                      />
-                    )}
-                    {label}
-                    <span className={styles.count}>{count}</span>
-                  </>
-                ),
-              };
-            })}
-          />
-        ) : null}
-        <SegmentedControl<ChartView>
-          ariaLabel={t('taproot_quota.controls.view')}
-          value={view}
-          onChange={props.onViewChange}
-          options={metricOptions}
-        />
-        <PopoverButton
-          ariaLabel={t('taproot_quota.controls.projection')}
-          label={t('taproot_quota.controls.projection')}
+        {providers ? <ProviderFilter {...providers} onChange={props.onProviderChange} /> : null}
+        {metric(t('taproot_quota.controls.view'))}
+        <ProjectionButton
           value={`${t('taproot_quota.controls.burn_short', { hours: burnHours })} · ${t(
             `taproot_quota.controls.pace_${future}`
           )}`}
         >
-          <PopoverGroup label={t('taproot_quota.controls.burn_over')} labelId={burnLabelId}>
-            <SegmentedControl
-              ariaLabelledBy={burnLabelId}
-              fullWidth
-              value={`${burnHours}` as `${BurnWindowHours}`}
-              onChange={setBurn}
-              options={burnOptions}
-            />
-          </PopoverGroup>
-          <PopoverGroup label={t('taproot_quota.controls.future')} labelId={futureLabelId}>
+          <Group label={t('taproot_quota.controls.burn_over')}>{burn}</Group>
+          <Group label={t('taproot_quota.controls.future')} labelId={futureLabelId}>
             <RadioList
               variant="popover"
               ariaLabelledBy={futureLabelId}
@@ -172,8 +146,8 @@ export function ViewControls(props: ViewControlsProps) {
               onChange={props.onFutureChange}
               options={futureOptions}
             />
-          </PopoverGroup>
-        </PopoverButton>
+          </Group>
+        </ProjectionButton>
         <span className={styles.dates}>
           <span className={styles.rangeLabel} aria-live="polite">
             {rangeText(range, locale, t)}
@@ -190,73 +164,130 @@ export function ViewControls(props: ViewControlsProps) {
     { includeMetric: !metricBeside, clock, locale },
     t
   );
+  const close = () => setViewOpen(false);
   return (
     <>
       <div className={styles.phoneRow}>
         {metricBeside ? (
-          <SegmentedControl<ChartView>
-            ariaLabel={t('taproot_quota.controls.view')}
-            size="large"
-            className={styles.metric}
-            value={view}
-            onChange={props.onViewChange}
-            options={metricOptions}
-          />
+          <div className={styles.metric}>{metric(t('taproot_quota.controls.view'))}</div>
         ) : null}
-        <SheetButton
-          expanded={sheetOpen}
+        <Button
           className={styles.viewButton}
-          icon={metricBeside ? undefined : <IconSlidersHorizontal size={16} />}
+          iconEnd={<IconChevronDown size={14} />}
           aria-label={t('taproot_quota.controls.view_button', { summary: summary.join(', ') })}
-          onClick={() => setSheetOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={viewOpen}
+          onClick={() => setViewOpen(true)}
         >
-          <b>{summary[0]}</b>
-          {summary.slice(1).map((part) => ` · ${part}`)}
-        </SheetButton>
+          <span className={styles.viewSummary}>
+            <b>{summary[0]}</b>
+            {summary.slice(1).map((part) => ` · ${part}`)}
+          </span>
+        </Button>
       </div>
-      <BottomSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
+      <Dialog
+        open={viewOpen}
+        onClose={close}
         title={t('taproot_quota.controls.view_title')}
+        size="sm"
+        closeOnOutside
+        footer={
+          <Button variant="primary" onClick={close}>
+            {t('common.done')}
+          </Button>
+        }
       >
-        {metricBeside ? null : (
-          <SheetGroup label={t('taproot_quota.controls.chart_shows')} labelId={metricLabelId}>
-            <SegmentedControl<ChartView>
-              ariaLabelledBy={metricLabelId}
-              size="large"
-              fullWidth
-              value={view}
-              onChange={props.onViewChange}
-              options={metricOptions}
+        <div className={styles.groups}>
+          {metricBeside ? null : (
+            <Group label={t('taproot_quota.controls.chart_shows')}>
+              {metric(t('taproot_quota.controls.chart_shows'))}
+            </Group>
+          )}
+          <Group
+            label={t('taproot_quota.controls.burn_over')}
+            note={t('taproot_quota.controls.burn_note')}
+          >
+            {burn}
+          </Group>
+          <Group label={t('taproot_quota.controls.future')} labelId={futureLabelId}>
+            <RadioList
+              ariaLabelledBy={futureLabelId}
+              value={future}
+              onChange={props.onFutureChange}
+              options={futureOptions}
             />
-          </SheetGroup>
-        )}
-        <SheetGroup
-          label={t('taproot_quota.controls.burn_over')}
-          note={t('taproot_quota.controls.burn_note')}
-          labelId={burnLabelId}
-        >
-          <SegmentedControl
-            ariaLabelledBy={burnLabelId}
-            size="large"
-            fullWidth
-            value={`${burnHours}` as `${BurnWindowHours}`}
-            onChange={setBurn}
-            options={burnOptions}
-          />
-        </SheetGroup>
-        <SheetGroup label={t('taproot_quota.controls.future')} labelId={futureLabelId}>
-          <RadioList
-            ariaLabelledBy={futureLabelId}
-            value={future}
-            onChange={props.onFutureChange}
-            options={futureOptions}
-          />
-        </SheetGroup>
-        <SheetGroup label={t('taproot_quota.controls.dates')}>
-          <div className={styles.pager}>{dateControls(true)}</div>
-        </SheetGroup>
-      </BottomSheet>
+          </Group>
+          <Group label={t('taproot_quota.controls.dates')}>
+            <div className={styles.pager}>{dateControls(true)}</div>
+          </Group>
+        </div>
+      </Dialog>
     </>
+  );
+}
+
+/** A named set of choices in the Projection panel or the View dialog. */
+function Group({
+  label,
+  labelId,
+  note,
+  children,
+}: {
+  label: string;
+  labelId?: string;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupHead}>
+        <span id={labelId}>{label}</span>
+        {note ? <span className={styles.groupNote}>{note}</span> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Projection and its panel. The panel stays open while its choices change, so the chart can be
+ * watched meanwhile; Pergola's menu closes at each choice. Focus starts on the first chosen option.
+ */
+function ProjectionButton({ value, children }: { value: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const panelId = useId();
+  const { open, setOpen, rootRef, triggerRef, panelRef } = usePopover({});
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current
+      ?.querySelector<HTMLElement>('[aria-checked="true"]')
+      ?.focus({ preventScroll: true });
+  }, [open, panelRef]);
+
+  return (
+    <div className={styles.projection} ref={rootRef}>
+      <Button
+        ref={triggerRef}
+        iconEnd={<IconChevronDown size={14} />}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <span className={styles.projectionLabel}>{t('taproot_quota.controls.projection')}</span>{' '}
+        {value}
+      </Button>
+      {open ? (
+        <div
+          id={panelId}
+          ref={panelRef}
+          role="dialog"
+          aria-label={t('taproot_quota.controls.projection')}
+          className={styles.panel}
+        >
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
