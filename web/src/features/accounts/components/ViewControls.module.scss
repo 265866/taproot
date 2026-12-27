@@ -97,18 +97,24 @@
   min-width: 0;
   height: auto;
   min-height: 44px;
+  padding-block: 2px;
 
   > span {
     min-width: 0;
   }
 }
 
+// The button is tall enough for two lines, which a phone needs beside the metric.
 .viewSummary {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-align: start;
+  text-wrap: balance;
+  white-space: normal;
 
   b {
     font-weight: 600;
