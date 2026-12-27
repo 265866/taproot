@@ -1,3 +1,9 @@
+.needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-space-2);
+}
+
 .window {
   display: flex;
   flex-wrap: wrap;

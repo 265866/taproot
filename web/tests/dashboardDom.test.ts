@@ -9,7 +9,7 @@ GlobalRegistrator.register({ url: 'http://localhost/' });
 
 const { act, createElement } = await import('react');
 const { createRoot } = await import('react-dom/client');
-const { clearToasts, useNeedsYouRuns } = await import('pergola');
+const { clearToasts } = await import('pergola');
 const { default: i18n } = await import('@/i18n');
 const { normalizeAttention, normalizeClientRequests, normalizePools, normalizeRequestSummary } =
   await import('@/services/api/taprootStatus');
@@ -17,7 +17,9 @@ const { taprootApi } = await import('@/services/api/taproot');
 const { windowRange } = await import('@/features/dashboard/model/window');
 const { RecentFailures } = await import('@/features/dashboard/components/Lists');
 const { NeedsYou } = await import('@/features/dashboard/components/NeedsYou');
-const { NeedsYouRunsContext } = await import('@/features/dashboard/hooks/needsYouRuns');
+const { NeedsYouRunsContext, useFixRuns } = await import('@/features/dashboard/hooks/needsYouRuns');
+const { useAttentionFeedStore } = await import('@/stores/useAttentionFeed');
+const { usePrivacyStore } = await import('@/stores');
 const { DashboardView } = await import('@/features/dashboard/DashboardPage');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { railLayout, reservedHeight, storeReservedHeight } =
@@ -140,15 +142,16 @@ describe('a fix in Needs you', () => {
   };
   let changed = 0;
   /** The shell, with or without the Dashboard in it. */
-  function Shell({ page, items }: { page: boolean; items: unknown[] }) {
-    const runs = useNeedsYouRuns();
+  function Shell({ page }: { page: boolean }) {
+    const runs = useFixRuns();
+    const attention = useAttentionFeedStore();
     return createElement(
       NeedsYouRunsContext,
       { value: runs },
       createElement(AppNotices),
       page
         ? createElement(NeedsYou, {
-            attention: { data: normalizeAttention({ items }), error: null },
+            attention,
             firstRun: false,
             loggingToFile: true,
             onRetry: () => {},
@@ -157,8 +160,17 @@ describe('a fix in Needs you', () => {
         : null
     );
   }
-  const shell = (page: boolean, items: unknown[] = [backup]) =>
-    createElement(Shell, { page, items });
+  /** The feed answers with `items`, and the shell shows the Dashboard or another page. */
+  const shell = (page: boolean, items: unknown[] = [backup]) => {
+    act(() => useAttentionFeedStore.setState({ data: normalizeAttention({ items }), error: null }));
+    return createElement(Shell, { page });
+  };
+  afterEach(() => {
+    act(() => {
+      useAttentionFeedStore.setState({ data: null, error: null });
+      usePrivacyStore.setState({ showEmails: false });
+    });
+  });
   const button = (container: Element) =>
     [...container.querySelectorAll('button')].find((el) =>
       /^Back up now/.test(el.getAttribute('aria-label') ?? '')
@@ -225,6 +237,34 @@ describe('a fix in Needs you', () => {
     await act(async () => calls[0].fail(new Error('disk full')));
     expect(toasts()).toHaveLength(1);
     expect(toasts()[0]).toContain('disk full');
+    page.unmount();
+  });
+  test('that fails after its alert was withdrawn leaves the message, and no button', async () => {
+    const calls = held();
+    const page = mount();
+    page.render(shell(true));
+    await click(button(page.container));
+    page.render(shell(true, []));
+    await act(async () => calls[0].fail(new Error('disk of alice@example.com is full')));
+    expect(page.container.textContent).toContain('is full');
+    expect(page.container.textContent).not.toContain('alice@example.com');
+    expect(button(page.container)).toBeUndefined();
+    // Nothing is counted as waiting, as the sidebar says too.
+    expect(page.container.querySelector('.pg-needs-count')).toBeNull();
+    expect(calls).toHaveLength(1);
+    page.unmount();
+  });
+
+  test('that failed loses its button when the alert is withdrawn later', async () => {
+    const calls = held();
+    const page = mount();
+    page.render(shell(true));
+    await click(button(page.container));
+    await act(async () => calls[0].fail(new Error('disk full')));
+    expect(button(page.container)).toBeDefined();
+    page.render(shell(true, []));
+    expect(button(page.container)).toBeUndefined();
+    expect(page.container.textContent).toContain('disk full');
     page.unmount();
   });
 });

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AppShell, RouteFocus, toast, useNeedsYouRuns } from 'pergola';
+import { AppShell, RouteFocus, toast } from 'pergola';
 import { PageTransition } from '@/components/common/PageTransition';
 import { TaprootMark } from '@/components/common/TaprootMark';
 import { hasOpenLayer } from '@/components/ui/layerStack';
-import { NeedsYouRunsContext } from '@/features/dashboard/hooks/needsYouRuns';
+import { NeedsYouRunsContext, useFixRuns } from '@/features/dashboard/hooks/needsYouRuns';
 import {
   collectPluginResourceEntries,
   PLUGIN_RESOURCES_REFRESH_EVENT,
@@ -92,7 +92,7 @@ export function MainLayout() {
   const plugins = usePluginPages();
   const { pages: pluginPages, load: loadPluginPages, supportsPlugin, apiBase } = plugins;
   useSidebarKeyGuard();
-  const needsYouRuns = useNeedsYouRuns();
+  const needsYouRuns = useFixRuns();
 
   const nav = useMemo(
     () => navGroups({ t, badges, supportsPlugin, pluginPages, apiBase }),
