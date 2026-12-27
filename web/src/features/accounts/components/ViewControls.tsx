@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -44,6 +44,9 @@ interface ViewControlsProps extends ViewChoices {
   providers: ProviderChoices | null;
   onProviderChange: (type: string) => void;
 }
+
+/** What the Projection panel leaves free beside the window's edge. */
+const PANEL_EDGE = 16;
 
 const FUTURES = Object.keys(FUTURE_USAGE) as FutureUsage[];
 
@@ -262,6 +265,21 @@ function ProjectionButton({ value, children }: { value: string; children: ReactN
     panelRef.current
       ?.querySelector<HTMLElement>('[aria-checked="true"]')
       ?.focus({ preventScroll: true });
+  }, [open, panelRef]);
+  // It starts under its button and moves left as far as the window needs.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      panel.style.left = '0px';
+      const { right } = panel.getBoundingClientRect();
+      const over = right + PANEL_EDGE - document.documentElement.clientWidth;
+      if (over > 0) panel.style.left = `${-over}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
   }, [open, panelRef]);
 
   return (

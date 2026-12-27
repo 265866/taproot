@@ -177,3 +177,23 @@ describe('the ledger search', () => {
     expect(document.activeElement).toBe(field());
   });
 });
+
+describe("the Projection panel's place", () => {
+  test('moves left by what the window lacks, also when the window changes', () => {
+    const host = mount(createElement(Controls, { phone: false }));
+    click(host.querySelector('button[aria-haspopup="dialog"]'));
+    const panel = host.querySelector<HTMLElement>('[role="dialog"]')!;
+    panel.getBoundingClientRect = () => ({ right: 962 }) as DOMRect;
+    const width = (px: number) => {
+      Object.defineProperty(document.documentElement, 'clientWidth', {
+        value: px,
+        configurable: true,
+      });
+      act(() => window.dispatchEvent(new Event('resize')));
+    };
+    width(950);
+    expect(panel.style.left).toBe('-28px');
+    width(1200);
+    expect(panel.style.left).toBe('0px');
+  });
+});
