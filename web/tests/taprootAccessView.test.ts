@@ -10,6 +10,7 @@ import { data, NOW, onDesktop } from './fixtures/accessDevices';
 
 const { AccessView } = await import('@/features/taproot-access/TaprootAccessPage');
 const { draftFrom } = await import('@/features/taproot-access/model/accessModel');
+const { accessEdits } = await import('./helpers/accessEdits');
 
 const render = (over: Partial<AccessViewProps> = {}) =>
   renderToStaticMarkup(
@@ -215,22 +216,22 @@ describe('the device table', () => {
     // alice-work-laptop has no permission, so a name for it would not be saved.
     expect(html).toContain('aria-label="Proxy for alice-work-laptop"');
     expect(html).not.toContain('aria-label="Rename alice-work-laptop"');
-    const draft = draftFrom(data);
-    draft.labels.nBOBCNTRL = 'Bob laptop';
-    const renamed = render({ draft });
+    const edits = accessEdits(data);
+    edits.rename('nBOBCNTRL', 'Bob laptop');
+    const renamed = render({ draft: edits.draft });
     expect(renamed).toContain('aria-label="Rename Bob laptop"');
     expect(renamed).toContain('aria-label="Proxy for Bob laptop"');
     expect(renamed).toContain('1 unsaved change');
     // Switching the permissions off drops the staged name from the row and the change count.
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    const off = render({ draft });
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    const off = render({ draft: edits.draft });
     expect(off).toContain('aria-label="Proxy for bob-laptop"');
     expect(off).not.toContain('Bob laptop');
     expect(off).not.toContain('aria-label="Rename bob-laptop"');
     expect(off).toContain('1 unsaved change');
     // Switching one on makes the row renamable before the save.
-    draft.devices.nWORKCNTRL = { proxy: true, admin: false };
-    expect(render({ draft })).toContain('aria-label="Rename alice-work-laptop"');
+    edits.set('nWORKCNTRL', { proxy: true, admin: false });
+    expect(render({ draft: edits.draft })).toContain('aria-label="Rename alice-work-laptop"');
   });
 
   test('no explanations, and no save bar until something changes', () => {
@@ -238,9 +239,9 @@ describe('the device table', () => {
     expect(html).not.toContain('New devices start with nothing');
     expect(html).not.toContain('sends model requests through taproot');
     expect(html).not.toContain('unsaved');
-    const draft = draftFrom(data);
-    draft.devices.nBOBCNTRL = { proxy: false, admin: false };
-    expect(render({ draft })).toContain('1 unsaved change');
+    const edits = accessEdits(data);
+    edits.set('nBOBCNTRL', { proxy: false, admin: false });
+    expect(render({ draft: edits.draft })).toContain('1 unsaved change');
   });
 });
 

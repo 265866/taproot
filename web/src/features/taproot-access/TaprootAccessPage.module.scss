@@ -62,3 +62,16 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pg-space-1) var(--pg-space-2);
+  padding-block: var(--pg-space-1);
+}
+
+.questionText {
+  flex-basis: 100%;
+  color: var(--pg-warning-text);
+}

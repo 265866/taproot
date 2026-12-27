@@ -67,35 +67,59 @@ import {
   allowUpdate,
   canRename,
   changeCount,
+  decide,
   deviceName,
-  draftAfterSave,
+  draftAddresses,
   draftFrom,
   draftLabel,
   draftPermissions,
-  enableAddress,
   isNew,
   labelFor,
   layoutDevices,
   matchesQuery,
   newAddress,
+  openQuestions,
   ownDeviceId,
   proxyLock,
-  rebaseDraft,
+  questionCount,
   runAllow,
+  setAddress,
+  setForget,
+  setLabel,
+  setPermission,
   type AccessDraft,
   type AllowForm,
+  type DeviceEdits,
   type DeviceName,
   type DeviceSection,
+  type DraftAddress,
+  type EditField,
   type Permissions,
   type SwitchLock,
 } from './model/accessModel';
+import {
+  afterEdit,
+  afterFailedSave,
+  afterRead,
+  afterSave,
+  duringSave,
+  shownLists,
+  type AccessState,
+  type SaveFailure,
+} from './model/accessState';
 import styles from './TaprootAccessPage.module.scss';
 
 /** The page draws Pergola's `Page` itself; see `MainRoutes`. */
 export const drawsFrame = true;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
-type SetDraft = (update: (draft: AccessDraft | null) => AccessDraft | null) => void;
+type SetDraft = (update: (draft: AccessDraft) => AccessDraft) => void;
+
+/** Only taproot's own answer says that a save changed nothing. */
+function saveFailure(error: unknown): SaveFailure {
+  if (!(error instanceof TaprootApiError) || error.code === 'http_error') return 'unclear';
+  return error.code === 'access_changed' ? 'outdated' : 'refused';
+}
 
 export function TaprootAccessPage() {
   const [searchParams] = useSearchParams();
@@ -103,60 +127,55 @@ export function TaprootAccessPage() {
   const frame = usePageFrame();
   const showNotification = useNotificationStore((state) => state.showNotification);
   const { mask } = useEmailMask();
-  const [data, setData] = useState<AccessDevices | null>(null);
+  const [loaded, setLoaded] = useState<AccessState | null>(null);
   const [me, setMe] = useState<TaprootMe | null>(null);
-  const [draft, setDraft] = useState<AccessDraft | null>(null);
   const [query, setQuery] = useState('');
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
-  const [saving, setSaving] = useState(false);
   // Relative times and New badges are as of the last load.
   const [now, setNow] = useState(() => Date.now());
-  const dataRef = useRef<AccessDevices | null>(null);
   // Only the newest load lands, and a save makes loads already in flight stale, so a response
   // read before a save never replaces the page after it.
   const loadSeq = useRef(0);
   const left = useLeftPage();
 
-  /** Loads the page. `draftFor` gives the draft for what was read, the saved state by default. */
-  const load = useCallback(
-    async (
-      draftFor?: (before: AccessDevices, draft: AccessDraft, after: AccessDevices) => AccessDraft,
-      keepError = false
-    ) => {
-      const seq = ++loadSeq.current;
-      try {
-        const [devices, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
-        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-        const before = dataRef.current;
-        dataRef.current = devices;
-        setData(devices);
-        setMe(who);
-        setNow(Date.now());
-        setDraft((current) =>
-          draftFor && before && current ? draftFor(before, current, devices) : draftFrom(devices)
-        );
-        setLoadError('');
-        if (!keepError) setSaveError('');
-        return REFRESH_OK;
-      } catch (err: unknown) {
-        if (seq !== loadSeq.current) return REFRESH_CANCELLED;
-        setLoadError(getErrorMessage(err));
-        return refreshFailed(err);
-      }
-    },
-    []
-  );
+  /** Reads the lists under the edits, which stay as they are. */
+  const load = useCallback(async (keepError = false) => {
+    const seq = ++loadSeq.current;
+    try {
+      const [data, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
+      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+      setLoaded((current) => afterRead(current, data));
+      setMe(who);
+      setNow(Date.now());
+      setLoadError('');
+      if (!keepError) setSaveError('');
+      return REFRESH_OK;
+    } catch (err: unknown) {
+      if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+      setLoadError(getErrorMessage(err));
+      return refreshFailed(err);
+    }
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
-  /** Reads again under the unsaved switches. */
-  const reload = useCallback(() => load(rebaseDraft, true), [load]);
+  const reload = useCallback(() => load(true), [load]);
   useHeaderRefresh(reload);
 
-  const changes = data && draft ? changeCount(data, draft) : 0;
+  const setDraft: SetDraft = useCallback(
+    (update) => setLoaded((current) => current && afterEdit(current, update)),
+    []
+  );
+  const data = loaded?.data;
+  const shown = useMemo(() => loaded && shownLists(loaded), [loaded]);
+  const sending = loaded?.sent ? changeCount(loaded.data, loaded.sent) : 0;
   useUnsavedChangesGuard({
-    shouldBlock: changes > 0,
+    shouldBlock:
+      !!loaded?.sent ||
+      (!!loaded &&
+        !!shown &&
+        changeCount(shown, loaded.draft) + questionCount(shown, loaded.draft) > 0),
     dialog: {
       title: t('taproot_access.unsaved_title'),
       message: t('taproot_access.unsaved_message'),
@@ -169,17 +188,21 @@ export function TaprootAccessPage() {
   /** Sends an access section. The answer has to carry the saved lists. */
   const put = async (access: NonNullable<TaprootSettingsUpdate['access']>) => {
     const saved = await taprootApi.putSettings({ access });
-    if (!Array.isArray(saved?.access?.devices)) throw new UnclearAnswer(t);
+    const lists = saved?.access;
+    if (!Array.isArray(lists?.devices) || !Array.isArray(lists.addresses)) {
+      throw new UnclearAnswer(t);
+    }
+    return lists;
   };
 
   const save = async () => {
-    if (!data || !draft || saving) return;
-    const result = accessUpdate(data, draft, me);
+    if (!loaded || loaded.sent) return;
+    const result = accessUpdate(loaded.data, loaded.draft, me);
     if (!result.ok) {
       setSaveError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
       return;
     }
-    setSaving(true);
+    setLoaded((current) => current && duringSave(current));
     setSaveError('');
     loadSeq.current++;
     const fail = (message: string) => {
@@ -187,19 +210,22 @@ export function TaprootAccessPage() {
       if (left.current) showNotification(message, 'error');
     };
     try {
-      await put(result.update);
+      const saved = await put(result.update);
+      setLoaded((current) => current && afterSave(current, saved));
       showNotification(t('taproot_access.saved'), 'success');
-      await load((_, current, after) => draftAfterSave(draft, current, after));
+      await load();
     } catch (err: unknown) {
-      if (err instanceof TaprootApiError && err.code === 'access_changed') {
-        await reload();
-        fail(t('taproot_access.errors.access_changed'));
-      } else {
-        if (err instanceof UnclearAnswer) await reload();
-        fail(getErrorMessage(err));
-      }
-    } finally {
-      setSaving(false);
+      const failure = saveFailure(err);
+      setLoaded((current) => current && afterFailedSave(current, failure));
+      if (failure !== 'refused') await reload();
+      fail(
+        failure === 'outdated'
+          ? t('taproot_access.errors.access_changed_decide', {
+              defaultValue:
+                'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
+            })
+          : getErrorMessage(err)
+      );
     }
   };
 
@@ -212,7 +238,7 @@ export function TaprootAccessPage() {
     }
     loadSeq.current++;
     const outcome = await runAllow({
-      save: () => put(result.update),
+      save: () => put(result.update).then(() => undefined),
       close: () => taprootApi.allowRequest(request.nodeId).then(() => undefined),
       reload: () => reload().then(() => undefined),
     });
@@ -276,19 +302,20 @@ export function TaprootAccessPage() {
           <Section aria-label={t('taproot_access.title')} loading />
         </>
       )}
-      {data && draft && (
+      {loaded && shown && (
         <AccessView
-          data={data}
+          data={shown}
           me={me}
-          draft={draft}
+          draft={loaded.draft}
           setDraft={setDraft}
           query={query}
           now={now}
-          saving={saving}
+          saving={loaded.sent !== null}
+          sending={sending}
           saveError={saveError}
           onSave={() => void save()}
           onReset={() => {
-            setDraft(draftFrom(data));
+            setDraft(draftFrom);
             setSaveError('');
           }}
           onAllow={allow}
@@ -308,6 +335,8 @@ export interface AccessViewProps {
   query: string;
   now: number;
   saving: boolean;
+  /** How many changes a running save took. They are in `data` already, and not in the draft. */
+  sending?: number;
   saveError: string;
   onSave: () => void;
   onReset: () => void;
@@ -328,14 +357,16 @@ type AccessRow =
       permissions: Permissions;
       label: string;
       renames: boolean;
+      /** Edits that wait for a decision. */
+      questions: EditField[];
+      edits: DeviceEdits;
       own: boolean;
       fresh: boolean;
       locks: { proxy: SwitchLock; admin: SwitchLock };
     }
-  | { kind: 'gone'; key: string; device: AccessDevice; forgetting: boolean; since: string }
-  | { kind: 'address'; key: string; address: AddressGrant; on: boolean };
+  | { kind: 'gone'; key: string; device: AccessDevice; forgetting: boolean; note: string }
+  | ({ kind: 'address'; key: string } & DraftAddress);
 
-const addressKey = (a: AddressGrant) => `${a.cidr}\n${a.note}`;
 const rowKey = (row: AccessRow) => row.key;
 const rowState = (row: AccessRow): TableRowState => ({
   fresh: (row.kind === 'device' && row.fresh) || undefined,
@@ -351,6 +382,7 @@ export function AccessView({
   query,
   now,
   saving,
+  sending = 0,
   saveError,
   onSave,
   onReset,
@@ -363,9 +395,12 @@ export function AccessView({
   const { mask } = useEmailMask();
   const [unfolded, setUnfolded] = useState(initiallyUnfolded);
   const layout = useMemo(() => layoutDevices(data, me, query, now), [data, me, query, now]);
-  const changes = changeCount(data, draft);
+  const changes = changeCount(data, draft) + sending;
+  const questions = questionCount(data, draft);
   const searching = query.trim() !== '';
-  const showFolded = unfolded || searching;
+  // A device that lost its access is folded away, and what waits for a decision has to be seen.
+  const showFolded =
+    unfolded || searching || layout.folded.some((d) => openQuestions(d, draft).length > 0);
   const nothingMatches =
     searching && layout.sections.length === 0 && layout.folded.length === 0 && !layout.removed;
   const noMatch = nothingMatches ? t('taproot_access.no_match', { query: query.trim() }) : '';
@@ -378,27 +413,37 @@ export function AccessView({
     permissions: draftPermissions(device, draft),
     label: draftLabel(device, draft),
     renames: canRename(device, draft),
+    questions: openQuestions(device, draft),
+    edits: draft.devices[device.id] ?? {},
     own: device.id === ownDeviceId(me),
     fresh: isNew(device, now),
     locks: { proxy: proxyLock(device), admin: adminLock(device, me) },
   });
-  const goneRow = (device: AccessDevice): AccessRow => ({
-    kind: 'gone',
-    key: device.id,
-    device,
-    forgetting: draft.forget.includes(device.id),
-    since: device.missingSince
+  const goneNote = (device: AccessDevice, forgetting: boolean): string => {
+    if (forgetting) return t('taproot_access.will_forget');
+    const { proxy, admin } = draft.devices[device.id] ?? {};
+    const loses = [proxy && t('taproot_access.proxy'), admin && t('taproot_access.admin')];
+    if (proxy || admin) {
+      return t('taproot_access.gone_loses', {
+        defaultValue: 'Loses {{permissions}} when you save',
+        permissions: loses.filter(Boolean).join(', '),
+      });
+    }
+    return device.missingSince
       ? t('taproot_access.gone_since', { when: relativeTime(device.missingSince, now) })
-      : t('taproot_access.gone_unknown'),
-  });
-
-  const kept = new Set(draft.addresses.map(addressKey));
-  // A saved address switched off stays listed until the draft is saved, so the switch can turn it
-  // back on.
-  const addresses = [
-    ...draft.addresses,
-    ...data.addresses.filter((a) => !kept.has(addressKey(a))),
-  ].filter((a) => matchesQuery(`${a.cidr} ${a.note}`, query));
+      : t('taproot_access.gone_unknown');
+  };
+  const goneRow = (device: AccessDevice): AccessRow => {
+    const forgetting = draft.forget.includes(device.id);
+    return {
+      kind: 'gone',
+      key: device.id,
+      device,
+      forgetting,
+      note: goneNote(device, forgetting),
+    };
+  };
+  const listed = draftAddresses(data.addresses, draft);
 
   const groups: TableGroup<AccessRow>[] = [
     ...layout.sections.map((section) => ({
@@ -438,13 +483,19 @@ export function AccessView({
       id: 'addresses',
       title: t('taproot_access.addresses'),
       end: <span className={styles.note}>{t('taproot_access.lock_reason.address_never')}</span>,
-      rows: addresses.map((address) => ({
-        kind: 'address' as const,
-        key: `address:${addressKey(address)}`,
-        address,
-        on: kept.has(addressKey(address)),
-      })),
-      footer: <AddAddress saved={data.addresses} draft={draft} setDraft={setDraft} />,
+      rows: listed
+        .filter(({ address }) => matchesQuery(`${address.cidr} ${address.note}`, query))
+        .map((entry) => ({
+          kind: 'address' as const,
+          key: `address:${entry.address.cidr}`,
+          ...entry,
+        })),
+      footer: (
+        <AddAddress
+          listed={listed}
+          onAdd={(address) => setDraft((d) => setAddress(d, data.addresses, address, true))}
+        />
+      ),
     },
   ];
 
@@ -483,6 +534,17 @@ export function AccessView({
       <span className="visually-hidden" role="status">
         {noMatch}
       </span>
+      {questions > 0 && (
+        <Callout tone="warning" announce="soon">
+          {t('taproot_access.questions', {
+            defaultValue_one:
+              '1 of your changes waits for you, because the device changed on the server after you made it. Decide in its row. Saving leaves it out until then.',
+            defaultValue_other:
+              '{{count}} of your changes wait for you, because the devices changed on the server after you made them. Decide in their rows. Saving leaves them out until then.',
+            count: questions,
+          })}
+        </Callout>
+      )}
       <Section aria-label={t('taproot_access.title')}>
         <DataTable
           label={t('taproot_access.title')}
@@ -803,9 +865,7 @@ function DeviceCell({ row, setDraft }: { row: DeviceRow; setDraft: SetDraft }) {
       tailscaleName={device.name}
       title={title}
       badges={badges}
-      onRename={(next) =>
-        setDraft((d) => d && { ...d, labels: { ...d.labels, [device.id]: next } })
-      }
+      onRename={(next) => setDraft((d) => setLabel(d, device, next))}
     />
   );
 }
@@ -831,16 +891,123 @@ function DeviceSwitch({
       checked={permissions[permission]}
       label={t(`taproot_access.${permission}_label`, { name })}
       lockedReason={lock ? t(`taproot_access.${LOCK_NOTES[lock]}`) : undefined}
-      onChange={(value) =>
-        setDraft(
-          (d) =>
-            d && {
-              ...d,
-              devices: { ...d.devices, [device.id]: { ...permissions, [permission]: value } },
-            }
-        )
-      }
+      onChange={(value) => setDraft((d) => setPermission(d, device, permission, value))}
     />
+  );
+}
+
+/** An edit that is not sent, because the device changed on the server after it was made. */
+function DeviceQuestion({
+  row,
+  field,
+  setDraft,
+}: {
+  row: DeviceRow;
+  field: EditField;
+  setDraft: SetDraft;
+}) {
+  const { t } = useTranslation();
+  const { mask } = useEmailMask();
+  const { device, edits } = row;
+  const name = mask(nameText(deviceName({ ...device, label: row.label }), t));
+  const answer = (apply: boolean) => () => setDraft((d) => decide(d, device, field, apply));
+  if (field === 'label') {
+    const mine = mask(edits.label?.to || device.name || device.id);
+    const now = mask(device.label || device.name || device.id);
+    return (
+      <Question
+        text={t('taproot_access.label_changed', {
+          defaultValue: 'Somebody else renamed it to “{{now}}” after you typed “{{mine}}”.',
+          now,
+          mine,
+        })}
+        yes={t('taproot_access.label_apply', { defaultValue: 'Rename to “{{mine}}”', mine })}
+        no={t('taproot_access.label_drop', { defaultValue: 'Keep “{{now}}”', now })}
+        name={name}
+        onYes={answer(true)}
+        onNo={answer(false)}
+      />
+    );
+  }
+  const permission = t(`taproot_access.${field}`);
+  const other = field === 'proxy' ? 'admin' : 'proxy';
+  const values = { permission, other: t(`taproot_access.${other}`) };
+  const text =
+    edits[field]?.asks === 'unclear'
+      ? t('taproot_access.grant_unsure', {
+          defaultValue: 'The last save had no clear answer. {{permission}} is off now.',
+          ...values,
+        })
+      : t(device[other] ? 'taproot_access.other_turned_on' : 'taproot_access.other_turned_off', {
+          defaultValue: device[other]
+            ? 'Somebody else turned on {{other}} after you turned on {{permission}}. {{permission}} is still off.'
+            : 'Somebody else turned off {{other}} after you turned on {{permission}}. {{permission}} is still off.',
+          ...values,
+        });
+  return (
+    <Question
+      text={text}
+      yes={t('taproot_access.grant_apply', {
+        defaultValue: 'Turn on {{permission}}',
+        ...values,
+      })}
+      no={t('taproot_access.grant_drop', { defaultValue: 'Leave it off' })}
+      name={name}
+      onYes={answer(true)}
+      onNo={answer(false)}
+    />
+  );
+}
+
+function AddressQuestion({
+  address,
+  toggle,
+}: {
+  address: AddressGrant;
+  toggle: (address: AddressGrant, on: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Question
+      text={t('taproot_access.address_unsure', {
+        defaultValue:
+          'Something changed while this address was being saved. It is not on the list now.',
+      })}
+      yes={t('taproot_access.address_apply', { defaultValue: 'Add it again' })}
+      no={t('taproot_access.address_drop', { defaultValue: 'Leave it out' })}
+      name={address.cidr}
+      onYes={() => toggle(address, true)}
+      onNo={() => toggle(address, false)}
+    />
+  );
+}
+
+function Question({
+  text,
+  yes,
+  no,
+  name,
+  onYes,
+  onNo,
+}: {
+  text: string;
+  yes: string;
+  no: string;
+  /** Tells the buttons of different rows apart. */
+  name: string;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  return (
+    <span className={styles.question}>
+      <span className={styles.questionText}>{text}</span>
+      <Button size="sm" aria-label={`${yes}: ${name}`} onClick={onYes}>
+        {yes}
+      </Button>
+      <Button size="sm" variant="ghost" aria-label={`${no}: ${name}`} onClick={onNo}>
+        {no}
+      </Button>
+    </span>
   );
 }
 
@@ -880,17 +1047,7 @@ function ForgetButton({
       aria-label={t(forgetting ? 'taproot_access.keep_label' : 'taproot_access.forget_label', {
         name,
       })}
-      onClick={() =>
-        setDraft(
-          (d) =>
-            d && {
-              ...d,
-              forget: forgetting
-                ? d.forget.filter((id) => id !== device.id)
-                : [...d.forget, device.id],
-            }
-        )
-      }
+      onClick={() => setDraft((d) => setForget(d, device.id, !forgetting))}
     >
       {t(forgetting ? 'taproot_access.keep' : 'taproot_access.forget')}
     </Button>
@@ -902,15 +1059,7 @@ function useAccessColumns(setDraft: SetDraft, saved: AddressGrant[]): TableColum
   const { mask } = useEmailMask();
   return useMemo(() => {
     const toggle = (address: AddressGrant, on: boolean) =>
-      setDraft(
-        (d) =>
-          d && {
-            ...d,
-            addresses: on
-              ? enableAddress(saved, d.addresses, address)
-              : d.addresses.filter((a) => addressKey(a) !== addressKey(address)),
-          }
-      );
+      setDraft((d) => setAddress(d, saved, address, on));
     /** Why a switch is locked, in full. Beside the switch there is room for a word. */
     const reasons = (row: AccessRow): string => {
       if (row.kind !== 'device') return '';
@@ -931,9 +1080,7 @@ function useAccessColumns(setDraft: SetDraft, saved: AddressGrant[]): TableColum
             return (
               <span className={styles.name}>
                 {mask(row.device.label || row.device.name || row.device.id)}
-                <span className={styles.note}>
-                  {row.forgetting ? t('taproot_access.will_forget') : row.since}
-                </span>
+                <span className={styles.note}>{row.note}</span>
                 <ForgetButton device={row.device} forgetting={row.forgetting} setDraft={setDraft} />
               </span>
             );
@@ -947,7 +1094,18 @@ function useAccessColumns(setDraft: SetDraft, saved: AddressGrant[]): TableColum
         },
         under: (row) => {
           const why = reasons(row);
-          return why ? why : null;
+          if (row.kind === 'address' && row.asks) {
+            return <AddressQuestion address={row.address} toggle={toggle} />;
+          }
+          if (row.kind !== 'device' || row.questions.length === 0) return why || null;
+          return (
+            <>
+              {why}
+              {row.questions.map((field) => (
+                <DeviceQuestion key={field} row={row} field={field} setDraft={setDraft} />
+              ))}
+            </>
+          );
         },
       },
       {
@@ -1129,13 +1287,11 @@ function NameEditor({
 
 /** The last line of the addresses: a button that becomes a form for one more. */
 function AddAddress({
-  saved,
-  draft,
-  setDraft,
+  listed,
+  onAdd,
 }: {
-  saved: AddressGrant[];
-  draft: AccessDraft;
-  setDraft: SetDraft;
+  listed: DraftAddress[];
+  onAdd: (address: AddressGrant) => void;
 }) {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
@@ -1151,12 +1307,12 @@ function AddAddress({
   const add = (event: FormEvent) => {
     event.preventDefault();
     if (!cidr.trim()) return;
-    const result = newAddress(cidr, note, draft, saved);
+    const result = newAddress(cidr, note, listed);
     if (!result.ok) {
       setError(t(`taproot_access.errors.${result.error}`, { detail: result.detail ?? '' }));
       return;
     }
-    setDraft((d) => d && { ...d, addresses: [...d.addresses, result.update] });
+    onAdd(result.update);
     setCidr('');
     setNote('');
     setError('');
