@@ -133,7 +133,9 @@ const stubClient = (client: typeof apiClient) => [
 const stubAll = () => [
   ...stubClient(apiClient),
   ...stubClient(Object.getPrototypeOf(apiClient) as typeof apiClient),
-  spyOn(taprootApi, 'accounts').mockImplementation(async () => ({ accounts: server.quota }) as never),
+  spyOn(taprootApi, 'accounts').mockImplementation(
+    async () => ({ accounts: server.quota }) as never
+  ),
   spyOn(taprootApi, 'quotaCurrent').mockImplementation(
     async () => ({ accounts: server.windows }) as never
   ),
