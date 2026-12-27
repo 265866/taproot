@@ -31,6 +31,8 @@ const PERMISSIVE = new Set(
     'ISC',
     'MIT',
     'MIT-0',
+    // For fonts. They stay under it, which a program that ships them is not touched by.
+    'OFL-1.1',
     'Python-2.0',
     'Unicode-3.0',
     'Unicode-DFS-2016',

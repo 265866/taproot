@@ -7,6 +7,7 @@ describe('copyleft', () => {
     expect(copyleft('(MIT OR Apache-2.0) AND Unicode-3.0')).toBe('none');
     expect(copyleft('Zlib OR Apache-2.0 OR MIT')).toBe('none');
     expect(copyleft('0BSD OR mit')).toBe('none');
+    expect(copyleft('MIT AND ISC AND OFL-1.1')).toBe('none');
   });
 
   test('the LGPL v3 is handled in every spelling', () => {
