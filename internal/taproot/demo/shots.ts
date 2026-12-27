@@ -57,14 +57,14 @@ export function shotsFor(scenario: Scenario, detailRequestId?: string): Shot[] {
           name: 'usage-devices',
           route: '/usage?tab=devices&range=30d',
           // A taller desktop viewport fits the cache TTL check and the devices table below it.
-          height: 1400,
+          height: 1060,
         },
         { name: 'usage-sessions', route: '/usage?tab=sessions&range=7d' },
         { name: 'request-logs', route: '/request-logs' },
         { name: 'request-log-detail', route: `/request-logs?requestId=${encodeURIComponent(detailRequestId)}` },
         { name: 'routing', route: '/routing' },
         { name: 'backups', route: '/backups' },
-        { name: 'access', route: '/access', height: 1480 },
+        { name: 'access', route: '/access', height: 1060 },
         { name: 'settings', route: '/settings' },
         { name: 'accounts-light', route: '/accounts', theme: 'white' },
       ];
