@@ -34,13 +34,12 @@ import {
   TaprootApiError,
   taprootApi,
   type Backup,
-  type RestoreResult,
   type TaprootSettings,
 } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
 import { createLoadSequence } from '@/utils/loadSequence';
-import { useBackupRuns, type RestoreRun } from './backupRuns';
+import { useBackupRuns, type RestoreDone, type RestoreRun } from './backupRuns';
 import {
   RESTART_PROBE_MS,
   confirmationMatches,
@@ -52,7 +51,6 @@ import {
   stepRestartWatch,
   summarizeBackups,
   type RestartProbe,
-  type RestartWatch,
 } from './model/backups';
 import { formatCreatedAt, serverZoneLabel } from './model/schedule';
 import { NextBackup } from './NextBackup';
@@ -63,8 +61,13 @@ export const drawsFrame = true;
 
 const backupKey = (backup: Backup) => backup.id;
 
-const stepWatch = (probe: RestartProbe) =>
-  useBackupRuns.setState(({ watch }) => ({ watch: watch && stepRestartWatch(watch, probe) }));
+/** Counts a probe for the restore it was sent for, and for no later one. */
+const stepWatch = ({ result }: RestoreDone, probe: RestartProbe) =>
+  useBackupRuns.setState(({ done }) =>
+    done?.watch && done.result === result
+      ? { done: { ...done, watch: stepRestartWatch(done.watch, probe) } }
+      : {}
+  );
 
 const askRestore = (backup: Backup) =>
   useBackupRuns.setState(({ restore }) =>
@@ -83,7 +86,7 @@ export function TaprootBackupsPage() {
   const [backups, setBackups] = useState<Backup[] | null>(null);
   const [error, setError] = useState('');
   const [settings, setSettings] = useState<TaprootSettings | null>(null);
-  const { creating, restore, restored, watch, ended } = useBackupRuns();
+  const { creating, restore, done, ended } = useBackupRuns();
   const [loads] = useState(createLoadSequence);
 
   const load = useCallback(async () => {
@@ -112,19 +115,19 @@ export function TaprootBackupsPage() {
 
   // After a restore that restarts the server, probe until it answers again.
   useEffect(() => {
-    if (!watch || isRestartWatchFinished(watch)) return;
+    if (!done?.watch || isRestartWatchFinished(done.watch)) return;
     const timer = window.setTimeout(() => {
       taprootApi
         .backups()
         .then(() => {
-          stepWatch('ok');
+          stepWatch(done, 'ok');
           // The restore may have replaced taproot.yaml and with it the schedule.
           void load();
         })
-        .catch((err: unknown) => stepWatch(restartProbeFailure(err)));
+        .catch((err: unknown) => stepWatch(done, restartProbeFailure(err)));
     }, RESTART_PROBE_MS);
     return () => window.clearTimeout(timer);
-  }, [watch, load]);
+  }, [done, load]);
 
   const create = async () => {
     if (useBackupRuns.getState().creating) return;
@@ -289,12 +292,8 @@ export function TaprootBackupsPage() {
         />
       </StatTiles>
 
-      {restored && (
-        <RestoreBanner
-          result={restored}
-          watch={watch}
-          onDismiss={() => useBackupRuns.setState({ restored: null })}
-        />
+      {done && (
+        <RestoreBanner run={done} onDismiss={() => useBackupRuns.setState({ done: null })} />
       )}
       {error && (
         <Callout tone="danger">
@@ -358,20 +357,22 @@ function RestoreDialog({
     useBackupRuns.setState({ restore: { backup, busy: true, refusal: null } });
     onStart();
     try {
-      const restored = await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked });
-      if (restored?.restored !== true) throw new UnclearAnswer(t);
+      const result = await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked });
+      if (result?.restored !== true) throw new UnclearAnswer(t);
+      const restarts = result.restart === 'scheduled';
       useBackupRuns.setState(({ ended }) => ({
         restore: null,
-        restored,
+        done: { backup, result, watch: restarts ? startRestartWatch() : null },
         // The list is read again once the server is back.
-        ...(restored.restart === 'scheduled'
-          ? { watch: startRestartWatch() }
-          : { watch: null, ended: ended + 1 }),
+        ended: restarts ? ended : ended + 1,
       }));
     } catch (err: unknown) {
       // A restore can fail after it saved the pre-restore backup, so the list may have changed.
-      useBackupRuns.setState(({ ended }) => ({
-        restore: { backup, busy: false, refusal: restoreRefusal(err) },
+      const refusal = restoreRefusal(err);
+      useBackupRuns.setState(({ done, ended }) => ({
+        restore: { backup, busy: false, refusal },
+        // An earlier success is not what happened last, unless its restart is why this was refused.
+        done: refusal.kind === 'restart_pending' ? done : null,
         ended: ended + 1,
       }));
     }
@@ -447,12 +448,10 @@ function RestoreDialog({
 }
 
 function RestoreBanner({
-  result,
-  watch,
+  run: { backup, result, watch },
   onDismiss,
 }: {
-  result: RestoreResult;
-  watch: RestartWatch | null;
+  run: RestoreDone;
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
@@ -475,6 +474,13 @@ function RestoreBanner({
       title={t('taproot_backups.restored')}
       onDismiss={onDismiss}
     >
+      <p>
+        {t('taproot_backups.restored_from', {
+          defaultValue: 'From the backup of {{when}}:',
+          when: formatCreatedAt(backup.createdAt),
+        })}{' '}
+        <CodeText>{backup.id}</CodeText>
+      </p>
       <p>{mask(result.message)}</p>
       <p>
         {t('taproot_backups.pre_restore_saved')} <CodeText>{result.preRestoreBackupId}</CodeText>

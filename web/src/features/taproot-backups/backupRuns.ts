@@ -9,11 +9,18 @@ export interface RestoreRun {
   refusal: RestoreRefusal | null;
 }
 
+/** The last restore that succeeded. */
+export interface RestoreDone {
+  backup: Backup;
+  result: RestoreResult;
+  /** Waits for the server when this restore restarts it. */
+  watch: RestartWatch | null;
+}
+
 interface BackupRuns {
   creating: boolean;
   restore: RestoreRun | null;
-  restored: RestoreResult | null;
-  watch: RestartWatch | null;
+  done: RestoreDone | null;
   /** Counts the writes that ended, each of which may have changed the list. */
   ended: number;
 }
@@ -25,7 +32,6 @@ interface BackupRuns {
 export const useBackupRuns = create<BackupRuns>(() => ({
   creating: false,
   restore: null,
-  restored: null,
-  watch: null,
+  done: null,
   ended: 0,
 }));

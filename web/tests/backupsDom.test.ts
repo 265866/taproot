@@ -13,7 +13,9 @@ const { useBackupRuns } = await import('@/features/taproot-backups/backupRuns');
 const { withApp } = await import('./helpers/withApp');
 
 const ID = '20260115T183000Z-manual';
+const OTHER = '20260114T183000Z-manual';
 const backup = { id: ID, createdAt: '2026-01-15T18:30:00Z', bytes: 9, reason: 'manual', files: 2 };
+const other = { ...backup, id: OTHER, createdAt: '2026-01-14T18:30:00Z' };
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const cleanups: Array<() => void> = [];
 const idle = useBackupRuns.getState();
@@ -41,7 +43,7 @@ function held(name: 'createBackup' | 'restoreBackup') {
 
 async function mount() {
   const spies = [
-    spyOn(taprootApi, 'backups').mockResolvedValue({ backups: [backup] } as never),
+    spyOn(taprootApi, 'backups').mockResolvedValue({ backups: [backup, other] } as never),
     spyOn(taprootApi, 'settings').mockRejectedValue(new Error('not read')),
   ];
   const container = document.createElement('div');
@@ -64,11 +66,11 @@ const byName = (name: string) =>
     (button) => (button.getAttribute('aria-label') ?? button.textContent) === name
   );
 const press = (button: HTMLButtonElement) => act(async () => button.click());
-const askAndType = async () => {
-  await press(byName(`Restore backup ${ID}`)[0]);
+const askAndType = async (id = ID) => {
+  await press(byName(`Restore backup ${id}`)[0]);
   const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, ID);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, id);
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
 };
@@ -121,4 +123,62 @@ test('leaving the page closes a question that was not answered', async () => {
   first.leave();
   await mount();
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+const done = (restart: 'manual' | 'scheduled') => ({
+  restored: true,
+  preRestoreBackupId: '20260115T190000Z-pre-restore',
+  restart,
+  message: 'Restored.',
+});
+const status = () =>
+  [...document.querySelectorAll('.pg-callout')]
+    .map((callout) => callout.textContent)
+    .find((text) => text?.includes('Backup restored')) ?? null;
+
+test('a restore names its backup, and one that fails later leaves no older success', async () => {
+  const { waiting } = held('restoreBackup');
+  const first = await mount();
+  await askAndType();
+  await press(byName('Restore')[0]);
+  await act(async () => waiting[0].resolve(done('manual')));
+  expect(status()).toContain(ID);
+  first.leave();
+  await mount();
+  expect(status()).toContain(ID);
+  await askAndType(OTHER);
+  await press(byName('Restore')[0]);
+  await act(async () => waiting[1].reject(new Error('database is locked')));
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain(OTHER);
+  await press(byName('Cancel')[0]);
+  expect(status()).toBeNull();
+});
+
+test('a later restore takes the place of an earlier one, and its probes are its own', async () => {
+  const { waiting } = held('restoreBackup');
+  await mount();
+  const probes: Array<() => void> = [];
+  const timers = spyOn(window, 'setTimeout').mockImplementation(((run: () => void) => {
+    probes.push(run);
+    return 0;
+  }) as never);
+  cleanups.unshift(() => timers.mockRestore());
+  const answers: Array<(value: unknown) => void> = [];
+  await askAndType();
+  await press(byName('Restore')[0]);
+  await act(async () => waiting[0].resolve(done('scheduled')));
+  spyOn(taprootApi, 'backups').mockImplementation(
+    () => new Promise((resolve) => answers.push(resolve as never)) as never
+  );
+  // The first restore's server is asked, and answers only after a second restore.
+  for (const probe of probes.splice(0)) probe();
+  const asked = answers.splice(0);
+  expect(asked.length).toBeGreaterThan(0);
+  await askAndType(OTHER);
+  await press(byName('Restore')[0]);
+  await act(async () => waiting[1].resolve(done('scheduled')));
+  expect(status()).toContain(OTHER);
+  expect(status()).not.toContain(ID);
+  await act(async () => asked.forEach((answer) => answer({ backups: [backup, other] })));
+  expect(useBackupRuns.getState().done?.watch?.probes).toBe(0);
 });
