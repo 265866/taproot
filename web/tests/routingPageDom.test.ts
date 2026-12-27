@@ -12,7 +12,7 @@ const { apiClient } = await import('@/services/api/client');
 const { RoutingPage } = await import('@/features/routing/RoutingPage');
 const { memberDomId } = await import('@/features/routing/format');
 const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
-const { useAuthStore, useConfigStore } = await import('@/stores');
+const { useAuthStore, useConfigStore, usePrivacyStore } = await import('@/stores');
 const { createApp } = await import('./helpers/withAppRouter');
 
 type File = { name: string; type: string; email: string; priority: number; weight?: number };
@@ -205,6 +205,19 @@ describe('a board that is read again', () => {
     expect(order()).toEqual(['one', 'two', 'three']);
     expect(unsaved()).toBeUndefined();
   });
+});
+
+test('the announcement of a move masks its name whenever emails are hidden', async () => {
+  usePrivacyStore.setState({ showEmails: true });
+  cleanups.push(() => usePrivacyStore.setState({ showEmails: false }));
+  await open();
+  await step('one.json', 'ArrowDown');
+  const announced = () =>
+    [...document.querySelectorAll('[role="status"]')].map((item) => item.textContent).join();
+  expect(announced()).toContain('Moved one@example.com to');
+  await act(async () => usePrivacyStore.setState({ showEmails: false }));
+  expect(announced()).toContain('Moved ');
+  expect(announced()).not.toContain('one@example.com');
 });
 
 describe('Refresh All', () => {

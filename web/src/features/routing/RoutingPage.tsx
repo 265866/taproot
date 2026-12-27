@@ -98,7 +98,12 @@ export function RoutingPage() {
   const [saving, setSaving] = useState(false);
   const [weightEdit, setWeightEdit] = useState<{ key: string; session: number } | null>(null);
   const [weightOpen, setWeightOpen] = useState(false);
-  const [moveAnnouncement, setMoveAnnouncement] = useState('');
+  // What moved, not the sentence about it: the name is masked whenever it is drawn.
+  const [lastMove, setLastMove] = useState<{
+    name: string;
+    tierIndex: number;
+    priority: number;
+  } | null>(null);
   const requestRef = useRef(0);
   const catalogRef = useRef<RoutingModelCatalog>(EMPTY_CATALOG);
   // What a board that arrives now has to be merged with: the page stays editable while it loads.
@@ -274,13 +279,11 @@ export function RoutingPage() {
         const nextPriorities = applyTiers(tiers);
         const index = tiers.findIndex((tier) => tier.memberKeys.includes(key));
         if (nextPriorities && index >= 0) {
-          setMoveAnnouncement(
-            t('routing.moved_announcement', {
-              name: mask(members.get(key)?.name ?? ''),
-              tier: index === 0 ? t('routing.tier_primary') : t('routing.tier_backup', { index }),
-              priority: nextPriorities[key],
-            })
-          );
+          setLastMove({
+            name: members.get(key)?.name ?? '',
+            tierIndex: index,
+            priority: nextPriorities[key],
+          });
         }
       }
       // Keep keyboard focus on the moved card after it re-renders in its new tier.
@@ -291,7 +294,7 @@ export function RoutingPage() {
         card?.focus();
       });
     },
-    [draft, applyTiers, mask, members, t]
+    [draft, applyTiers, members]
   );
 
   const handleEditWeights = useCallback((key: string) => {
@@ -414,6 +417,16 @@ export function RoutingPage() {
     );
   };
 
+  const moveAnnouncement = lastMove
+    ? t('routing.moved_announcement', {
+        name: mask(lastMove.name),
+        tier:
+          lastMove.tierIndex === 0
+            ? t('routing.tier_primary')
+            : t('routing.tier_backup', { index: lastMove.tierIndex }),
+        priority: lastMove.priority,
+      })
+    : '';
   const editingMember = weightEdit ? (members.get(weightEdit.key) ?? null) : null;
 
   return (

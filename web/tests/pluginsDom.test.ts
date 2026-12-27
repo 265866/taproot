@@ -1,8 +1,11 @@
-/** Drives the Plugins page's delete question in a DOM (happy-dom). */
+/** Drives the Plugins page's delete question and a plugin's own page in a DOM (happy-dom). */
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
-GlobalRegistrator.register({ url: 'http://localhost/' });
+GlobalRegistrator.register({
+  url: 'http://localhost/',
+  settings: { disableIframePageLoading: true },
+});
 
 const { act, createElement } = await import('react');
 const { createRoot } = await import('react-dom/client');
@@ -11,8 +14,10 @@ await import('@/i18n');
 const { apiClient } = await import('@/services/api/client');
 const { AppNotices } = await import('@/components/layout/AppNotices');
 const { PluginsPage } = await import('@/features/plugins/PluginsPage');
-const { useAuthStore, useNotificationStore } = await import('@/stores');
+const { PluginResourcePage } = await import('@/features/plugins/PluginResourcePage');
+const { useAuthStore, useNotificationStore, usePrivacyStore } = await import('@/stores');
 const { withApp } = await import('./helpers/withApp');
+const { createApp } = await import('./helpers/withAppRouter');
 
 const plugin = (name = 'Keep Warm', version = '1.2.0') => ({
   id: 'keep-warm',
@@ -178,4 +183,32 @@ test('a withdrawn, a replaced and an answered question each settle their caller 
   expect(question()!.textContent).toContain('fifth');
   await press(question()!, 'Cancel');
   expect(said.slice(4)).toEqual(['fifth: no']);
+});
+
+test("a plugin's own page masks its name for the frame, and keeps the frame's address", async () => {
+  const path = '/plugins/keep-warm/ui?for=owner@example.com';
+  apiClient.get = (async () => ({
+    plugins_enabled: true,
+    plugins: [{ ...plugin(), menus: [{ path, menu: 'Keep Warm for owner@example.com' }] }],
+  })) as never;
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  cleanups.push(() => {
+    act(() => root.unmount());
+    container.remove();
+    usePrivacyStore.setState({ showEmails: false });
+  });
+  const { element } = createApp(
+    { '/plugin-pages/:pluginId/:menuIndex': createElement(PluginResourcePage) },
+    ['/plugin-pages/keep-warm/0']
+  );
+  await act(async () => root.render(element));
+  await settle();
+  const frame = () => container.querySelector('iframe')!;
+  expect(frame().title).toContain('Keep Warm for ');
+  expect(frame().title).not.toContain('owner@example.com');
+  expect(frame().getAttribute('src')).toBe(`http://localhost${path}`);
+  await act(async () => usePrivacyStore.setState({ showEmails: true }));
+  expect(frame().title).toBe('Keep Warm for owner@example.com');
 });
