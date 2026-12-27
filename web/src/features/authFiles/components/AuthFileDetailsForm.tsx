@@ -16,6 +16,7 @@ import { MAX_CREDENTIAL_WEIGHT } from '@/utils/credentialWeight';
 import { AuthFileExcludedModelsField } from './AuthFileExcludedModelsField';
 import { AuthFilePolicyFields } from './AuthFilePolicyFields';
 import { TextArea } from './TextArea';
+import { errorWithHint } from './fieldError';
 import { readCredentialPolicy } from '../credentialPolicy';
 import { maskCredentialSecrets } from '../secretMask';
 import styles from './AuthFileDetailsForm.module.scss';
@@ -116,6 +117,21 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
       />
     </FormField>
   );
+  const weightHint = (
+    <Trans
+      i18nKey="auth_files.weight_hint"
+      components={{
+        settingsLink: (
+          <Link
+            className={styles.settingsLink}
+            to="/config?field=routingStrategy"
+            onClick={handleSettingsLinkClick}
+          />
+        ),
+      }}
+    />
+  );
+  const headersHint = hiddenHint(editor.headersText, t('auth_files.headers_hint'));
   const switchField = (field: 'disableCooling' | 'websockets' | 'usingApi', name: string) => (
     <Switch
       label={t(`auth_files.${name}_label`)}
@@ -173,21 +189,8 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
               </FormField>
               <FormField
                 label={t('auth_files.weight_label')}
-                hint={
-                  <Trans
-                    i18nKey="auth_files.weight_hint"
-                    components={{
-                      settingsLink: (
-                        <Link
-                          className={styles.settingsLink}
-                          to="/config?field=routingStrategy"
-                          onClick={handleSettingsLinkClick}
-                        />
-                      ),
-                    }}
-                  />
-                }
-                error={editor.weightError ?? undefined}
+                hint={weightHint}
+                error={errorWithHint(editor.weightError, weightHint)}
               >
                 <TextField
                   type="number"
@@ -212,8 +215,8 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
               />
               <FormField
                 label={t('auth_files.headers_label')}
-                hint={hiddenHint(editor.headersText, t('auth_files.headers_hint'))}
-                error={editor.headersError ? mask(editor.headersError) : undefined}
+                hint={headersHint}
+                error={errorWithHint(editor.headersError && mask(editor.headersError), headersHint)}
               >
                 <TextArea
                   mono

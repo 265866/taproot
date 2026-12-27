@@ -50,6 +50,12 @@
   overflow-wrap: anywhere;
 }
 
+.keptHint {
+  display: block;
+  margin-top: 2px;
+  color: var(--pg-text-muted);
+}
+
 .settingsLink {
   color: var(--pg-text);
   font-weight: 500;
