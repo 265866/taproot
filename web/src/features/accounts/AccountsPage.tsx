@@ -563,6 +563,7 @@ export function AccountsPage() {
                 ? (row, file) =>
                     file && !isRuntimeOnlyAuthFile(file) ? (
                       <SelectionCheckbox
+                        className={styles.select}
                         checked={selectedFiles.has(file.name)}
                         onChange={() => toggleSelect(file.name)}
                         ariaLabel={t('accounts.select', { name: accountName(row, showEmails) })}

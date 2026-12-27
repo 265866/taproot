@@ -19,6 +19,14 @@
   gap: 16px;
 }
 
+/* A finger's 44px around the small box, without moving what stands beside it. */
+@media (pointer: coarse) {
+  .select {
+    margin: -11px;
+    padding: 11px;
+  }
+}
+
 .emptyActions {
   display: flex;
   flex-wrap: wrap;
