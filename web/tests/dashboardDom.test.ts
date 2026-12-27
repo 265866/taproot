@@ -11,8 +11,13 @@ const { act, createElement, useEffect } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { clearToasts } = await import('pergola');
 const { default: i18n } = await import('@/i18n');
-const { normalizeAttention, normalizeClientRequests, normalizePools, normalizeRequestSummary } =
-  await import('@/services/api/taprootStatus');
+const {
+  normalizeAttention,
+  normalizeClientRequests,
+  normalizePools,
+  normalizeRequestSummary,
+  normalizeStatus,
+} = await import('@/services/api/taprootStatus');
 const { taprootApi } = await import('@/services/api/taproot');
 const { windowRange } = await import('@/features/dashboard/model/window');
 const { RecentFailures } = await import('@/features/dashboard/components/Lists');
@@ -533,6 +538,79 @@ test('after a fix, only a Dashboard that is on screen reads its data again', asy
   } finally {
     taprootApi.attention = realAttention;
     useAuthStore.setState({ connectionStatus: 'disconnected' });
+    act(() => useAttentionFeedStore.setState({ data: null, error: null }));
+  }
+});
+
+test('an answer that arrives after a newer one changes nothing, whether it is good or an error', async () => {
+  /** Each load waits until it is told what the server says. */
+  const loads: { answer: (headline: string) => void; fail: () => void }[] = [];
+  let current: Promise<string>;
+  const at = new Date(NOW).toISOString();
+  const api = {
+    // The first read of a load, which the others wait with.
+    status: async () => {
+      current = new Promise((answer, reject) =>
+        loads.push({ answer, fail: () => reject(new Error('database is locked')) })
+      );
+      return normalizeStatus({ state: 'normal', headline: await current, at });
+    },
+    pools: async () => {
+      await current;
+      return normalizePools({ pools: [{ provider: 'claude', totalAccounts: 1 }], at });
+    },
+    requestsSummary: async () => {
+      await current;
+      return normalizeRequestSummary({ totals: { requests: 1 }, buckets: [{ t: at }] });
+    },
+    requestsRecent: async () => {
+      await current;
+      return normalizeClientRequests({ requests: [{ ts: at }] });
+    },
+    usageEvents: async () => ({ events: [], nextCursor: null }),
+    accessDevices: async () => ({ devices: [] }),
+  } as never;
+  function Page() {
+    const { reads, attention, timeWindow, setWindow, load } = useDashboardData(api);
+    return createElement(DashboardView, {
+      timeWindow,
+      setWindow,
+      reads,
+      attention,
+      loggingToFile: true,
+      railBeside: true,
+      baseUrl: 'http://server',
+      hint: null,
+      onRetry: () => void load(),
+      onChanged: () => {},
+    });
+  }
+  useAuthStore.setState({ connectionStatus: 'connected' });
+  const page = mount();
+  const choose = (timeWindow: string) =>
+    click(
+      [...page.container.querySelectorAll('[role="radio"]')].find((el) =>
+        el.textContent!.startsWith(timeWindow)
+      )!
+    );
+  try {
+    page.render(createElement(Page));
+    for (const late of ['answer', 'fail'] as const) {
+      if (late === 'fail') await choose('24h');
+      const older = loads.at(-1)!;
+      await choose('7d');
+      const newer = loads.at(-1)!;
+      expect(newer).not.toBe(older);
+      await act(async () => newer.answer(`Newer than the ${late}`));
+      expect(page.container.textContent).toContain(`Newer than the ${late}`);
+      const before = page.container.innerHTML;
+      await act(async () => (late === 'answer' ? older.answer('Long ago') : older.fail()));
+      expect(page.container.innerHTML === before).toBe(true);
+    }
+  } finally {
+    page.unmount();
+    useAuthStore.setState({ connectionStatus: 'disconnected' });
+    localStorage.clear();
     act(() => useAttentionFeedStore.setState({ data: null, error: null }));
   }
 });
