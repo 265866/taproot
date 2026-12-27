@@ -1,5 +1,5 @@
 /** Drives the Plugins page's delete question and a plugin's own page in a DOM (happy-dom). */
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { leaveDom } from './helpers/leaveDom';
 
@@ -32,10 +32,12 @@ const plugin = (name = 'Keep Warm', version = '1.2.0') => ({
 });
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-const real = { get: apiClient.get, delete: apiClient.delete };
+const real = { get: apiClient.get, put: apiClient.put, delete: apiClient.delete };
 const cleanups: Array<() => void> = [];
 let plugins: ReturnType<typeof plugin>[];
 let sent: string[];
+/** The settings that the server keeps for the plugin. */
+let config: Record<string, unknown>;
 
 beforeAll(() => {
   actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
@@ -44,10 +46,11 @@ beforeAll(() => {
 beforeEach(() => {
   plugins = [plugin()];
   sent = [];
-  apiClient.get = (async () => ({
-    plugins_enabled: true,
-    plugins: structuredClone(plugins),
-  })) as never;
+  config = { enabled: true, greeting: 'old', api_token: 'old-token' };
+  apiClient.get = (async (url: string) =>
+    url.startsWith('/config/')
+      ? structuredClone(config)
+      : { plugins_enabled: true, plugins: structuredClone(plugins) }) as never;
   apiClient.delete = (async (url: string) => {
     sent.push(url);
     plugins = [];
@@ -107,6 +110,137 @@ test('deletes the plugin that was named', async () => {
   expect(sent).toEqual(['/plugins/keep-warm']);
   expect(question()?.textContent).toBeUndefined();
   expect(document.body.textContent).toContain('Plugin deleted');
+});
+
+const toggle = async (page: { container: HTMLElement }) => {
+  await act(async () => page.container.querySelector<HTMLElement>('[role="switch"]')!.click());
+  await settle();
+};
+
+describe('the switch of a plugin', () => {
+  /** Answers with `answer` after doing what it was asked, or not. */
+  const serve = (isDone: boolean, answer: () => unknown) => {
+    apiClient.put = (async (url: string, enabled: boolean) => {
+      sent.push(`${url} ${enabled}`);
+      if (isDone) plugins = plugins.map((p) => ({ ...p, enabled, effective_enabled: enabled }));
+      return answer();
+    }) as never;
+  };
+
+  test('sends nothing when another plugin has taken its ID, and shows that one', async () => {
+    serve(true, () => ({ status: 'ok' }));
+    const page = await open();
+    plugins = [plugin('Watch Dog')];
+    await toggle(page);
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('Keep Warm changed or was removed');
+    expect(page.container.textContent).toContain('Watch Dog');
+    await toggle(page);
+    expect(sent).toEqual(['/config/plugins/configs/keep-warm/enabled false']);
+  });
+
+  test('sends nothing when its page is left first', async () => {
+    serve(true, () => ({ status: 'ok' }));
+    const page = await open();
+    const get = apiClient.get;
+    const read = Promise.withResolvers<void>();
+    apiClient.get = (async (url: string) => {
+      await read.promise;
+      return get(url);
+    }) as never;
+    await toggle(page);
+    await page.leave();
+    await act(async () => read.resolve());
+    await settle();
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('nothing was sent, because you left the page');
+  });
+
+  test.each([
+    ['an empty answer', () => ({})],
+    ['a lost answer', () => Promise.reject(new TypeError('Network Error'))],
+  ])('with %s, says what the list says', async (_, answer) => {
+    serve(false, answer);
+    const page = await open();
+    await toggle(page);
+    expect(document.body.textContent).toContain('did not confirm it');
+    expect(document.body.textContent).not.toContain('Network Error');
+    act(() => clearToasts());
+    serve(true, answer);
+    await toggle(page);
+    expect(document.body.textContent).toContain('Plugin status updated');
+  });
+});
+
+describe('the settings of a plugin', () => {
+  const fields = [
+    { name: 'greeting', type: 'string' },
+    { name: 'api_token', type: 'string' },
+    { name: 'other', type: 'string' },
+  ];
+  const dialog = () => document.querySelector('[role="dialog"]')!;
+  const fill = async (label: string, value: string) => {
+    const id = [...dialog().querySelectorAll('label')]
+      .find((el) => el.textContent!.startsWith(label))!
+      .getAttribute('for')!;
+    const field = document.getElementById(id) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  const edit = async () => {
+    plugins = [{ ...plugin(), config_fields: fields } as never];
+    apiClient.put = (async (url: string, next: Record<string, unknown>) => {
+      sent.push(url);
+      config = next;
+      return { status: 'ok' };
+    }) as never;
+    const page = await open();
+    await press(page.container, 'Edit config');
+    await fill('greeting', 'mine');
+    return page;
+  };
+
+  test('go to no other plugin, and what was typed stays', async () => {
+    await edit();
+    plugins = [{ ...plugin('Watch Dog'), config_fields: fields } as never];
+    await press(dialog(), 'Save');
+    expect(sent).toEqual([]);
+    expect(document.body.textContent).toContain('Keep Warm changed or was removed');
+    expect(dialog().querySelectorAll('input')).not.toHaveLength(0);
+  });
+
+  test('show what somebody else has saved before they replace it, but no secret', async () => {
+    await edit();
+    await fill('api_token', 'my-token');
+    config = { ...config, greeting: 'hello from dana@example.com', api_token: 'x-9', other: 'o' };
+    await press(dialog(), 'Save');
+    expect(sent).toEqual([]);
+    const note = dialog().querySelector('.pg-callout')!.textContent!;
+    expect(note).toContain('greeting: hello from d•••');
+    expect(note).toContain('api_token: •••');
+    expect(note).not.toContain('other');
+    expect(dialog().innerHTML).not.toContain('x-9');
+    expect(dialog().innerHTML).not.toContain('dana@example.com');
+    await press(dialog(), 'Save');
+    expect(sent).toHaveLength(1);
+    expect(config).toMatchObject({ greeting: 'mine', api_token: 'my-token', other: 'o' });
+  });
+
+  test('are no success when the server does not have them', async () => {
+    await edit();
+    apiClient.put = (async () => ({})) as never;
+    await press(dialog(), 'Save');
+    expect(document.body.textContent).toContain('did not confirm it. Your changes are still here');
+    apiClient.put = (async (_: string, next: Record<string, unknown>) => {
+      config = next;
+      throw new TypeError('Network Error');
+    }) as never;
+    act(() => clearToasts());
+    await press(dialog(), 'Save');
+    expect(document.body.textContent).toContain('Plugin config saved');
+  });
 });
 
 test('asks again, and deletes nothing, when another plugin has taken its ID', async () => {
