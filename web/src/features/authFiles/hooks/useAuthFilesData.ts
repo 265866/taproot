@@ -390,9 +390,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
     [lookAgain, showChanged]
   );
 
-  const unconfirmed = t('auth_files.unconfirmed', {
-    defaultValue: 'The server did not confirm it. The page shows what it says now.',
-  });
+  const unconfirmed = t('auth_files.unconfirmed');
 
   /**
    * How a delete went, by what is still listed. The API client gives an empty answer the look of a
@@ -410,8 +408,6 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       if (unconfirmed.length > 0) {
         showNotification(
           t('auth_files.delete_unconfirmed', {
-            defaultValue:
-              'The server did not confirm that these were deleted: {{names}}. Check the list.',
             names: unconfirmed.join(', '),
           }),
           'warning'
@@ -510,8 +506,6 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         if (unconfirmed.length > 0) {
           showNotification(
             t('auth_files.upload_unconfirmed', {
-              defaultValue:
-                'The server did not confirm that these were uploaded: {{names}}. Check the list.',
               names: unconfirmed.join(', '),
             }),
             'warning'
@@ -566,8 +560,6 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         if (twins.length > 0) {
           parts.push(
             t('auth_files.upload_shared_name', {
-              defaultValue:
-                'The server may keep only one of these files, because it can take their names for the same: {{names}}.',
               names: twins.join(', '),
             })
           );
@@ -575,25 +567,19 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         parts.push(
           replaced.length > 0
             ? t('auth_files.upload_replace_confirm', {
-                defaultValue:
-                  'This replaces accounts that are already here: {{accounts}}. Upload anyway?',
                 accounts: replaced.map((file) => `${accountText(file)} (${file.name})`).join(', '),
               })
-            : t('auth_files.upload_anyway', { defaultValue: 'Upload anyway?' })
+            : t('auth_files.upload_anyway')
         );
         askAbout(replaced, {
           title:
             replaced.length > 0
-              ? t('auth_files.upload_replace_title', { defaultValue: 'Replace accounts?' })
-              : t('auth_files.upload_shared_title', {
-                  defaultValue: 'Upload files with one name?',
-                }),
+              ? t('auth_files.upload_replace_title')
+              : t('auth_files.upload_shared_title'),
           message: inParagraphs(...parts.map(mask)),
           variant: 'danger',
           confirmText:
-            replaced.length > 0
-              ? t('auth_files.upload_replace_button', { defaultValue: 'Replace' })
-              : t('common.confirm'),
+            replaced.length > 0 ? t('auth_files.upload_replace_button') : t('common.confirm'),
           onConfirm: () => upload(replaced),
         });
       };
@@ -619,7 +605,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       const { name } = file;
       if (heldRef.current.has(name)) return;
       askAbout([file], {
-        title: t('auth_files.delete_title', { defaultValue: 'Delete File' }),
+        title: t('auth_files.delete_title'),
         // The name of a file says nothing about whose it is now.
         message: inParagraphs(
           `${t('auth_files.delete_confirm')} "${mask(name)}" ?`,
@@ -704,7 +690,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       const filesToDelete = matching(files);
       if (filesToDelete.some((file) => heldRef.current.has(file.name))) return;
       askAbout(filesToDelete, {
-        title: t('auth_files.delete_all_title', { defaultValue: 'Delete All Files' }),
+        title: t('auth_files.delete_all_title'),
         message: confirmMessage,
         variant: 'danger',
         confirmText: t('common.confirm'),

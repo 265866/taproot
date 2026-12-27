@@ -285,10 +285,7 @@ export function useOAuthFlows({ providerCards, isFocused }: UseOAuthFlowsOptions
         updateProviderState(provider, { callbackSubmitting: false, callbackStatus: 'success' });
         notify(provider, t('auth_login.oauth_callback_success'), 'success');
       } else {
-        const message = t('auth_login.callback_unconfirmed', {
-          defaultValue:
-            'The server did not confirm this address. Taproot still checks whether the sign-in goes through.',
-        });
+        const message = t('auth_login.callback_unconfirmed');
         updateProviderState(provider, { callbackSubmitting: false, callbackValidation: message });
         notify(provider, message, 'warning');
       }

@@ -15,12 +15,7 @@ export class UnclearAnswer extends Error {
 /** A write that was not sent, because the server has something else than the page showed. */
 export class ChangedMeanwhile extends Error {
   constructor(t: TFunction) {
-    super(
-      t('taproot_settings.changed_meanwhile', {
-        defaultValue:
-          'Somebody else changed this on the server since it was read here, so nothing was saved. Check it and save again.',
-      })
-    );
+    super(t('taproot_settings.changed_meanwhile'));
     this.name = 'ChangedMeanwhile';
   }
 }
@@ -29,8 +24,7 @@ const isRecord = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A read whose answer is not what was asked for. */
-export const unreadable = (t: TFunction) =>
-  new Error(t('common.answer_unreadable', { defaultValue: 'The answer could not be read.' }));
+export const unreadable = (t: TFunction) => new Error(t('common.answer_unreadable'));
 
 type Kind = 'string' | 'number' | 'boolean';
 

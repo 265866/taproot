@@ -306,12 +306,7 @@ export function PluginsPage() {
     showConfirmation({
       title: t('plugin_management.delete_confirm_title'),
       // One text, because an address inside an element would not be masked.
-      message: changed
-        ? `${t(
-            'plugin_management.changed_ask_again',
-            'This plugin changed after you were asked, so nothing was deleted.'
-          )} ${question}`
-        : question,
+      message: changed ? `${t('plugin_management.changed_ask_again')} ${question}` : question,
       variant: 'danger',
       confirmText: t('plugin_management.delete_plugin'),
       onConfirm: async () => {
@@ -322,14 +317,7 @@ export function PluginsPage() {
             askDelete(outcome.now, true);
             return;
           }
-          showNotification(
-            t(
-              'plugin_management.not_deleted_changed',
-              '{{name}} changed or was removed after you were asked, so nothing was deleted.',
-              { name }
-            ),
-            'warning'
-          );
+          showNotification(t('plugin_management.not_deleted_changed', { name }), 'warning');
           return;
         }
         if (editingPlugin?.id === plugin.id) {

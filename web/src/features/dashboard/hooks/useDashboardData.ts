@@ -143,8 +143,7 @@ async function complete<T>(answer: Promise<T>, isComplete: (value: T) => boolean
   return value;
 }
 
-const incompleteAnswer = () =>
-  i18n.t('dashboard.incomplete_answer', 'The server sent an incomplete answer.');
+const incompleteAnswer = () => i18n.t('dashboard.incomplete_answer');
 const failureText = (reason: unknown): string =>
   reason instanceof UnclearAnswerError
     ? incompleteAnswer()

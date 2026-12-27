@@ -12,11 +12,7 @@ export async function readCredentials(): Promise<AuthFileItem[]> {
   const payload = await apiClient.get<AuthFilesResponse | undefined>('/credentials');
   const answer = Array.isArray(payload?.files) ? normalizeAuthFilesResponse(payload) : null;
   if (!answer || (answer.files.length === 0 && !answer.observedAt)) {
-    throw new Error(
-      i18n.t('auth_files.incomplete_list', {
-        defaultValue: 'The server sent an answer without the list of accounts.',
-      })
-    );
+    throw new Error(i18n.t('auth_files.incomplete_list'));
   }
   return answer.files;
 }

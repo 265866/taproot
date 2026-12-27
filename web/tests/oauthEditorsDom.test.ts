@@ -209,7 +209,10 @@ describe('a provider that is typed in', () => {
     const { option, provider } = await type();
     const seen: Array<string | null> = [];
     await act(async () => {
-      option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      // Not a finger: without a layout, one would press on the place of a toast that has just gone.
+      option.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })
+      );
       option.focus();
     });
     seen.push(provider().get('provider'));

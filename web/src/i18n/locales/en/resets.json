@@ -181,6 +181,9 @@
     "expires": "Expires",
     "next_expires": "Next one expires",
     "use_now": "Use now in Accounts",
-    "left": "{{count}} left"
+    "left": "{{count}} left",
+    "unconfirmed": "The server did not confirm it. The page shows what it says now.",
+    "incomplete_answer": "The server sent an incomplete answer.",
+    "account_changed": "This account or reset changed in the meantime. Check it and choose again."
   }
 }

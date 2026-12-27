@@ -92,7 +92,9 @@
       "allow_nothing": "Turn on Proxy or Admin.",
       "label_too_long": "Names are at most {{detail}} characters.",
       "label_invalid": "Names can't contain control or invisible formatting characters.",
-      "access_changed_decide": "Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again."
+      "access_changed_decide": "Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.",
+      "forget_unknown": "The tailnet cannot be read, so a device to forget may still be on it. Nothing was saved.",
+      "forget_back": "A device to forget is no longer among the removed ones, so nothing was saved. Check the list and save again."
     },
     "questions_one": "1 of your changes waits for you, because the device changed on the server after you made it. Decide in its row. Saving leaves it out until then.",
     "questions_other": "{{count}} of your changes wait for you, because the devices changed on the server after you made them. Decide in their rows. Saving leaves them out until then.",
@@ -111,6 +113,9 @@
     "stale": "It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them.",
     "held_one": "1 of your changes waits until it can be read.",
     "held_other": "{{count}} of your changes wait until it can be read.",
-    "turned_off_too": "Somebody else turned off {{permission}} meanwhile. It is still off."
+    "turned_off_too": "Somebody else turned off {{permission}} meanwhile. It is still off.",
+    "request_changed": "This request or its device changed after the page showed it, so nothing was done. Check it and decide again.",
+    "request_allowed": "Somebody else already allowed {{name}}, which has {{permissions}} now. You changed nothing.",
+    "request_denied": "Somebody else already denied {{name}}. You changed nothing."
   }
 }

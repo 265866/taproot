@@ -218,6 +218,7 @@
       "in_hours_minutes": "in about {{hours}} h {{minutes}} min",
       "in_days_one": "in about {{count}} day",
       "in_days_other": "in about {{count}} days"
-    }
+    },
+    "incomplete_answer": "The server sent an incomplete answer."
   }
 }

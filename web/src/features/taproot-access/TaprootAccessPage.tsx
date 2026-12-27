@@ -235,29 +235,16 @@ export function TaprootAccessPage() {
   const checkGone = async (forget: readonly string[], version: string) => {
     const data = await readAgain();
     if (data.tailnetError) {
-      throw new NotSent(
-        t('taproot_access.errors.forget_unknown', {
-          defaultValue:
-            'The tailnet cannot be read, so a device to forget may still be on it. Nothing was saved.',
-        })
-      );
+      throw new NotSent(t('taproot_access.errors.forget_unknown'));
     }
     const gone = new Set(data.devices.filter((d) => !d.onTailnet).map((d) => d.id));
     if (!forget.every((id) => gone.has(id))) {
-      throw new NotSent(
-        t('taproot_access.errors.forget_back', {
-          defaultValue:
-            'A device to forget is no longer among the removed ones, so nothing was saved. Check the list and save again.',
-        })
-      );
+      throw new NotSent(t('taproot_access.errors.forget_back'));
     }
     if (data.version !== version) throw new NotSent(outdated);
   };
 
-  const outdated = t('taproot_access.errors.access_changed_decide', {
-    defaultValue:
-      'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
-  });
+  const outdated = t('taproot_access.errors.access_changed_decide');
   const save = async () => {
     // What is saved is what is unsaved now, over the lists as they are now. It is sent like that or
     // not at all, and an edit made from here on waits for the next save.
@@ -299,10 +286,7 @@ export function TaprootAccessPage() {
   const askedChanged = ({ request, device }: AskedRequest): string => {
     const lists = latest.current?.data;
     if (!lists || openRequest(lists, request.nodeId)) {
-      return t('taproot_access.request_changed', {
-        defaultValue:
-          'This request or its device changed after the page showed it, so nothing was done. Check it and decide again.',
-      });
+      return t('taproot_access.request_changed');
     }
     const now = lists.devices.find(({ id }) => id === request.nodeId);
     const has = (['proxy', 'admin'] as const).filter((key) => now?.[key]);
@@ -310,13 +294,10 @@ export function TaprootAccessPage() {
     // Without a permission it did not have before, it was turned down.
     return has.some((key) => !device?.[key])
       ? t('taproot_access.request_allowed', {
-          defaultValue:
-            'Somebody else already allowed {{name}}, which has {{permissions}} now. You changed nothing.',
           name,
           permissions: has.map((key) => t(`taproot_access.${key}`)).join(', '),
         })
       : t('taproot_access.request_denied', {
-          defaultValue: 'Somebody else already denied {{name}}. You changed nothing.',
           name,
         });
   };

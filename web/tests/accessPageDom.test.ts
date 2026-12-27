@@ -412,9 +412,8 @@ test('emails in names, notes and the search stay hidden, and are sent as they ar
   await act(async () => search.focus());
   await type(search, 'nobody@example.com');
   expect(field('Search devices').value).toBe('nobody@example.com');
-  expect(container.querySelector('.visually-hidden[role="status"]')!.textContent).toMatch(
-    /^No device matches “n.*•••/
-  );
+  const status = [...container.querySelectorAll('.pg-sr-only[role="status"]')];
+  expect(status.map((el) => el.textContent).join('')).toMatch(/^No device matches “n.*•••/);
   await act(async () => search.blur());
   expect(field('Search devices')).toBeNull();
   await press('Clear Search devices');

@@ -86,6 +86,10 @@
       "time_format": "Use a 24-hour time such as 00:00 or 14:30.",
       "duration_format": "Use a duration such as 15m or 1h30m, or 0.",
       "webhook_format": "Paste a Discord webhook URL, which starts with https://discord.com/api/webhooks/."
-    }
+    },
+    "changed_by_others": "Somebody else changed this after you edited it. Saving replaces what they saved: {{values}}.",
+    "on": "on",
+    "off": "off",
+    "changed_meanwhile": "Somebody else changed this on the server since it was read here, so nothing was saved. Check it and save again."
   }
 }

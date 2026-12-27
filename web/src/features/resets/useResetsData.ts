@@ -100,17 +100,13 @@ export function useResetsData(api: ResetsApi = taprootApi) {
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const loadSeq = useRef(0);
   const visit = useVisit();
-  const unconfirmed = t('resets.unconfirmed', {
-    defaultValue: 'The server did not confirm it. The page shows what it says now.',
-  });
+  const unconfirmed = t('resets.unconfirmed');
 
   /** The API client fills in what is missing; the server dates every answer and names a provider. */
   const complete = useCallback(
     (next: ResetsOverview): ResetsOverview => {
       if (next.at !== null && next.providers.length > 0) return next;
-      throw new Error(
-        t('resets.incomplete_answer', { defaultValue: 'The server sent an incomplete answer.' })
-      );
+      throw new Error(t('resets.incomplete_answer'));
     },
     [t]
   );
@@ -182,22 +178,12 @@ export function useResetsData(api: ResetsApi = taprootApi) {
           // The index alone does not name the account: another one's file may have taken its place.
           const now = complete(await api.resets());
           if (!isHere()) {
-            throw new Error(
-              t('auth_files.left_not_sent', {
-                defaultValue:
-                  'You left the page before the account was checked, so nothing was sent.',
-              })
-            );
+            throw new Error(t('auth_files.left_not_sent'));
           }
           if (!isSameReset(data, now, update)) {
             accept(now);
             sent = false;
-            throw new Error(
-              t('resets.account_changed', {
-                defaultValue:
-                  'This account or reset changed in the meantime. Check it and choose again.',
-              })
-            );
+            throw new Error(t('resets.account_changed'));
           }
           const choice = await api.putResetChoice(update);
           sent = true;

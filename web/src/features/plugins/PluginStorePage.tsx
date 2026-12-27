@@ -334,14 +334,7 @@ function PluginInstallOptionsModal({
       }
     >
       <div className={styles.versions}>
-        {changed ? (
-          <Callout tone="warning">
-            {t(
-              'plugin_store.changed_ask_again',
-              'This plugin changed in the store after you were asked, so nothing was sent. Check it again.'
-            )}
-          </Callout>
-        ) : null}
+        {changed ? <Callout tone="warning">{t('plugin_store.changed_ask_again')}</Callout> : null}
         <span className={styles.versionsLabel} id="plugin-store-install-version-mode">
           {t('plugin_store.install_version_label')}
         </span>
@@ -631,11 +624,7 @@ export function PluginStorePage() {
       closeQuestions();
       if (outcome.status === 'changed') {
         showNotification(
-          t(
-            'plugin_store.offer_gone',
-            'The store no longer offers {{name}} the way it did when you were asked, so nothing was sent.',
-            { name: getStoreEntryTitle(entry) }
-          ),
+          t('plugin_store.offer_gone', { name: getStoreEntryTitle(entry) }),
           'warning'
         );
       }

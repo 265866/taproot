@@ -307,10 +307,7 @@ export function RoutingPage() {
   useEffect(() => {
     if (review === null || saving || review === currentReview) return;
     setReview(null);
-    showNotification(
-      t('routing.review_outdated', 'The changes are different now, so the review was closed.'),
-      'info'
-    );
+    showNotification(t('routing.review_outdated'), 'info');
   }, [currentReview, review, saving, showNotification, t]);
 
   // While a save runs, the review shows it to the end.
@@ -384,11 +381,7 @@ export function RoutingPage() {
     }
     if (!failed) {
       showNotification(
-        t(
-          'routing.save_unconfirmed',
-          "It isn't confirmed that everything was saved. Still open: {{count}}. Check the board.",
-          { count: plan.changes.length - saved.length }
-        ),
+        t('routing.save_unconfirmed', { count: plan.changes.length - saved.length }),
         'warning'
       );
       return;

@@ -106,6 +106,7 @@
     "generating_link": "Generating sign-in link…",
     "waiting_background_hint": "Closing this window won't stop sign-in",
     "restart_login": "Start over",
-    "success_saved_hint": "The account is saved and now listed under Accounts."
+    "success_saved_hint": "The account is saved and now listed under Accounts.",
+    "callback_unconfirmed": "The server did not confirm this address. Taproot still checks whether the sign-in goes through."
   }
 }

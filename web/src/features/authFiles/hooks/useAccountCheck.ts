@@ -15,7 +15,6 @@ export function useNotSent() {
     (name: string) =>
       showNotification(
         t('auth_files.changed_not_sent', {
-          defaultValue: '{{name}} changed or was removed in the meantime, so nothing was sent.',
           name,
         }),
         'warning'
@@ -23,24 +22,11 @@ export function useNotSent() {
     [showNotification, t]
   );
   const notifySomeChanged = useCallback(
-    () =>
-      showNotification(
-        t('auth_files.some_changed_not_sent', {
-          defaultValue:
-            'Some of these accounts changed or were removed in the meantime, so nothing was sent.',
-        }),
-        'warning'
-      ),
+    () => showNotification(t('auth_files.some_changed_not_sent'), 'warning'),
     [showNotification, t]
   );
   const notifyLeft = useCallback(
-    () =>
-      showNotification(
-        t('auth_files.left_not_sent', {
-          defaultValue: 'You left the page before the account was checked, so nothing was sent.',
-        }),
-        'warning'
-      ),
+    () => showNotification(t('auth_files.left_not_sent'), 'warning'),
     [showNotification, t]
   );
   return { notifyChanged, notifySomeChanged, notifyLeft };

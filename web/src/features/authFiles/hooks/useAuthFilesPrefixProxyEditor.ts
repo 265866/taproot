@@ -761,11 +761,7 @@ export function useAuthFilesPrefixProxyEditor(
       const answer: unknown = await authFilesApi.patchFields(name, payload);
       if (!isCurrentEditor()) return;
       if (!isOkAnswer(answer)) {
-        throw new Error(
-          t('auth_files.save_unconfirmed', {
-            defaultValue: 'The server did not confirm it. Your changes are still here.',
-          })
-        );
+        throw new Error(t('auth_files.save_unconfirmed'));
       }
       onFilesMutated?.([name]);
       notifyAuthFilesChanged();

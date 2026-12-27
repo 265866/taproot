@@ -221,7 +221,23 @@
       "show_fewer": "Show fewer",
       "show_all": "Show all ({{count}})",
       "add_model": "Add model"
-    }
+    },
+    "left_not_sent": "You left the page before the account was checked, so nothing was sent.",
+    "incomplete_list": "The server sent an answer without the list of accounts.",
+    "unconfirmed": "The server did not confirm it. The page shows what it says now.",
+    "delete_unconfirmed": "The server did not confirm that these were deleted: {{names}}. Check the list.",
+    "upload_unconfirmed": "The server did not confirm that these were uploaded: {{names}}. Check the list.",
+    "upload_shared_name": "The server may keep only one of these files, because it can take their names for the same: {{names}}.",
+    "upload_replace_confirm": "This replaces accounts that are already here: {{accounts}}. Upload anyway?",
+    "upload_anyway": "Upload anyway?",
+    "upload_replace_title": "Replace accounts?",
+    "upload_shared_title": "Upload files with one name?",
+    "upload_replace_button": "Replace",
+    "delete_title": "Delete File",
+    "delete_all_title": "Delete All Files",
+    "changed_not_sent": "{{name}} changed or was removed in the meantime, so nothing was sent.",
+    "some_changed_not_sent": "Some of these accounts changed or were removed in the meantime, so nothing was sent.",
+    "save_unconfirmed": "The server did not confirm it. Your changes are still here."
   },
   "oauth_excluded": {
     "editor_description": "Choose which models a provider exposes using individual selections or wildcard rules.",
@@ -248,7 +264,8 @@
     "provider_required": "Please enter a provider first",
     "upgrade_required": "Current CPA version does not support OAuth model disablement. Please upgrade.",
     "upgrade_required_title": "Please upgrade CLI Proxy API",
-    "upgrade_required_desc": "The current server version does not support fetching OAuth model disablement. Please upgrade to the latest CPA (CLI Proxy API) version and try again."
+    "upgrade_required_desc": "The current server version does not support fetching OAuth model disablement. Please upgrade to the latest CPA (CLI Proxy API) version and try again.",
+    "delete_title": "Delete Exclusion"
   },
   "oauth_model_alias": {
     "editor_description": "Give provider models consistent names for use in your clients.",
@@ -320,7 +337,8 @@
     "provider_required": "Please enter a provider first",
     "upgrade_required": "This feature requires a newer CLI Proxy API (CPA) version. Please upgrade.",
     "upgrade_required_title": "Please upgrade CLI Proxy API",
-    "upgrade_required_desc": "The current server does not support the OAuth model aliases API. Please upgrade to the latest CLI Proxy API (CPA) version."
+    "upgrade_required_desc": "The current server does not support the OAuth model aliases API. Please upgrade to the latest CLI Proxy API (CPA) version.",
+    "delete_title": "Delete Mappings"
   },
   "excluded_models": {
     "trigger_summary": "{{excluded}} excluded · {{available}} available",

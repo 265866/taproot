@@ -96,13 +96,9 @@ function report(name: string, text: string, type: NotificationType) {
 const unconfirmed = (name: string) =>
   report(
     name,
-    i18n.t(
-      'plugin_store.unconfirmed',
-      "{{name}}: it isn't confirmed that this worked. Check the list.",
-      {
-        name,
-      }
-    ),
+    i18n.t('plugin_store.unconfirmed', {
+      name,
+    }),
     'warning'
   );
 
@@ -327,13 +323,9 @@ export function usePluginOperations(onLists: (lists: Lists) => void) {
       });
       withdrawn.forEach(({ name }) =>
         useNotificationStore.getState().showNotification(
-          i18n.t(
-            'plugin_store.withdrawn',
-            '{{name}}: nothing was sent, because you left the page.',
-            {
-              name,
-            }
-          ),
+          i18n.t('plugin_store.withdrawn', {
+            name,
+          }),
           'info'
         )
       );

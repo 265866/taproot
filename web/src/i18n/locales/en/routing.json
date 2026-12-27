@@ -96,6 +96,12 @@
     "already_first": "Already alone in the first tier",
     "already_last": "Already alone in the last tier",
     "locked_short": "Cannot move",
-    "weight_locked": "No file to store a weight"
+    "weight_locked": "No file to store a weight",
+    "review_outdated": "The changes are different now, so the review was closed.",
+    "save_unconfirmed": "It isn't confirmed that everything was saved. Still open: {{count}}. Check the board.",
+    "conflict_replaced": "{{name}}: this file belongs to another account now, so your change to it was dropped.",
+    "conflict_tier": "{{name}}: the tier you moved it to has changed, so it is back where the server has it. Move it again if you still want to.",
+    "conflict_gone": "{{name}} is gone, so your change to it was dropped.",
+    "conflict_keep": "Leave it as it is"
   }
 }

@@ -238,10 +238,7 @@ export function AccountSheet(props: AccountSheetProps) {
       <div className={styles.body}>
         {orphaned && (
           <Callout tone="warning" announce="now">
-            {t('accounts.sheet.orphaned', {
-              defaultValue:
-                'This account changed or was removed. Your unsaved settings are kept here so you can copy them. They can be saved only if the account comes back.',
-            })}
+            {t('accounts.sheet.orphaned')}
           </Callout>
         )}
         <div className={styles.overview}>

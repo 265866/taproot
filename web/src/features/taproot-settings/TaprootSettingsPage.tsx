@@ -322,8 +322,6 @@ function SectionForm<Form extends object, Update extends object>({
       {theirs.length > 0 && (
         <Callout tone="warning" announce="soon">
           {t('taproot_settings.changed_by_others', {
-            defaultValue:
-              'Somebody else changed this after you edited it. Saving replaces what they saved: {{values}}.',
             values: theirs.map(([field, value]) => describe[field](value)).join('; '),
           })}
         </Callout>
@@ -333,9 +331,7 @@ function SectionForm<Form extends object, Update extends object>({
 }
 
 const onOff = (value: boolean, t: Translate) =>
-  value
-    ? t('taproot_settings.on', { defaultValue: 'on' })
-    : t('taproot_settings.off', { defaultValue: 'off' });
+  value ? t('taproot_settings.on') : t('taproot_settings.off');
 
 type RetentionFields = RetentionUpdate['requestLogs'] & { recording: Recording };
 
