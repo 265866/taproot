@@ -20,9 +20,24 @@ export const pageImports = {
   settings: () => import('@/features/taproot-settings/TaprootSettingsPage'),
 };
 
+export type PageName = keyof typeof pageImports;
+
+const loaded = new Map<PageName, unknown>();
+
+/** Loads a page's code, and keeps it for `loadedPage`. */
+export async function loadPage<K extends PageName>(name: K) {
+  const module = await (pageImports[name]() as ReturnType<(typeof pageImports)[K]>);
+  loaded.set(name, module);
+  return module;
+}
+
+/** A page's code when it is there already. */
+export const loadedPage = <K extends PageName>(name: K) =>
+  loaded.get(name) as Awaited<ReturnType<(typeof pageImports)[K]>> | undefined;
+
 // Every route name is also a page name, so this fails to compile when a route has no page.
-const preloadByPath = new Map<string, () => Promise<unknown>>(
-  (Object.keys(ROUTES) as (keyof typeof ROUTES)[]).map((name) => [ROUTES[name], pageImports[name]])
+const pageByPath = new Map<string, PageName>(
+  (Object.keys(ROUTES) as (keyof typeof ROUTES)[]).map((name) => [ROUTES[name], name])
 );
 
 /**
@@ -30,7 +45,6 @@ const preloadByPath = new Map<string, () => Promise<unknown>>(
  * waits for the server instead of after it.
  */
 export function preloadPage(path: string) {
-  void preloadByPath
-    .get(path)?.()
-    .catch(() => undefined);
+  const name = pageByPath.get(path);
+  if (name) void loadPage(name).catch(() => undefined);
 }

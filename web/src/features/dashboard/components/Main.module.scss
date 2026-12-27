@@ -4,6 +4,21 @@
   gap: var(--pg-space-2);
 }
 
+// A placeholder over text that is there for its length only.
+.expected {
+  position: relative;
+  display: block;
+
+  > :first-child {
+    visibility: hidden;
+  }
+
+  > :last-child {
+    position: absolute;
+    inset: 0.2em auto auto 0;
+  }
+}
+
 .window {
   display: flex;
   flex-wrap: wrap;

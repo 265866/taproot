@@ -1,14 +1,18 @@
 import { useTranslation } from 'react-i18next';
-import { Headline, LinkButton, type HeadlineState } from 'pergola';
+import { Headline, LinkButton, Skeleton, type HeadlineState } from 'pergola';
 import type { ServerStatus, VerdictState } from '@/services/api/taprootStatus';
 import type { Read } from '../hooks/useDashboardData';
 import { failedLogsLink } from '../model/links';
+import styles from './Main.module.scss';
 
 const STATE: Record<VerdictState, HeadlineState> = {
   normal: 'good',
   degraded: 'warning',
   down: 'problem',
 };
+
+/** As long as the detail usually is, so that it takes as many lines, and nothing moves as it comes. */
+const DETAIL_ROOM = 'detail '.repeat(11);
 
 /**
  * The right-now verdict from `GET /status`: normal, degraded, or down, with the detail line. It is
@@ -27,7 +31,16 @@ export function Verdict({ status, onRetry }: { status: Read<ServerStatus>; onRet
       <Headline
         state={loading ? 'loading' : 'unknown'}
         title={t(loading ? 'dashboard.verdict.loading' : 'dashboard.verdict.unknown')}
-        detail={status.error && status.quiet ? t('console.not_loaded') : undefined}
+        detail={
+          loading ? (
+            <span className={styles.expected} aria-hidden="true">
+              <span>{DETAIL_ROOM}</span>
+              <Skeleton width="min(100%, 220px)" />
+            </span>
+          ) : status.error && status.quiet ? (
+            t('console.not_loaded')
+          ) : undefined
+        }
         error={error}
         onRetry={onRetry}
       />

@@ -30,6 +30,9 @@ import {
 } from '../model/inlineActions';
 import styles from './Main.module.scss';
 
+/** Between an empty list and a long one, so that Pools under it moves little on a first visit. */
+const TWO_ITEMS = 240;
+
 interface NeedsYouProps {
   attention: Read<Attention>;
   /** No account yet: the calm line says nothing needs the user *yet*. */
@@ -64,6 +67,7 @@ export function NeedsYou({
   const [sectionRef, reservedStyle] = useReservedHeight('needs', {
     loading: !data && !error,
     loaded: data !== null,
+    firstTime: TWO_ITEMS,
   });
 
   // The list shows how a fix went. Once the user has left the page, a toast says it instead.

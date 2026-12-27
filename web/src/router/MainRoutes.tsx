@@ -5,18 +5,25 @@ import { Page, Spinner } from 'pergola';
 import { PageErrorBoundary } from '@/components/common/PageErrorBoundary';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useAuthStore } from '@/stores';
-import { pageImports } from './pageImports';
+import { loadPage, loadedPage, type PageName } from './pageImports';
 import styles from './MainRoutes.module.scss';
 import { LEGACY_REDIRECTS, ROUTES, legacyRedirectTarget } from './routes';
 
 const RELOADED_FOR_CHUNK = 'taproot.reloadedForChunk';
 
-function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
-  return lazy(async () => {
+type PageModule<N extends PageName> = Awaited<ReturnType<typeof loadPage<N>>>;
+
+/**
+ * A page whose code loads when it is opened. One whose code is there already, as `main.tsx` sees to
+ * for the first, is drawn at once: `lazy` would show the placeholder first, and React then holds the
+ * page back until that has stood for 300 ms.
+ */
+function page<N extends PageName>(name: N, pick: (module: PageModule<N>) => ComponentType) {
+  const Lazy = lazy(async () => {
     try {
-      const module = await load();
+      const module = await loadPage(name);
       sessionStorage.removeItem(RELOADED_FOR_CHUNK);
-      return { default: module[name] };
+      return { default: pick(module) };
     } catch (error) {
       // After an upgrade the server holds only the new build's chunks, so a tab still running the
       // old build cannot load a page it has not opened yet. Reload once to pick up the new build.
@@ -28,30 +35,38 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
       throw error;
     }
   });
+  return function LoadedPage() {
+    // Chosen once: another component in its place would start the page anew.
+    const [Content] = useState<ComponentType>(() => {
+      const module = loadedPage(name);
+      return module ? pick(module) : Lazy;
+    });
+    return <Content />;
+  };
 }
 
-const DashboardPage = page(pageImports.dashboard, 'DashboardPage');
-const AccountsPage = page(pageImports.accounts, 'AccountsPage');
-const ResetsPage = page(pageImports.resets, 'ResetsPage');
+const DashboardPage = page('dashboard', (module) => module.DashboardPage);
+const AccountsPage = page('accounts', (module) => module.AccountsPage);
+const ResetsPage = page('resets', (module) => module.ResetsPage);
 const AuthFilesOAuthExcludedEditPage = page(
-  pageImports.oauthExcluded,
-  'AuthFilesOAuthExcludedEditPage'
+  'oauthExcluded',
+  (module) => module.AuthFilesOAuthExcludedEditPage
 );
 const AuthFilesOAuthModelAliasEditPage = page(
-  pageImports.oauthModelAlias,
-  'AuthFilesOAuthModelAliasEditPage'
+  'oauthModelAlias',
+  (module) => module.AuthFilesOAuthModelAliasEditPage
 );
-const RoutingPage = page(pageImports.routing, 'RoutingPage');
-const PluginResourcePage = page(pageImports.pluginResource, 'PluginResourcePage');
-const PluginsPage = page(pageImports.plugins, 'PluginsPage');
-const PluginStorePage = page(pageImports.pluginStore, 'PluginStorePage');
-const ConfigPage = page(pageImports.config, 'ConfigPage');
-const SystemPage = page(pageImports.system, 'SystemPage');
-const TaprootUsagePage = page(pageImports.usage, 'TaprootUsagePage');
-const TaprootLogsPage = page(pageImports.requestLogs, 'TaprootLogsPage');
-const TaprootBackupsPage = page(pageImports.backups, 'TaprootBackupsPage');
-const TaprootAccessPage = page(pageImports.access, 'TaprootAccessPage');
-const TaprootSettingsPage = page(pageImports.settings, 'TaprootSettingsPage');
+const RoutingPage = page('routing', (module) => module.RoutingPage);
+const PluginResourcePage = page('pluginResource', (module) => module.PluginResourcePage);
+const PluginsPage = page('plugins', (module) => module.PluginsPage);
+const PluginStorePage = page('pluginStore', (module) => module.PluginStorePage);
+const ConfigPage = page('config', (module) => module.ConfigPage);
+const SystemPage = page('system', (module) => module.SystemPage);
+const TaprootUsagePage = page('usage', (module) => module.TaprootUsagePage);
+const TaprootLogsPage = page('requestLogs', (module) => module.TaprootLogsPage);
+const TaprootBackupsPage = page('backups', (module) => module.TaprootBackupsPage);
+const TaprootAccessPage = page('access', (module) => module.TaprootAccessPage);
+const TaprootSettingsPage = page('settings', (module) => module.TaprootSettingsPage);
 
 /** Sends an old address to its new page. */
 function LegacyRedirect({ to }: { to: string }) {

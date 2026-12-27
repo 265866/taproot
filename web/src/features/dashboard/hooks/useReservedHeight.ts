@@ -59,10 +59,21 @@ const browserLayout = () =>
  */
 export function useReservedHeight(
   section: RailSection,
-  { loading, loaded }: { loading: boolean; loaded: boolean }
+  {
+    loading,
+    loaded,
+    firstTime,
+  }: {
+    loading: boolean;
+    loaded: boolean;
+    /** The height for a browser that has not shown the section before. */
+    firstTime?: number;
+  }
 ) {
   const [node, setNode] = useState<HTMLElement | null>(null);
-  const [reserved] = useState(() => reservedHeight(browserStorage(), browserLayout(), section));
+  const [reserved] = useState(
+    () => reservedHeight(browserStorage(), browserLayout(), section) ?? firstTime ?? null
+  );
 
   useLayoutEffect(() => {
     if (!loaded || !node) return;

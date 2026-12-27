@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { taprootApi, type AccessDevices } from '@/services/api/taproot';
 import type {
   ClientRequest,
@@ -219,7 +219,8 @@ export function useDashboardData(api: DashboardApi = taprootApi) {
       Date.now(),
       readsRef.current
     );
-    if (seq === loadSeq.current) setReads(apply);
+    // In slices, so that a press in between is answered.
+    if (seq === loadSeq.current) startTransition(() => setReads(apply));
     return error;
   }, [api, connected]);
 
