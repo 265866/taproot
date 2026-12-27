@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, type BlockerFunction } from 'react-router-dom';
 import {
   Button,
   Callout,
@@ -17,6 +17,7 @@ import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer'
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { invalidateAuthFileDerivedCaches } from '@/features/authFiles/cacheInvalidation';
+import { isSameAccount } from '@/features/authFiles/accountIdentity';
 import { AuthFileRefreshResults } from '@/features/authFiles/components/AuthFileRefreshResults';
 import { BatchActionBar } from '@/features/authFiles/components/BatchActionBar';
 import {
@@ -47,10 +48,12 @@ import { REFRESHABLE_PROVIDERS, useQuotaRefresh } from '@/features/taproot-quota
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useInterval } from '@/hooks/useInterval';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useNow } from '@/hooks/useNow';
 import { ROUTES } from '@/router/routes';
 import { useAuthStore, useNotificationStore, useThemeStore } from '@/stores';
+import type { QuotaAccount } from '@/features/taproot-quota/model/fromApi';
 import type { AuthFileItem } from '@/types';
 import { copyToClipboard } from '@/utils/clipboard';
 import { statusBarDataFromRecentRequests } from '@/utils/recentRequests';
@@ -385,14 +388,60 @@ export function AccountsPage() {
 
   /* ---------- the managed account ---------- */
 
-  const managed = manageKey ? (allAccounts.find((a) => a.authIndex === manageKey) ?? null) : null;
-  const managedFile = manageKey ? fileByKey.get(manageKey) : undefined;
+  const listed = manageKey ? (allAccounts.find((a) => a.authIndex === manageKey) ?? null) : null;
+  const listedFile = manageKey ? fileByKey.get(manageKey) : undefined;
+
+  // Unsaved settings stay with the account they were typed for. While it is gone, or another one has
+  // its place, Manage shows it as it was last seen; if it comes back, they can be saved again.
+  const [seen, setSeen] = useState<{
+    account: QuotaAccount;
+    file: AuthFileItem | undefined;
+  } | null>(null);
+  const { prefixProxyEditor: draft, prefixProxyDirty, closePrefixProxyEditor } = editor;
+  const hasDraft = manageOpen && prefixProxyDirty && draft?.fileName === seen?.file?.name;
+  const replaced = Boolean(seen?.file && listedFile && !isSameAccount(seen.file, listedFile));
+  const orphaned = hasDraft && (!listed || !listedFile || replaced);
+  if (!orphaned && listed && (seen?.account !== listed || seen.file !== listedFile)) {
+    setSeen({ account: listed, file: listedFile });
+  }
+  const managed = orphaned ? (seen?.account ?? null) : listed;
+  const managedFile = orphaned ? seen?.file : listedFile;
   const sheetOpen = manageOpen && managed !== null;
+
+  // Settings without a draft belong to the account that is there now.
+  const shownIdentity = managedFile
+    ? `${managedFile.type}\n${managedFile.name}\n${managedFile.email}`
+    : '';
+  const openedFor = useRef(shownIdentity);
+  useEffect(() => {
+    if (openedFor.current !== shownIdentity) closePrefixProxyEditor();
+    openedFor.current = shownIdentity;
+    // The editor's functions change identity each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownIdentity]);
+
+  const shouldBlock = useCallback<BlockerFunction>(
+    ({ currentLocation, nextLocation }) =>
+      hasDraft &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        // A link to an account's Manage takes the place of the one that is open.
+        Boolean(readAccountsLink(new URLSearchParams(nextLocation.search)).manage)),
+    [hasDraft]
+  );
+  const unsavedDialog = useMemo(
+    () => ({
+      title: t('auth_files.unsaved_changes.title'),
+      message: t('auth_files.unsaved_changes.message'),
+      confirmText: t('auth_files.unsaved_changes.discard'),
+      cancelText: t('auth_files.unsaved_changes.keepEditing'),
+    }),
+    [t]
+  );
+  useUnsavedChangesGuard({ shouldBlock, dialog: unsavedDialog });
 
   // An account that disappears while managed (deleted from the sheet, or elsewhere) closes the
   // sheet for good: the same credential uploaded again must not reopen it. Its Manage button is
   // gone too, so focus moves to the page title.
-  const { closePrefixProxyEditor } = editor;
   const { closeModels } = models;
   const managedGone = manageKey !== null && managed === null && filesLoaded;
   useEffect(() => {
@@ -599,6 +648,7 @@ export function AccountsPage() {
         account={managed}
         file={managedFile}
         liveEntry={manageKey ? liveByAuthIndex.get(manageKey) : undefined}
+        orphaned={orphaned}
         now={now}
         disableControls={disableControls}
         statusData={statusDataFor(managedFile)}

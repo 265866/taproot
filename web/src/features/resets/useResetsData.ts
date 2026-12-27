@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { outcomeFromError, REFRESH_CANCELLED } from '@/hooks/useHeaderRefresh';
 import type {
+  ResetAccount,
   ResetChoice,
   ResetChoiceUpdate,
   ResetSettings,
@@ -11,6 +13,24 @@ import { taprootApi } from '@/services/api/taproot';
 import { useAuthStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
 import { pollWhileVisible } from '@/utils/pollWhileVisible';
+
+const accountOf = (overview: ResetsOverview | null, { authIndex }: ResetChoiceUpdate) =>
+  overview?.providers.flatMap((p) => p.accounts).find((account) => account.authIndex === authIndex);
+
+/** Whether a choice still goes to the account and the reset that the page shows. */
+function isSameReset(shown: ResetsOverview | null, now: ResetsOverview, update: ResetChoiceUpdate) {
+  const asked = accountOf(shown, update);
+  const account = accountOf(now, update);
+  if (!asked || !account) return false;
+  const grantOf = (of: ResetAccount) => of.grants.find((grant) => grant.id === update.grantId);
+  const [before, after] = [grantOf(asked), grantOf(account)];
+  return (
+    asked.email === account.email &&
+    asked.label === account.label &&
+    before !== undefined &&
+    before.kind === after?.kind
+  );
+}
 
 /** The API calls the page makes; tests pass their own. */
 export type ResetsApi = Pick<
@@ -48,6 +68,7 @@ export function withChoice(
  * answer through a failed read.
  */
 export function useResetsData(api: ResetsApi = taprootApi) {
+  const { t } = useTranslation();
   const connected = useAuthStore((state) => state.connectionStatus === 'connected');
   const [data, setData] = useState<ResetsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +130,17 @@ export function useResetsData(api: ResetsApi = taprootApi) {
 
   const saveChoice = useCallback(
     async (update: ResetChoiceUpdate) => {
+      // The index alone does not name the account: another one's file may have taken its place.
+      const now = await api.resets();
+      if (!isSameReset(data, now, update)) {
+        accept(now);
+        throw new Error(
+          t('resets.account_changed', {
+            defaultValue:
+              'This account or reset changed in the meantime. Check it and choose again.',
+          })
+        );
+      }
       const choice = await api.putResetChoice(update);
       loadSeq.current += 1;
       if (choice)
@@ -117,7 +149,7 @@ export function useResetsData(api: ResetsApi = taprootApi) {
         );
       void load();
     },
-    [api, load]
+    [accept, api, data, load, t]
   );
 
   return {

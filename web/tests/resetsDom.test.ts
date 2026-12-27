@@ -102,6 +102,18 @@ describe('the mode control', () => {
     page.unmount();
   });
 
+  test('the question goes with the page, and nothing is saved', async () => {
+    const saved: ResetSettingsUpdate[] = [];
+    const page = mount(async (update) => {
+      saved.push(update);
+      return overview.settings;
+    });
+    await page.click(page.radio('Live'));
+    page.unmount();
+    expect(useNotificationStore.getState().confirmation.isOpen).toBe(false);
+    expect(saved).toEqual([]);
+  });
+
   test('declining Live sends nothing', async () => {
     const saved: ResetSettingsUpdate[] = [];
     const page = mount(async (update) => {

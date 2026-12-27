@@ -40,8 +40,6 @@ export type AuthFileDetailsFormProps = {
   /** The credential JSON with the edits applied, shown as the source preview. */
   updatedText: string;
   onChange: (field: PrefixProxyEditorField, value: PrefixProxyEditorFieldValue) => void;
-  /** Asked before the routing settings link leaves the page; false keeps the user here. */
-  confirmLeave: () => boolean | Promise<boolean>;
 };
 
 /** A credential's raw details and its editable fields: prefix, proxy, routing, and policy. */
@@ -49,7 +47,7 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   const { t } = useTranslation();
   const { mask, showEmails } = useEmailMask();
   const navigate = useNavigate();
-  const { disableControls, editor, updatedText, onChange, confirmLeave } = props;
+  const { disableControls, editor, updatedText, onChange } = props;
   // A field holding an email shows it masked and read-only until emails are shown.
   const hides = (value: string) => !showEmails && mask(value) !== value;
   const shown = (value: string) => (hides(value) ? mask(value) : value);
@@ -62,13 +60,10 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
   const handleSettingsLinkClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       event.preventDefault();
-      if (editor.saving) return;
-
-      void Promise.resolve(confirmLeave()).then((ok) => {
-        if (ok) void navigate('/config?field=routingStrategy');
-      });
+      // The page asks before it is left with a draft.
+      if (!editor.saving) void navigate('/config?field=routingStrategy');
     },
-    [confirmLeave, editor.saving, navigate]
+    [editor.saving, navigate]
   );
 
   const formatJsonText = (text: string) => {

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNow } from '@/hooks/useNow';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { readIsSameAccount } from '@/features/authFiles/accountIdentity';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useNotificationStore } from '@/stores';
 import { apiClient } from '@/services/api/client';
 import {
@@ -63,7 +65,7 @@ export function useClaudeResetGrants(
   const [session] = useState(() => apiClient.getConnectionRevision());
   const sessionActive =
     connectionStatus === 'connected' && session === apiClient.getConnectionRevision();
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
   const showNotification = useNotificationStore((state) => state.showNotification);
   const now = useNow();
   const authIndex = normalizeAuthIndex(file.auth_index ?? file.authIndex);
@@ -157,8 +159,23 @@ export function useClaudeResetGrants(
         if (!current() || lock.current || useAuthStore.getState().connectionStatus !== 'connected')
           return;
         lock.current = true;
+        let sent = false;
         setBusyKey(group.key);
         try {
+          if (!(await readIsSameAccount(file))) {
+            if (current())
+              showNotification(
+                t('auth_files.changed_not_sent', {
+                  defaultValue:
+                    '{{name}} changed or was removed in the meantime, so nothing was sent.',
+                  name,
+                }),
+                'warning'
+              );
+            return;
+          }
+          if (!current()) return;
+          sent = true;
           const answer = await resetGrantOperations.run(key, authIndex, grant.id);
           if (!current()) return;
           if (answer.code === 'reset' && !answer.unresolved) {
@@ -208,7 +225,7 @@ export function useClaudeResetGrants(
           setBusyKey(null);
           source.invalidate?.(authIndex);
           setReload((value) => value + 1);
-          if (current()) onRefresh();
+          if (sent && current()) onRefresh();
         }
       },
     });

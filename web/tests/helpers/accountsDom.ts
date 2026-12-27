@@ -196,6 +196,12 @@ export function setup() {
 }
 export function dispose() {
   for (const spy of spies) spy.mockRestore();
+  // A restored spy leaves the class's method on the client, where a later file's stub of the class is missed.
+  const own = apiClient as unknown as Record<string, unknown>;
+  for (const name of Object.getOwnPropertyNames(own)) {
+    if (typeof own[name] === 'function' && own[name] === Object.getPrototypeOf(apiClient)[name])
+      delete own[name];
+  }
   delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
   GlobalRegistrator.unregister();
 }

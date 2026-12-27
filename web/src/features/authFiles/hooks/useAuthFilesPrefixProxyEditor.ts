@@ -467,6 +467,10 @@ const buildPrefixProxyUpdatedText = (
   return JSON.stringify(next);
 };
 
+/** Text that is no priority. A save leaves it out, as its hint says. */
+const isUnreadablePriority = (text = ''): boolean =>
+  text.trim() !== '' && parsePriorityValue(text.trim()) === undefined;
+
 export function useAuthFilesPrefixProxyEditor(
   options: UseAuthFilesPrefixProxyEditorOptions
 ): UseAuthFilesPrefixProxyEditorResult {
@@ -495,8 +499,11 @@ export function useAuthFilesPrefixProxyEditor(
       ? buildAuthFileFieldsPatch(prefixProxyEditor, (key) => t(key))
       : null;
 
+  // What cannot be saved yet is still something that was typed.
   const prefixProxyDirty =
-    hasKeys(prefixProxyPatch) || Boolean(credentialPolicyError(prefixProxyEditor?.policy));
+    hasKeys(prefixProxyPatch) ||
+    hasBlockingValidationError ||
+    isUnreadablePriority(prefixProxyEditor?.priority);
 
   const closePrefixProxyEditor = () => {
     editorRequestRef.current += 1;
@@ -796,6 +803,7 @@ export function canSaveAuthFileDetails(
     editor.json &&
     !(editor.headersTouched && editor.headersError) &&
     !editor.weightError &&
-    !credentialPolicyError(editor.policy)
+    !credentialPolicyError(editor.policy) &&
+    hasKeys(buildAuthFileFieldsPatch(editor, (key) => key))
   );
 }
