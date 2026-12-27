@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { Button, Callout, Dialog, FormField, TextField } from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { RoutingMember, RoutingStrategy } from '@/types/routing';
 import { ROUTING_WEIGHT_MAX, clampWeight } from '../logic';
@@ -45,29 +44,28 @@ export function WeightDialog({
   };
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
       title={t('routing.weight_title', { name: mask(member.name) })}
-      width={440}
+      description={t('routing.weight_hint')}
+      size="sm"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={apply}>
+            {t('routing.weight_apply')}
           </Button>
-          <Button onClick={apply}>{t('routing.weight_apply')}</Button>
         </>
       }
     >
-      <p className={styles.dialogHint}>{t('routing.weight_hint')}</p>
-      {strategy !== 'weighted-round-robin' ? (
-        <p className={styles.dialogNotice}>{t('routing.weight_inactive')}</p>
-      ) : null}
       <div className={styles.weightList}>
+        {strategy !== 'weighted-round-robin' ? (
+          <Callout look="line">{t('routing.weight_inactive')}</Callout>
+        ) : null}
         {member.weights.map((slot, index) => (
-          <label key={slot.index} className={styles.weightRow}>
-            <span className={styles.weightLabel}>{mask(slot.label)}</span>
-            <input
+          <FormField key={slot.index} width="sm" label={mask(slot.label)}>
+            <TextField
               type="number"
               inputMode="numeric"
               min={0}
@@ -75,20 +73,18 @@ export function WeightDialog({
               step={1}
               placeholder={t('routing.weight_placeholder')}
               value={values[index] ?? ''}
-              onChange={(event) =>
+              onValueChange={(typed) =>
                 setValues((current) =>
-                  current.map((value, position) =>
-                    position === index ? event.target.value : value
-                  )
+                  current.map((value, position) => (position === index ? typed : value))
                 )
               }
               onKeyDown={(event) => {
                 if (event.key === 'Enter') apply();
               }}
             />
-          </label>
+          </FormField>
         ))}
       </div>
-    </Modal>
+    </Dialog>
   );
 }
