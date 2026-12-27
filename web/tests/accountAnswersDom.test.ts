@@ -76,6 +76,81 @@ describe('Disable', () => {
   });
 });
 
+/** Does what one write asks for, and loses the answer. */
+const lose = (method: Sent['method'], path: string, act: (body: unknown) => void) => {
+  server.on = (sent) => {
+    if (sent.method !== method || sent.path !== path) return undefined;
+    act(sent.body);
+    return Promise.reject(new TypeError('Network Error'));
+  };
+};
+
+describe('an answer that is lost', () => {
+  const names = (body: unknown) => (body as { names?: string[] } | undefined)?.names ?? [];
+
+  test('to a delete: the page looks, and says what is true', async () => {
+    await openAccounts([file(1), file(2), file(3), file(4)]);
+    lose('DELETE', '/credentials', (body) => {
+      server.files = server.files.filter(({ name }) => !names(body).includes(name));
+    });
+    await press(button(/^Manage pe/));
+    await press(button('Delete'));
+    await press(button('Confirm'));
+    expect(toasts()).toContain('File deleted successfully');
+    expect(toasts()).not.toContain('Network Error');
+    expect(listed()).toBe(3);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    // Of the next three, one stays.
+    page.clear();
+    lose('DELETE', '/credentials', (body) => {
+      server.files = server.files.filter(({ name }) => name === names(body)[0]);
+    });
+    await selectAll();
+    await press(button('Delete', bar()));
+    await press(button('Confirm'));
+    expect(toasts()).toMatch(/did not confirm that these were deleted: file-\d.json\./);
+    expect(listed()).toBe(1);
+  });
+
+  test('to a delete that was not done: it is not called a success, and the row stays', async () => {
+    await openAccounts([file(1)]);
+    lose('DELETE', '/credentials', () => {});
+    await press(button(/^Manage pe/));
+    await press(button('Delete'));
+    await press(button('Confirm'));
+    expect(toasts()).toContain('did not confirm that these were deleted: file-1.json');
+    expect(toasts()).not.toContain('success');
+    await page.key('Escape');
+    await page.settle(20);
+    expect(listed()).toBe(1);
+  });
+
+  test('to a switch, in a row and in the batch bar', async () => {
+    await openAccounts([file(1), file(2)]);
+    const store = (isDone: boolean) =>
+      lose('PATCH', '/credentials/status', (body) => {
+        const { name, disabled } = body as { name: string; disabled: boolean };
+        if (!isDone) return;
+        server.files = server.files.map((f) => (f.name === name ? { ...f, disabled } : f));
+      });
+    store(false);
+    await press(row());
+    expect(toasts()).toContain('did not confirm');
+    expect(checked()).toEqual(['true', 'true']);
+    page.clear();
+    store(true);
+    await press(row());
+    expect(toasts()).toContain('disabled');
+    expect(toasts()).not.toContain('did not confirm');
+    expect(checked()).toEqual(['true', 'false']);
+    page.clear();
+    await selectAll();
+    await press(button('Enable', bar()));
+    expect(toasts()).not.toMatch(/failed/i);
+    expect(checked()).toEqual(['true', 'true']);
+  });
+});
+
 describe('Delete', () => {
   for (const [what, body] of [...EMPTY, ['an error', { status: 'error' }] as [string, unknown]]) {
     test(`with ${what}, keeps the account and claims nothing`, async () => {
@@ -167,6 +242,23 @@ describe('an upload', () => {
       expect(toasts().toLowerCase()).not.toContain('success');
     });
   }
+
+  test('whose answer is lost is what the list says', async () => {
+    await openAccounts([file(1)]);
+    const text = JSON.stringify({ type: 'claude', email: 'new@example.com' });
+    for (const isDone of [false, true]) {
+      lose('POST', '/credentials', () => {
+        if (!isDone) return;
+        server.files = [...server.files, file(5, { name: 'new.json' })];
+        server.content['new.json'] = JSON.parse(text);
+      });
+      await choose([['new.json', text]]);
+      expect(toasts().includes('uploaded successfully')).toBe(isDone);
+      expect(toasts().includes('did not confirm that these were uploaded')).toBe(!isDone);
+      expect(toasts()).not.toContain('Network Error');
+      page.clear();
+    }
+  });
 
   test('is a success once it is there, as the server answers it', async () => {
     await openAccounts([file(1)]);

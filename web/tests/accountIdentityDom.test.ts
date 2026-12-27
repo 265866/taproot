@@ -23,6 +23,7 @@ const REPLACED: [string, Partial<ServerFile>][] = [
   ['another provider', { type: 'codex', auth_index: 'c1' }],
   ['another index', { auth_index: 'zz' }],
   ['another address under the same index', { email: 'somebody-else@example.com' }],
+  ['another ID with the same address', { account: 'another-organization' }],
 ];
 const replaceFirst = (extra: Partial<ServerFile>) => {
   server.files = server.files.map((f, i) => (i === 0 ? { ...f, ...extra } : f));
@@ -177,6 +178,12 @@ describe('an upload', () => {
     await page.settle();
   };
 
+  test('that replaces an account hides the address in its question', async () => {
+    await openAccounts([file(1)]);
+    await choose('file-1.json');
+    hidesAddress();
+  });
+
   test('of a new name is sent at once', async () => {
     await openAccounts([file(1)]);
     await choose('new.json');
@@ -210,7 +217,21 @@ describe('an upload', () => {
   });
 });
 
+/** The question names the account, as the page shows it while emails are hidden. */
+function hidesAddress() {
+  const question = document.querySelector('[role="alertdialog"]')!;
+  expect(question.textContent).toContain('Claude · pe•••1@e•••.com');
+  expect(question.outerHTML).not.toContain('person1@example.com');
+}
+
 describe('a question', () => {
+  test('about a delete hides the address', async () => {
+    await openAccounts([file(1)]);
+    await press(button(/^Manage pe/));
+    await press(button('Delete'));
+    hidesAddress();
+  });
+
   test('goes with its page, and nothing is sent', async () => {
     const router = await openAccounts([file(1)]);
     await press(button(/^Manage pe/));

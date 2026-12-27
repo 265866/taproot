@@ -254,6 +254,7 @@ export const key = (name: string, target: EventTarget = document.activeElement ?
       new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
     );
   });
+export const clear = () => act(() => clearToasts());
 export const toasts = () =>
   [...document.querySelectorAll('.pg-toast')].map((el) => el.textContent ?? '').join(' | ');
 /** Refresh All, as the shell's button does it. */

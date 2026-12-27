@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { isSameAccount } from '../src/features/authFiles/accountIdentity';
-import { isStatusAnswer } from '../src/features/authFiles/answers';
+import { isSameAccount, isSwitched } from '../src/features/authFiles/accountIdentity';
+import { isStatusAnswer, orLost } from '../src/features/authFiles/answers';
 import { getAuthFileRefreshKey } from '../src/features/authFiles/manualRefresh';
 
 const source = readFileSync('src/features/authFiles/hooks/useAuthFilesData.ts', 'utf8');
@@ -31,6 +31,8 @@ function harness() {
     readBack: async () => null,
     unconfirmed: 'unconfirmed',
     isStatusAnswer,
+    isSwitched,
+    orLost,
     notifySomeChanged: () => {},
     isStillListed: () => true,
     isSameAccount,

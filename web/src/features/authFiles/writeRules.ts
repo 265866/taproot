@@ -2,7 +2,7 @@ import { authFilesApi } from '@/services/api';
 import { normalizeOauthModelAlias } from '@/services/api/authFiles';
 import type { OAuthModelAliasEntry } from '@/types';
 import { isRecord } from '@/utils/helpers';
-import { isRefusal } from './answers';
+import { orLost } from './answers';
 
 export type RuleOutcome<Rule> =
   | { status: 'saved' }
@@ -42,11 +42,7 @@ async function writeRules<Rule>({
       : { status: 'changed', now: now ?? [] };
   }
   if (!now && wanted.length === 0) return { status: 'saved' };
-  try {
-    await (wanted.length > 0 ? save(provider, wanted) : remove(provider));
-  } catch (error: unknown) {
-    if (isRefusal(error)) throw error;
-  }
+  await orLost(wanted.length > 0 ? save(provider, wanted) : remove(provider));
   const after = await read().catch(() => null);
   const isDone = after !== null && keyOf(after[provider] ?? []) === keyOf(wanted);
   return { status: isDone ? 'saved' : 'unconfirmed' };

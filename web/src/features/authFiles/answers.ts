@@ -14,6 +14,16 @@ export const isStatusAnswer = (answer: unknown, disabled: boolean): boolean =>
 export const isRefusal = (error: unknown): boolean =>
   isRecord(error) && typeof error.status === 'number';
 
+/** The answer to a write, or null when it got lost and only a read can say what was done. */
+export const orLost = async <T>(answer: Promise<T>): Promise<T | null> => {
+  try {
+    return await answer;
+  } catch (error: unknown) {
+    if (isRefusal(error)) throw error;
+    return null;
+  }
+};
+
 /** Whether two texts hold the same JSON; the server writes an upload as it came. */
 export const isSameJson = (a: string, b: string): boolean => {
   if (a === b) return true;

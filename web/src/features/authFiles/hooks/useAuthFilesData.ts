@@ -15,10 +15,11 @@ import {
   holdsSameAccounts,
   isSameAccount,
   isStillListed,
+  isSwitched,
   onCredentialsRead,
   replacedNames,
 } from '@/features/authFiles/accountIdentity';
-import { isOkAnswer, isSameJson, isStatusAnswer } from '@/features/authFiles/answers';
+import { isOkAnswer, isSameJson, isStatusAnswer, orLost } from '@/features/authFiles/answers';
 import { getAuthFileRefreshKey } from '@/features/authFiles/manualRefresh';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { providerBreakdown } from '@/features/authFiles/batchSummary';
@@ -393,11 +394,15 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
   const unconfirmed = t('auth_files.unconfirmed');
 
   /**
-   * How a delete went, by what is still listed. The API client gives an empty answer the look of a
-   * success, so its counts alone say nothing.
+   * Deletes, and tells how it went by what is still listed. The API client gives an empty answer the
+   * look of a success, and a lost one says nothing, so neither is taken for the result.
    */
-  const settleDelete = useCallback(
-    async (names: string[], refused: { name: string }[] = []) => {
+  const deleteAndLook = useCallback(
+    async (names: string[], send: () => Promise<unknown>) => {
+      const answer = (await orLost(send())) as {
+        failed?: { name: string; error: string }[];
+      } | null;
+      const refused = answer?.failed ?? [];
       const now = await readBack();
       const deleted = now ? names.filter((name) => !now.some((file) => file.name === name)) : [];
       const unconfirmed = names.filter(
@@ -413,7 +418,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
           'warning'
         );
       }
-      return { deleted: deleted.length, failed: names.length - deleted.length };
+      return { deleted: deleted.length, failed: names.length - deleted.length, refused };
     },
     [applyDeletedFiles, readBack, showNotification, t]
   );
@@ -482,7 +487,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       const twins = sharedNames(validFiles.map((file) => file.name));
 
       const send = async (replaced: AuthFileItem[]) => {
-        const result = await authFilesApi.uploadFiles(validFiles);
+        const failed = (await orLost(authFilesApi.uploadFiles(validFiles)))?.failed ?? [];
         const now = await readBack();
         /** Whether a file is there: listed as new, written since, or handed out as it was sent. */
         const arrived = async (file: File) => {
@@ -494,7 +499,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
           const name = there[0]?.name ?? storedNames(file.name)[0];
           return isSameJson(await authFilesApi.downloadText(name), await file.text());
         };
-        const refused = new Set(result.failed.map((item) => item.name));
+        const refused = new Set(failed.map((item) => item.name));
         const uploaded: string[] = [];
         const unconfirmed: string[] = [];
         for (const file of validFiles.filter(({ name }) => !refused.has(name))) {
@@ -521,8 +526,8 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
           onFilesMutatedRef.current?.(uploaded);
         }
 
-        if (result.failed.length > 0) {
-          const details = result.failed.map((item) => `${item.name}: ${item.error}`).join('; ');
+        if (failed.length > 0) {
+          const details = failed.map((item) => `${item.name}: ${item.error}`).join('; ');
           showNotification(`${t('notification.upload_failed')}: ${details}`, 'error');
         }
       };
@@ -621,10 +626,11 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
               if (check.now) notifyChanged(name);
               return;
             }
-            const result = await authFilesApi.deleteFile(name);
-            const { deleted } = await settleDelete([name], result.failed);
+            const { deleted, refused } = await deleteAndLook([name], () =>
+              authFilesApi.deleteFile(name)
+            );
             if (deleted > 0) showNotification(t('auth_files.delete_success'), 'success');
-            for (const item of result.failed) {
+            for (const item of refused) {
               showNotification(`${t('notification.delete_failed')}: ${item.error}`, 'error');
             }
           } catch (err: unknown) {
@@ -636,7 +642,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         },
       });
     },
-    [accountText, askAbout, mask, notifyChanged, recheck, settleDelete, showNotification, t]
+    [accountText, askAbout, mask, notifyChanged, recheck, deleteAndLook, showNotification, t]
   );
 
   const handleDeleteAll = useCallback(
@@ -709,10 +715,10 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
               return;
             }
             if (!isFiltered && !isProblemOnly && !isDisabledOnly) {
-              await authFilesApi.deleteAll();
-              const { failed } = await settleDelete([
-                ...new Set(filesToDelete.map((file) => file.name)),
-              ]);
+              const { failed } = await deleteAndLook(
+                [...new Set(filesToDelete.map((file) => file.name))],
+                () => authFilesApi.deleteAll()
+              );
               if (failed > 0) return;
               showNotification(t('auth_files.delete_all_success'), 'success');
               onFilesMutatedRef.current?.();
@@ -724,9 +730,12 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
               }
 
               const names = [...new Set(filesToDelete.map((file) => file.name))];
-              const result = await authFilesApi.deleteFiles(names);
-              const { deleted: success, failed } = await settleDelete(names, result.failed);
-              if (success === 0 && result.failed.length === 0) return;
+              const {
+                deleted: success,
+                failed,
+                refused,
+              } = await deleteAndLook(names, () => authFilesApi.deleteFiles(names));
+              if (success === 0 && refused.length === 0) return;
 
               if (failed === 0 && isDisabledOnly) {
                 showNotification(
@@ -787,7 +796,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         },
       });
     },
-    [askAbout, deselectAll, files, notifySomeChanged, recheck, settleDelete, showNotification, t]
+    [askAbout, deselectAll, files, notifySomeChanged, recheck, deleteAndLook, showNotification, t]
   );
 
   const handleDownload = useCallback(
@@ -939,9 +948,9 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
               if (check.now) notifyChanged(item.name);
               return;
             }
-            const answer = await authFilesApi.resetCooldown(authIndex);
+            const answer = await orLost(authFilesApi.resetCooldown(authIndex));
             if (connectionRevision !== apiClient.getConnectionRevision()) return;
-            if (!isOkAnswer(answer) || answer.auth_index !== authIndex) {
+            if (!isOkAnswer(answer) || answer?.auth_index !== authIndex) {
               await readBack();
               throw new Error(unconfirmed);
             }
@@ -1035,13 +1044,20 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
           else putBack();
           return;
         }
-        const res = await authFilesApi.setStatus(
-          name,
-          nextDisabled,
-          String(item.authIndex ?? '').trim() || undefined
+        const res = await orLost(
+          authFilesApi.setStatus(
+            name,
+            nextDisabled,
+            String(item.authIndex ?? '').trim() || undefined
+          )
         );
         if (revision !== apiClient.getConnectionRevision()) return;
-        if (!isStatusAnswer(res, nextDisabled)) throw new Error(unconfirmed);
+        if (
+          !isStatusAnswer(res, nextDisabled) &&
+          !isSwitched(item, nextDisabled, await readBack())
+        ) {
+          throw new Error(unconfirmed);
+        }
         invalidateInFlightLoads();
         // Another row's check may have read the list before this went through.
         show(nextDisabled);
@@ -1139,14 +1155,19 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         const results = await Promise.allSettled(
           targetNameList.map((key) => {
             const file = targets.get(key)!;
-            return authFilesApi.setStatus(
-              file.name,
-              nextDisabled,
-              String(file.authIndex ?? '').trim() || undefined
+            return orLost(
+              authFilesApi.setStatus(
+                file.name,
+                nextDisabled,
+                String(file.authIndex ?? '').trim() || undefined
+              )
             );
           })
         );
         if (revision !== apiClient.getConnectionRevision()) return;
+        const isUnclear = (result: (typeof results)[number]) =>
+          result.status === 'fulfilled' && !isStatusAnswer(result.value, nextDisabled);
+        const now = results.some(isUnclear) ? await readBack() : null;
         invalidateInFlightLoads();
 
         let successCount = 0;
@@ -1156,7 +1177,10 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
 
         results.forEach((result, index) => {
           const name = targetNameList[index];
-          if (result.status === 'fulfilled' && isStatusAnswer(result.value, nextDisabled)) {
+          const isDone = isUnclear(result)
+            ? isSwitched(targets.get(name)!, nextDisabled, now)
+            : result.status === 'fulfilled';
+          if (isDone) {
             successCount++;
             confirmedDisabled.set(name, nextDisabled);
           } else {
@@ -1302,11 +1326,12 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
               if (check.now) notifySomeChanged();
               return;
             }
-            const result = await authFilesApi.deleteFiles(uniqueNames);
-            const { deleted, failed } = await settleDelete(uniqueNames, result.failed);
+            const { deleted, failed, refused } = await deleteAndLook(uniqueNames, () =>
+              authFilesApi.deleteFiles(uniqueNames)
+            );
             if (failed === 0) {
               showNotification(`${t('auth_files.delete_all_success')} (${deleted})`, 'success');
-            } else if (deleted > 0 || result.failed.length > 0) {
+            } else if (deleted > 0 || refused.length > 0) {
               showNotification(
                 t('auth_files.delete_filtered_partial', {
                   success: deleted,
@@ -1323,7 +1348,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         },
       });
     },
-    [askAbout, files, notifySomeChanged, recheck, settleDelete, showNotification, t]
+    [askAbout, files, notifySomeChanged, recheck, deleteAndLook, showNotification, t]
   );
 
   return {

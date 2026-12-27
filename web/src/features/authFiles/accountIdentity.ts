@@ -25,6 +25,14 @@ export const isSameAccount = (asked: AuthFileItem, now: AuthFileItem): boolean =
 export const isStillListed = (asked: AuthFileItem, now: AuthFileItem[]): boolean =>
   now.some((file) => isSameAccount(asked, file));
 
+/** Whether the list shows an account's switch where it was put. */
+export const isSwitched = (
+  asked: AuthFileItem,
+  disabled: boolean,
+  now: AuthFileItem[] | null
+): boolean =>
+  now?.some((file) => isSameAccount(asked, file) && (file.disabled === true) === disabled) ?? false;
+
 /** Whether the files with these accounts' names hold exactly these accounts. A delete takes the whole file. */
 export const holdsSameAccounts = (asked: AuthFileItem[], now: AuthFileItem[]): boolean => {
   const names = new Set(asked.map((file) => file.name));
