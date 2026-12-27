@@ -71,7 +71,7 @@
     font-weight: 600;
   }
 
-  &:has(+ .rows[hidden]) {
+  &[data-last] {
     border-bottom: 0;
   }
 }

@@ -344,7 +344,12 @@ function PluginInstallOptionsModal({
           aria-labelledby="plugin-store-install-version-mode"
         >
           {modes.map(({ mode, label, hint, disabled }) => (
-            <label key={mode} className={styles.mode} data-disabled={disabled || undefined}>
+            <label
+              key={mode}
+              className={styles.mode}
+              data-checked={versionMode === mode || undefined}
+              data-disabled={disabled || undefined}
+            >
               <input
                 type="radio"
                 name="plugin-store-install-version-mode"

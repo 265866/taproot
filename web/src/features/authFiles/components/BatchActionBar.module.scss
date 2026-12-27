@@ -1,10 +1,10 @@
-/* The floating batch bar. It stands outside the page, so it works out the middle of the column beside
-   the sidebar by itself. */
+/* The floating batch bar. It stands in the shell and outside the page, so it works out the middle of the
+   column beside the sidebar by itself. */
 
 .container {
   --column-center: calc(50% + var(--pg-sidebar-width) / 2);
 
-  :global(:root:has(.pg-shell[data-collapsed])) & {
+  :global(.pg-shell[data-collapsed]) & {
     --column-center: calc(50% + var(--pg-sidebar-collapsed) / 2);
   }
 

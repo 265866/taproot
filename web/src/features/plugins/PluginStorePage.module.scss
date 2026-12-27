@@ -103,7 +103,7 @@
     border-top: 1px solid var(--pg-line);
   }
 
-  &:has(input:checked) {
+  &[data-checked] {
     background: var(--pg-surface-hover);
   }
 

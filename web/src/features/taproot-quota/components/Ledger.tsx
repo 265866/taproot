@@ -269,7 +269,7 @@ export function Ledger({
           const label = getTypeLabel(t, group.provider);
           const listId = `${listsId}-${group.provider}`;
           const pools = group.subPools.length > 0 && (
-            <dl className={styles.subPools}>
+            <dl className={styles.subPools} data-last={!open || undefined}>
               {group.subPools.map((pool) => (
                 <div key={pool.window}>
                   <dt>{windowTitle(t, pool)}</dt>

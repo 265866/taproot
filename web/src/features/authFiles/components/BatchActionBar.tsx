@@ -247,6 +247,7 @@ export function BatchActionBar(props: BatchActionBarProps) {
         </div>
       </div>
     </div>,
-    document.body
+    // The shell says there whether its sidebar is folded.
+    document.querySelector('.pg-shell') ?? document.body
   );
 }

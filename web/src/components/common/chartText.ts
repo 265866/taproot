@@ -1,8 +1,7 @@
 /**
- * Recharts measures each label in one hidden element, whose text it replaces. Pergola has rules
- * such as `:root:has(.pg-dialog)`, for which a browser looks at the whole page again whenever a node
- * comes or goes: on a slow phone 10 ms for each label. So the element is here before Recharts looks
- * for it, and its text changes in the node that it has.
+ * Recharts measures each label in one hidden element, whose text it replaces with a new node each
+ * time. This element is here before Recharts looks for it, and its text changes in the node that it
+ * has. On a slow phone that shows a page with charts about 0.1 seconds sooner on a later visit.
  */
 const SPAN_ID = 'recharts_measurement_span';
 
