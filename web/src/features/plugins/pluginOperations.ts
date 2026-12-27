@@ -1,3 +1,4 @@
+import { isRefusal } from '@/features/authFiles/answers';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
@@ -101,9 +102,6 @@ const unconfirmed = (name: string) =>
     }),
     'warning'
   );
-
-/** A server that answered has refused. Without an answer nobody knows, and the list has to say. */
-const isRefusal = (error: unknown) => isRecord(error) && typeof error.status === 'number';
 
 interface Steps<T, A> {
   /** Reads the list right before. Resolves to `null` when it still shows what was asked about. */

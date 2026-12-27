@@ -188,7 +188,13 @@ describe('a fix in Needs you', () => {
   const held = () => {
     const calls: { answer: (value: unknown) => void; fail: (error: Error) => void }[] = [];
     taprootApi.createBackup = () =>
-      new Promise((resolve, reject) => calls.push({ answer: resolve as never, fail: reject }));
+      new Promise((resolve, reject) =>
+        calls.push({
+          answer: resolve as never,
+          // A refusal has a status; a request that got no answer has none.
+          fail: (error) => reject(Object.assign(error, { status: 500 })),
+        })
+      );
     return calls;
   };
 

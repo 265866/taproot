@@ -10,6 +10,10 @@ export const isOkAnswer = (answer: unknown): boolean => isRecord(answer) && answ
 export const isStatusAnswer = (answer: unknown, disabled: boolean): boolean =>
   isOkAnswer(answer) && (answer as { disabled?: unknown }).disabled === disabled;
 
+/** A server that answered has refused. Without an answer nobody knows, and only a read can say. */
+export const isRefusal = (error: unknown): boolean =>
+  isRecord(error) && typeof error.status === 'number';
+
 /** Whether two texts hold the same JSON; the server writes an upload as it came. */
 export const isSameJson = (a: string, b: string): boolean => {
   if (a === b) return true;

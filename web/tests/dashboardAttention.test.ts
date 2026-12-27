@@ -26,6 +26,7 @@ import {
 } from '@/features/dashboard/model/links';
 import {
   AccountGoneError,
+  AccountReplacedError,
   UnclearAnswerError,
   backupNow,
   enableAccount,
@@ -258,9 +259,11 @@ describe('the links into other pages', () => {
   });
 });
 
+const ALICE = { title: 'Claude: claude-alice is disabled', authIndex: '7' };
+
 describe('an answer that does not say it worked', () => {
   const api = (answer: unknown) => ({
-    listByAuthIndex: async () => [{ name: 'claude-alice.json', authIndex: 7 }],
+    listAccounts: async () => [{ name: 'claude-alice.json', authIndex: 7 }],
     setStatus: async () => answer,
     createBackup: async () => answer as never,
   });
@@ -275,7 +278,7 @@ describe('an answer that does not say it worked', () => {
       { disabled: false },
       { status: 'error', disabled: false },
     ]) {
-      await expect(enableAccount('7', api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
+      await expect(enableAccount(ALICE, api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
     }
     for (const answer of [
       undefined,
@@ -290,7 +293,7 @@ describe('an answer that does not say it worked', () => {
     ]) {
       await expect(backupNow(api(answer))).rejects.toBeInstanceOf(UnclearAnswerError);
     }
-    await enableAccount('7', api({ status: 'ok', disabled: false }));
+    await enableAccount(ALICE, api({ status: 'ok', disabled: false }));
     expect(await backupNow(api({ id: 'b1', bytes: 12 }))).toMatchObject({ bytes: 12 });
   });
 });
@@ -298,9 +301,9 @@ describe('an answer that does not say it worked', () => {
 describe('enable, inline', () => {
   test('finds the credential file by auth index, then enables it', async () => {
     const calls: unknown[] = [];
-    await enableAccount('7', {
-      listByAuthIndex: async (authIndex) => {
-        calls.push(['list', authIndex]);
+    await enableAccount(ALICE, {
+      listAccounts: async () => {
+        calls.push(['list']);
         return [{ name: 'claude-alice.json', authIndex: 7 }];
       },
       setStatus: async (...args) => {
@@ -311,23 +314,66 @@ describe('enable, inline', () => {
         throw new Error('unused');
       },
     });
-    expect(calls).toEqual([
-      ['list', '7'],
-      ['set', 'claude-alice.json', false, '7'],
-    ]);
+    expect(calls).toEqual([['list'], ['set', 'claude-alice.json', false, '7']]);
   });
 
   test('says so when the file is gone instead of switching another one', async () => {
     let switched = false;
     const api = {
-      listByAuthIndex: async () => [{ name: 'other.json', authIndex: '8' }],
+      listAccounts: async () => [{ name: 'other.json', authIndex: '8' }],
       setStatus: async () => void (switched = true),
       createBackup: async () => {
         throw new Error('unused');
       },
     };
-    await expect(enableAccount('7', api)).rejects.toBeInstanceOf(AccountGoneError);
+    await expect(enableAccount(ALICE, api)).rejects.toBeInstanceOf(AccountGoneError);
     expect(switched).toBe(false);
+  });
+
+  test('switches nothing when another account has the file, and so the index', async () => {
+    const switched: string[] = [];
+    const enable = (title: string, file: { email?: string; label?: string }) =>
+      enableAccount(
+        { title: `Claude: ${title} is disabled`, authIndex: '7' },
+        {
+          listAccounts: async () => [{ name: 'dir/one.json', authIndex: '7', ...file }],
+          setStatus: async () => {
+            switched.push(title);
+            return { status: 'ok', disabled: false };
+          },
+          createBackup: async () => {
+            throw new Error('unused');
+          },
+        }
+      );
+    for (const [title, file] of [
+      ['alice@example.com', { email: 'dana@example.com', label: 'alice@example.com' }],
+      ['ce@example.com', { email: 'alice@example.com' }],
+      ['alice@example.com', { label: 'key' }],
+      ['alice@example.com', {}],
+    ] as const) {
+      await expect(enable(title, file)).rejects.toBeInstanceOf(AccountReplacedError);
+    }
+    expect(switched).toEqual([]);
+    // Named as the server names it: by email, else label, else file.
+    await enable('alice@example.com', { email: ' alice@example.com ', label: 'work' });
+    await enable('work', { label: 'work' });
+    await enable('one', {});
+    expect(switched).toEqual(['alice@example.com', 'work', 'one']);
+  });
+
+  test('without an answer it is not known, and a refusal is one', async () => {
+    const api = (error: unknown) => ({
+      listAccounts: async () => [{ name: 'claude-alice.json', authIndex: '7' }],
+      setStatus: () => Promise.reject(error),
+      createBackup: () => Promise.reject(error),
+    });
+    const lost = new TypeError('Failed to fetch');
+    await expect(enableAccount(ALICE, api(lost))).rejects.toBeInstanceOf(UnclearAnswerError);
+    await expect(backupNow(api(lost))).rejects.toBeInstanceOf(UnclearAnswerError);
+    const refused = Object.assign(new Error('disk full'), { status: 500 });
+    await expect(enableAccount(ALICE, api(refused))).rejects.toBe(refused);
+    await expect(backupNow(api(refused))).rejects.toBe(refused);
   });
 });
 
