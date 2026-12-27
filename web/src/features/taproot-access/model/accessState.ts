@@ -6,12 +6,14 @@ import type { AccessDevices, AddressGrant, DeviceGrant } from '@/services/api/ta
 import {
   canonicalText,
   draftFrom,
+  isHeld,
   openQuestions,
   PERMISSIONS,
   reconcile,
   withEdit,
   withQuestions,
   type AccessDraft,
+  type EditField,
 } from './accessModel';
 
 export interface AccessState {
@@ -21,6 +23,11 @@ export interface AccessState {
   draft: AccessDraft;
   /** The edits a running save took. */
   sent: AccessDraft | null;
+  /**
+   * A write ended without a clear answer, or was refused because the lists changed. `data` is what
+   * was read before it, and nothing is saved over it until the lists were read again.
+   */
+  stale: boolean;
 }
 
 /** Splits a draft into what a save sends and what waits for a decision. */
@@ -30,10 +37,14 @@ function takeStanding(
 ): { sent: AccessDraft; rest: AccessDraft } {
   let sent = draft;
   let rest = draftFrom();
-  for (const device of data.devices) {
-    for (const field of openQuestions(device, draft)) {
-      rest = withEdit(rest, device.id, field, draft.devices[device.id]?.[field]);
-      sent = withEdit(sent, device.id, field, undefined);
+  const devices = new Map(data.devices.map((device) => [device.id, device]));
+  for (const [id, edits] of Object.entries(draft.devices)) {
+    const device = devices.get(id);
+    const waits = device ? openQuestions(device, draft) : [];
+    for (const field of Object.keys(edits) as EditField[]) {
+      if (!waits.includes(field) && !isHeld(device, edits[field]!)) continue;
+      rest = withEdit(rest, id, field, edits[field]);
+      sent = withEdit(sent, id, field, undefined);
     }
   }
   return {
@@ -70,8 +81,8 @@ function withSent(data: AccessDevices, sent: AccessDraft): AccessDevices {
 
 /**
  * The draft after a save that did not go through: the edits it held, then what was edited while it
- * ran. Undoing an edit meanwhile leaves none. With `unsure` nobody knows whether the save arrived,
- * so nothing it gave is given again before somebody has looked.
+ * ran. Undoing an edit meanwhile leaves none that lasts once the lists are compared. With `unsure` nobody knows whether the save arrived,
+ * so nothing is given again before somebody has looked.
  */
 function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): AccessDraft {
   let next: AccessDraft = {
@@ -94,8 +105,17 @@ function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): Access
       if (!edit) continue;
       const first = before?.[field];
       if (first) {
-        // It turned back what was sent. What was taken back must be off, whoever else gave it.
-        next = withEdit(next, id, field, edit.to ? undefined : edit);
+        // It turned back what was sent. What was taken back must be off, whoever else gave it. What
+        // was given back is as it was, unless the save may have arrived, or somebody else took it
+        // too. Then it is off, and that is a question.
+        next = withEdit(
+          next,
+          id,
+          field,
+          edit.to
+            ? { ...edit, seen: edit.under ?? edit.seen, asks: unsure ? 'unclear' : 'changed' }
+            : { ...edit, ...(unsure ? { unsure: true as const } : {}) }
+        );
         continue;
       }
       // It was made on what was sent for the device's other permission, which may not be there.
@@ -123,7 +143,11 @@ function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): Access
     ...next,
     add: [
       ...next.add.filter((entry) => !removed.includes(key(entry))),
-      ...later.add.filter((entry) => !readded.includes(entry)),
+      ...later.add.map((entry) =>
+        readded.includes(entry)
+          ? { ...entry, asks: unsure ? ('unclear' as const) : ('changed' as const) }
+          : entry
+      ),
     ],
     remove: [
       ...sent.remove.filter((k) => !readded.some((entry) => key(entry) === k)),
@@ -133,7 +157,7 @@ function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): Access
 }
 
 /** What the answer of a save says is stored. */
-interface SavedAccess {
+export interface SavedAccess {
   version: string;
   devices: DeviceGrant[];
   addresses: AddressGrant[];
@@ -161,6 +185,20 @@ function withSaved(data: AccessDevices, access: SavedAccess): AccessDevices {
   };
 }
 
+const contents = (devices: readonly DeviceGrant[], addresses: readonly AddressGrant[]) =>
+  JSON.stringify([
+    devices.map(({ id, proxy, admin }) => `${id} ${proxy} ${admin}`).sort(),
+    addresses.map(({ cidr }) => canonicalText(cidr)).sort(),
+  ]);
+
+/** Whether the lists an answer says are stored are those that were sent. */
+export const isStored = (
+  saved: SavedAccess,
+  sent: { devices?: DeviceGrant[]; addresses?: AddressGrant[] }
+) =>
+  contents(saved.devices, saved.addresses) ===
+  contents(sent.devices ?? saved.devices, sent.addresses ?? saved.addresses);
+
 /** The lists as the page shows them, without the draft: a save that runs counts as done. */
 export const shownLists = ({ data, sent }: AccessState) => (sent ? withSent(data, sent) : data);
 
@@ -184,7 +222,7 @@ export function afterRead(state: AccessState | null, data: AccessDevices): Acces
       ),
     };
   }
-  return settled({ data, draft: state?.draft ?? draftFrom(), sent });
+  return settled({ data, draft: state?.draft ?? draftFrom(), sent, stale: false });
 }
 
 /** The state after an edit. */
@@ -203,18 +241,31 @@ export function afterEdit(
       }
     }
   }
-  return { ...state, draft };
+  // Lists that may be out of date do not say which edits are none.
+  return state.stale ? { ...state, draft } : settled({ ...state, draft });
 }
 
 /** The state while a save of the edits runs. Those that wait for a decision stay behind. */
 export function duringSave(state: AccessState): AccessState {
   const { sent, rest } = takeStanding(state.data, state.draft);
-  return { data: state.data, draft: rest, sent };
+  return { ...state, draft: rest, sent };
 }
 
-/** The state once a save was answered with the lists it stored. */
-export const afterSave = (state: AccessState, saved: SavedAccess): AccessState =>
-  settled({ data: withSaved(state.data, saved), draft: state.draft, sent: null });
+/**
+ * The state once a save was answered with the lists it stored. `sentWith` is the version it was sent
+ * with, which the server had as it took the save. Lists of another version that were read meanwhile
+ * are what came after it, so they are newer than this answer and stay.
+ */
+export const afterSave = (
+  state: AccessState,
+  saved: SavedAccess,
+  sentWith: string | undefined
+): AccessState =>
+  settled({
+    ...state,
+    data: state.data.version === sentWith ? withSaved(state.data, saved) : state.data,
+    sent: null,
+  });
 
 /** How a save failed. `outdated` and `unclear` need the lists read again before anything else. */
 export type SaveFailure = 'refused' | 'outdated' | 'unclear';
@@ -225,5 +276,10 @@ export function afterFailedSave(state: AccessState, failure: SaveFailure): Acces
   const draft = putBack(state.sent, state.draft, failure === 'unclear');
   // The lists that are read next say which edits are done, not the ones the page still shows.
   const compare = failure === 'refused' ? reconcile : withQuestions;
-  return { data: state.data, draft: compare(state.data, draft), sent: null };
+  return {
+    data: state.data,
+    draft: compare(state.data, draft),
+    sent: null,
+    stale: state.stale || failure !== 'refused',
+  };
 }

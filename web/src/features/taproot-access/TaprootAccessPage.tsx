@@ -38,7 +38,7 @@ import {
 } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { readAccessFocus } from '@/router/deepLinks';
-import { UnclearAnswer, hasFields } from '@/features/taproot-settings/answers';
+import { UnclearAnswer } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { MaskedValueChip } from '@/components/common/MaskedValueChip';
 import { useMaskableField } from '@/features/taproot-logs/hooks/useMaskableField';
@@ -76,6 +76,7 @@ import {
   draftFrom,
   draftLabel,
   draftPermissions,
+  heldCount,
   isNew,
   labelFor,
   layoutDevices,
@@ -104,12 +105,14 @@ import {
   type Permissions,
   type SwitchLock,
 } from './model/accessModel';
+import { checkedMe, isWhole, readAccess } from './readAccess';
 import {
   afterEdit,
   afterFailedSave,
   afterRead,
   afterSave,
   duringSave,
+  isStored,
   shownLists,
   type AccessState,
   type SaveFailure,
@@ -164,8 +167,9 @@ export function TaprootAccessPage() {
     async (keepError = false) => {
       const seq = ++loadSeq.current;
       try {
-        const [data, who] = await Promise.all([taprootApi.accessDevices(), taprootApi.me()]);
+        const [data, me] = await Promise.all([readAccess(t), taprootApi.me()]);
         if (seq !== loadSeq.current) return REFRESH_CANCELLED;
+        const who = checkedMe(me, t);
         change((current) => afterRead(current, data));
         setMe(who);
         setNow(Date.now());
@@ -178,7 +182,7 @@ export function TaprootAccessPage() {
         return refreshFailed(err);
       }
     },
-    [change]
+    [change, t]
   );
   useEffect(() => {
     void load();
@@ -198,7 +202,10 @@ export function TaprootAccessPage() {
       !!loaded?.sent ||
       (!!loaded &&
         !!shown &&
-        changeCount(shown, loaded.draft) + questionCount(shown, loaded.draft) > 0),
+        changeCount(shown, loaded.draft) +
+          questionCount(shown, loaded.draft) +
+          heldCount(shown, loaded.draft) >
+          0),
     dialog: {
       title: t('taproot_access.unsaved_title'),
       message: t('taproot_access.unsaved_message'),
@@ -208,27 +215,23 @@ export function TaprootAccessPage() {
     },
   });
 
-  /** Sends an access section. The answer has to carry the saved lists. */
+  const staleReason = t('taproot_access.stale', {
+    defaultValue:
+      'It is not known what is saved now, so nothing more can be saved until the lists were read. Refresh to read them.',
+  });
+
+  /** Sends an access section. The answer has to carry the lists it stored, and their version. */
   const put = async (access: NonNullable<TaprootSettingsUpdate['access']>) => {
     const saved = await taprootApi.putSettings({ access });
     const lists = saved?.access;
-    if (
-      !Array.isArray(lists?.devices) ||
-      !lists.devices.every((d) =>
-        hasFields(d, { id: 'string', proxy: 'boolean', admin: 'boolean' })
-      ) ||
-      !Array.isArray(lists.addresses) ||
-      !lists.addresses.every((a) => hasFields(a, { cidr: 'string', note: 'string' }))
-    ) {
-      throw new UnclearAnswer(t);
-    }
+    if (!isWhole(lists) || !isStored(lists, access)) throw new UnclearAnswer(t);
     return lists;
   };
 
   /** Reads the lists again right before a write that was decided on what they said. */
   const readAgain = async () => {
     const seq = ++loadSeq.current;
-    const data = await taprootApi.accessDevices().catch((err: unknown) => {
+    const data = await readAccess(t).catch((err: unknown) => {
       throw new NotSent(getErrorMessage(err));
     });
     if (seq === loadSeq.current) change((current) => afterRead(current, data));
@@ -261,7 +264,7 @@ export function TaprootAccessPage() {
       'Access changed on the server since this page loaded, so nothing was saved. The page now shows the saved lists with your edits on top. Check them and save again.',
   });
   const save = async () => {
-    if (checking || latest.current?.sent) return;
+    if (checking || latest.current?.sent || latest.current?.stale) return;
     setChecking(true);
     setSaveError('');
     const problem = await forgetProblem().catch(getErrorMessage);
@@ -285,7 +288,7 @@ export function TaprootAccessPage() {
     };
     try {
       const saved = await put(result.update);
-      change((current) => current && afterSave(current, saved));
+      change((current) => current && afterSave(current, saved, result.update.version));
       showNotification(t('taproot_access.saved'), 'success');
       await load();
     } catch (err: unknown) {
@@ -339,8 +342,7 @@ export function TaprootAccessPage() {
         if (!stillStands(data, asked)) throw new AskedChanged();
         loadSeq.current++;
         // With the version, the server refuses when something changed after that read.
-        const access = update(data);
-        const { devices } = await put(data.version ? { version: data.version, ...access } : access);
+        const { devices } = await put({ version: data.version, ...update(data) });
         const grant = devices.find(({ id }) => id === nodeId);
         if (grant?.proxy !== form.proxy || grant.admin !== form.admin) throw new UnclearAnswer(t);
       },
@@ -354,7 +356,10 @@ export function TaprootAccessPage() {
       case 'save_failed': {
         const { error } = outcome;
         const failure = saveFailure(error);
-        if (failure !== 'refused') await reload();
+        if (failure !== 'refused') {
+          change((current) => current && { ...current, stale: true });
+          await reload();
+        }
         const changed = failure === 'outdated' || error instanceof AskedChanged;
         const message = changed ? askedChanged(asked) : getErrorMessage(error);
         const now = latest.current && openRequest(latest.current.data, nodeId);
@@ -421,6 +426,7 @@ export function TaprootAccessPage() {
           query={query}
           now={now}
           saving={checking || loaded.sent !== null}
+          blocked={loaded.stale ? staleReason : undefined}
           sending={sending}
           saveError={saveError}
           onSave={() => void save()}
@@ -531,6 +537,8 @@ export interface AccessViewProps {
   saving: boolean;
   /** How many changes a running save took. They are in `data` already, and not in the draft. */
   sending?: number;
+  /** Why nothing can be saved now. */
+  blocked?: string;
   saveError: string;
   onSave: () => void;
   onReset: () => void;
@@ -577,6 +585,7 @@ export function AccessView({
   now,
   saving,
   sending = 0,
+  blocked,
   saveError,
   onSave,
   onReset,
@@ -591,6 +600,7 @@ export function AccessView({
   const layout = useMemo(() => layoutDevices(data, me, query, now), [data, me, query, now]);
   const changes = changeCount(data, draft) + sending;
   const questions = questionCount(data, draft);
+  const held = heldCount(data, draft);
   const searching = query.trim() !== '';
   // A device that lost its access is folded away, and what waits for a decision has to be seen.
   const showFolded =
@@ -703,6 +713,12 @@ export function AccessView({
       {data.tailnetError && (
         <Callout tone="warning" look="line" announce="soon">
           {mask(t('taproot_access.tailnet_error', { message: data.tailnetError }))}
+          {held > 0 &&
+            ` ${t('taproot_access.held', {
+              defaultValue_one: '1 of your changes waits until it can be read.',
+              defaultValue_other: '{{count}} of your changes wait until it can be read.',
+              count: held,
+            })}`}
         </Callout>
       )}
 
@@ -715,7 +731,7 @@ export function AccessView({
                 request={request}
                 device={data.devices.find((d) => d.id === request.nodeId)}
                 now={now}
-                disabled={!data.enabled}
+                disabled={!data.enabled || blocked !== undefined}
                 onAllow={onAllow}
                 onDeny={onDeny}
                 focused={request.nodeId === focusNodeId}
@@ -760,7 +776,7 @@ export function AccessView({
         onSave={onSave}
         onDiscard={onReset}
         busy={saving}
-        disabledReason={data.enabled ? undefined : t('taproot_access.disabled')}
+        disabledReason={data.enabled ? blocked : t('taproot_access.disabled')}
         error={saveError ? mask(saveError) : undefined}
       />
     </>
@@ -1158,18 +1174,25 @@ function DeviceQuestion({
   const permission = t(`taproot_access.${field}`);
   const other = field === 'proxy' ? 'admin' : 'proxy';
   const values = { permission, other: t(`taproot_access.${other}`) };
+  const edit = edits[field];
+  const others = edit && edit.seen[other] !== device[other];
   const text =
-    edits[field]?.asks === 'unclear'
+    edit?.asks === 'unclear'
       ? t('taproot_access.grant_unsure', {
           defaultValue: 'The last save had no clear answer. {{permission}} is off now.',
           ...values,
         })
-      : t(device[other] ? 'taproot_access.other_turned_on' : 'taproot_access.other_turned_off', {
-          defaultValue: device[other]
-            ? 'Somebody else turned on {{other}} after you turned on {{permission}}. {{permission}} is still off.'
-            : 'Somebody else turned off {{other}} after you turned on {{permission}}. {{permission}} is still off.',
-          ...values,
-        });
+      : !others
+        ? t('taproot_access.turned_off_too', {
+            defaultValue: 'Somebody else turned off {{permission}} meanwhile. It is still off.',
+            ...values,
+          })
+        : t(device[other] ? 'taproot_access.other_turned_on' : 'taproot_access.other_turned_off', {
+            defaultValue: device[other]
+              ? 'Somebody else turned on {{other}} after you turned on {{permission}}. {{permission}} is still off.'
+              : 'Somebody else turned off {{other}} after you turned on {{permission}}. {{permission}} is still off.',
+            ...values,
+          });
   return (
     <Question
       text={text}
@@ -1179,6 +1202,7 @@ function DeviceQuestion({
       })}
       no={t('taproot_access.grant_drop', { defaultValue: 'Leave it off' })}
       name={name}
+      about={t(`taproot_access.${field}_label`, { name })}
       onYes={answer(true)}
       onNo={answer(false)}
     />
@@ -1213,6 +1237,7 @@ function Question({
   yes,
   no,
   name,
+  about = name,
   onYes,
   onNo,
 }: {
@@ -1221,6 +1246,8 @@ function Question({
   no: string;
   /** Tells the buttons of different rows apart. */
   name: string;
+  /** Tells the two questions of one row apart, where `no` does not. */
+  about?: string;
   onYes: () => void;
   onNo: () => void;
 }) {
@@ -1230,7 +1257,7 @@ function Question({
       <Button size="sm" aria-label={`${yes}: ${name}`} onClick={onYes}>
         {yes}
       </Button>
-      <Button size="sm" variant="ghost" aria-label={`${no}: ${name}`} onClick={onNo}>
+      <Button size="sm" variant="ghost" aria-label={`${no}: ${about}`} onClick={onNo}>
         {no}
       </Button>
     </span>
