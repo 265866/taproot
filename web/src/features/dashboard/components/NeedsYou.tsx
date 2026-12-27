@@ -19,7 +19,7 @@ import { useNotificationStore } from '@/stores';
 import { formatFileSize } from '@/utils/format';
 import { getErrorMessage } from '@/utils/helpers';
 import type { Read } from '../hooks/useDashboardData';
-import { NeedsYouRunsContext, useFixRuns } from '../hooks/needsYouRuns';
+import { NeedsYouRunsContext, occurrenceOf, useFixRuns } from '../hooks/needsYouRuns';
 import { useReservedHeight } from '../hooks/useReservedHeight';
 import { itemAction, itemCategoryKey, shortLabelKey } from '../model/attentionActions';
 import {
@@ -124,7 +124,7 @@ export function NeedsYou({
   };
 
   const items = (data?.items ?? []).map((item): NeedsYouItem => ({
-    id: item.id,
+    id: occurrenceOf(item),
     severity: SEVERITY[item.severity],
     category: t(itemCategoryKey(item)),
     since: item.since || null,

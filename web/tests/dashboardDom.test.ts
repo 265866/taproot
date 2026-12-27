@@ -255,6 +255,34 @@ describe('a fix in Needs you', () => {
     page.unmount();
   });
 
+  test('says nothing under a later alert with the same id, and runs once for both', async () => {
+    const calls = held();
+    const page = mount();
+    page.render(shell(true));
+    await click(button(page.container));
+    page.render(shell(false));
+    const later = { ...backup, title: 'The backup failed again', since: '2026-11-10T12:30:00Z' };
+    page.render(shell(true, [later]));
+    const row = () =>
+      [...page.container.querySelectorAll('li')].find((li) =>
+        li.textContent!.includes('The backup failed again')
+      )!;
+    // The first one is still writing, so the later one waits for it.
+    expect(button(row()).getAttribute('aria-busy')).toBe('true');
+    await click(button(row()));
+    expect(calls).toHaveLength(1);
+    page.render(shell(false, [later]));
+    await act(async () => calls[0].answer({ id: 'b1', bytes: 128 }));
+    page.render(shell(true, [later]));
+    expect(row().textContent).not.toContain('Backed up');
+    // What came of the first is said once, in a row of its own.
+    const list = page.container.querySelector('.pg-needs-items')!;
+    expect(list.textContent!.split('Backed up (128 B).')).toHaveLength(2);
+    await click(button(row()));
+    expect(calls).toHaveLength(2);
+    page.unmount();
+  });
+
   test('that failed loses its button when the alert is withdrawn later', async () => {
     const calls = held();
     const page = mount();
