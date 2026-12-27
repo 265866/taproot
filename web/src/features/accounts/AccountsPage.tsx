@@ -113,6 +113,7 @@ export function AccountsPage() {
   const [selecting, setSelecting] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleTakesFocus = useRef(false);
   // The managed account stays set after closing so the sheet's exit animation keeps its content.
   const [manageKey, setManageKey] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
@@ -400,8 +401,15 @@ export function AccountsPage() {
     closeModels();
     setManageOpen(false);
     setManageKey(null);
-    titleRef.current?.focus();
+    titleTakesFocus.current = true;
   }, [closeModels, closePrefixProxyEditor, managedGone]);
+  // The question that deleted it holds the focus until it has closed.
+  const asking = useNotificationStore((state) => state.confirmation.isOpen);
+  useEffect(() => {
+    if (asking || !titleTakesFocus.current) return;
+    titleTakesFocus.current = false;
+    titleRef.current?.focus();
+  }, [asking, managedGone]);
 
   const statusOptions = STATUS_FILTERS.map((value) => ({
     value,

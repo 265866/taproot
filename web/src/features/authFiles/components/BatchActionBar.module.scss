@@ -7,7 +7,8 @@
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   left: var(--content-center-x, 50%);
   z-index: var(--pg-z-strip);
-  width: min(960px, calc(100vw - 24px));
+  // The column may be off the window's centre, beside the sidebar, and the bar stays inside both.
+  width: min(960px, calc(2 * (100% - var(--content-center-x, 50%)) - 24px));
   transform: translateX(-50%);
   pointer-events: none;
 }

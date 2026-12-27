@@ -51,7 +51,7 @@
 }
 
 // Pinned under the page's strip, so the whole panel fits whatever the page has scrolled to.
-@media (max-width: $breakpoint-mobile) {
+@media (max-width: 960px) {
   .panel {
     position: fixed;
     top: auto;
@@ -59,6 +59,8 @@
     bottom: max(16px, env(safe-area-inset-bottom));
     left: 16px;
     width: auto;
+    max-width: 560px;
+    margin-inline: auto 0;
     max-height: calc(100dvh - var(--pg-sticky-top) - 32px);
   }
 

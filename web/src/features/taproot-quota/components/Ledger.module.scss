@@ -197,7 +197,7 @@
 }
 
 .cellLabel {
-  @include text-ellipsis;
+  overflow-wrap: anywhere;
   color: var(--pg-text-muted);
   font-size: var(--pg-fs-table);
 }
@@ -238,7 +238,7 @@
 .cellFoot {
   color: var(--pg-text-faint);
   font-size: var(--pg-fs-meta);
-  @include text-ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .side {
