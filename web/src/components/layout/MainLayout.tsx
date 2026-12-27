@@ -13,6 +13,7 @@ import {
 import { summarizeRefreshAll, triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { MainRoutes } from '@/router/MainRoutes';
 import { pluginsApi } from '@/services/api';
+import { readPlugins } from '@/features/plugins/readPlugins';
 import { useAuthStore, useConfigStore } from '@/stores';
 import { useAttentionFeed } from '@/stores/useAttentionFeed';
 import {
@@ -38,27 +39,31 @@ function usePluginPages() {
   const apiBase = useAuthStore((state) => state.apiBase);
   const [pages, setPages] = useState(NO_PLUGIN_PAGES);
 
-  const load = useCallback(async () => {
-    if (!connected || !supportsPlugin) {
-      setPages(NO_PLUGIN_PAGES);
-      return;
-    }
-    try {
-      const { plugins } = await pluginsApi.list();
-      setPages(collectPluginResourceEntries(plugins));
-    } catch {
-      setPages(NO_PLUGIN_PAGES);
-    }
-  }, [connected, supportsPlugin]);
+  const read = useCallback(
+    async (list: typeof pluginsApi.list) => {
+      if (!connected || !supportsPlugin) {
+        setPages(NO_PLUGIN_PAGES);
+        return;
+      }
+      try {
+        const { plugins } = await list();
+        setPages(collectPluginResourceEntries(plugins));
+      } catch {
+        setPages(NO_PLUGIN_PAGES);
+      }
+    },
+    [connected, supportsPlugin]
+  );
+  const load = useCallback(() => read(pluginsApi.list), [read]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
+    const timer = window.setTimeout(() => void read(readPlugins), 0);
     window.addEventListener(PLUGIN_RESOURCES_REFRESH_EVENT, load);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener(PLUGIN_RESOURCES_REFRESH_EVENT, load);
     };
-  }, [apiBase, load]);
+  }, [apiBase, load, read]);
 
   return { pages, load, supportsPlugin, apiBase };
 }

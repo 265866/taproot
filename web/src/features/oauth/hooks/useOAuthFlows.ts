@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotificationStore } from '@/stores';
-import { oauthApi, pluginsApi } from '@/services/api';
+import { oauthApi } from '@/services/api';
+import { readPlugins } from '@/features/plugins/readPlugins';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { createOAuthAttempts, type OAuthAttempt } from '../oauthAttempts';
@@ -63,8 +64,7 @@ export function usePluginOAuthProviders(apiBase: string) {
 
   useEffect(() => {
     let cancelled = false;
-    pluginsApi
-      .list()
+    readPlugins()
       .then((response) => {
         if (!cancelled)
           setPluginProviders(buildPluginOAuthProviderCards(response.plugins, apiBase));

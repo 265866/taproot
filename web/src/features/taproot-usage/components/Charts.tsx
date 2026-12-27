@@ -5,7 +5,6 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  CartesianGrid,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -16,6 +15,7 @@ import {
   type TooltipValueType,
 } from 'recharts';
 import type { UsageBucket } from '@/services/api/taproot';
+import { ChartGrid } from '@/components/common/ChartGrid';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTouchReadout } from '@/hooks/useTouchReadout';
 import {
@@ -210,7 +210,7 @@ export function StackedSeries({
       >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows as object[]} margin={CHART_MARGIN} accessibilityLayer={false}>
-            <CartesianGrid vertical={false} stroke="var(--pg-chart-grid)" />
+            <ChartGrid vertical={false} stroke="var(--pg-chart-grid)" />
             <XAxisFor axis={axis} />
             {yAxis}
             <Tooltip
@@ -253,7 +253,7 @@ export function StackedSeries({
           barCategoryGap="18%"
           accessibilityLayer={false}
         >
-          <CartesianGrid vertical={false} stroke="var(--pg-chart-grid)" />
+          <ChartGrid vertical={false} stroke="var(--pg-chart-grid)" />
           <XAxisFor axis={axis} />
           {yAxis}
           <Tooltip
@@ -439,7 +439,7 @@ export function PercentileChart({
       <div ref={touchRef} className={styles.chart} role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={CHART_MARGIN} accessibilityLayer={false}>
-            <CartesianGrid vertical={false} stroke="var(--pg-chart-grid)" />
+            <ChartGrid vertical={false} stroke="var(--pg-chart-grid)" />
             <XAxisFor axis={axis} />
             <YAxis
               tick={AXIS_TICK}
