@@ -630,7 +630,7 @@ describe('the Claude tab', () => {
   test('shows how taproot decides, the usable resets, and the history with emails masked', () => {
     const html = render();
     expect(html).not.toContain('alice@example.com');
-    const modes = [...html.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]);
+    const modes = [...html.matchAll(/role="radio"[^>]*>(?:<[^>]+>)*([^<]+)</g)].map((m) => m[1]);
     expect(modes.slice(0, 2)).toEqual(['Off', 'Live']);
     // The plan's state and the server's sentence, masked.
     expect(html).toContain('Waiting');

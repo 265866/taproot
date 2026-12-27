@@ -1,17 +1,23 @@
 import { useTranslation } from 'react-i18next';
-import { Section } from '@/components/ui/Section';
+import {
+  Badge,
+  EmptyState,
+  List,
+  ListRow,
+  MetaRow,
+  Section,
+  StatusLabel,
+  type Tone,
+} from 'pergola';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { ResetHistoryEntry } from '@/services/api/resets';
 import { formatWhen } from '../model';
-import styles from '../ResetsPage.module.scss';
 
-const STATE_TAG: Record<string, string> = {
-  settled: styles.tagOk,
-  unknown: styles.tagDanger,
-  pending: styles.tagWarning,
-  abandoned: '',
-  simulated: '',
-  failed: styles.tagWarning,
+const STATE_TONE: Record<string, Tone> = {
+  settled: 'ok',
+  unknown: 'danger',
+  pending: 'warning',
+  failed: 'warning',
 };
 
 /**
@@ -24,42 +30,43 @@ export function ResetHistory({ history, now }: { history: ResetHistoryEntry[]; n
   return (
     <Section title={t('resets.history.title')}>
       {history.length === 0 ? (
-        <p className={styles.empty}>{t('resets.history.empty')}</p>
+        <EmptyState look="line" title={t('resets.history.empty')} />
       ) : (
-        <ul className={styles.history}>
+        <List label={t('resets.history.title')}>
           {history.map((entry) => {
             const at = formatWhen(entry.at, now);
             const outcome = [entry.result, entry.reason].filter(Boolean).join(' · ');
             return (
-              <li key={entry.id} className={styles.historyRow}>
-                <div className={styles.historyMain}>
-                  {entry.state && (
-                    <span className={`${styles.tag} ${STATE_TAG[entry.state]}`}>
-                      {t(`resets.history.state.${entry.state}`)}
-                    </span>
-                  )}
-                  {entry.dryRun && (
-                    <span className={styles.tag}>{t('resets.history.dry_run')}</span>
-                  )}
-                  <span className={styles.historyWhat}>
-                    {mask(
-                      t('resets.history.what', {
-                        reset: entry.grantLabel || entry.grantId,
-                        account: entry.label || entry.authIndex,
-                      })
+              <ListRow
+                key={entry.id}
+                title={mask(
+                  t('resets.history.what', {
+                    reset: entry.grantLabel || entry.grantId,
+                    account: entry.label || entry.authIndex,
+                  })
+                )}
+                tags={
+                  <>
+                    {entry.state && (
+                      <StatusLabel look="pill" tone={STATE_TONE[entry.state] ?? 'neutral'}>
+                        {t(`resets.history.state.${entry.state}`)}
+                      </StatusLabel>
                     )}
-                  </span>
-                </div>
-                <div className={styles.historyMeta}>
-                  <span title={at?.absolute}>{at ? at.absolute : '—'}</span>
-                  <span>{t(`resets.history.trigger.${entry.trigger ?? 'unknown'}`)}</span>
-                  {outcome && <span>{mask(outcome)}</span>}
-                </div>
-                {entry.detail && <p className={styles.historyDetail}>{mask(entry.detail)}</p>}
-              </li>
+                    {entry.dryRun && <Badge>{t('resets.history.dry_run')}</Badge>}
+                  </>
+                }
+                detail={
+                  <MetaRow>
+                    {at ? at.absolute : '—'}
+                    {t(`resets.history.trigger.${entry.trigger ?? 'unknown'}`)}
+                    {outcome ? mask(outcome) : null}
+                  </MetaRow>
+                }
+                below={entry.detail ? mask(entry.detail) : undefined}
+              />
             );
           })}
-        </ul>
+        </List>
       )}
     </Section>
   );

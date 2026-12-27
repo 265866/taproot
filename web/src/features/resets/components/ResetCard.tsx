@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { IconArrowRight } from '@/components/ui/icons';
+import { KeyValue, KeyValueRow, LineClamp, LinkButton, StatusLabel } from 'pergola';
 import { manageAccountLink } from '@/features/dashboard/model/links';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { ResetChoiceUpdate, ResetSettings } from '@/services/api/resets';
@@ -64,23 +63,21 @@ export function ResetCard({
             <span className={styles.note}>{t('resets.left', { count: left })}</span>
           )}
           {nextUp && (
-            <span className={`${styles.tag} ${styles.tagWarning}`}>{t('resets.next_up')}</span>
+            <StatusLabel look="pill" tone="warning">
+              {t('resets.next_up')}
+            </StatusLabel>
           )}
           {outlook && (
-            <span
-              className={
-                outlook.kind === 'not_needed' ? styles.tag : `${styles.tag} ${styles.tagWarning}`
-              }
-            >
+            <StatusLabel look="pill" tone={outlook.kind === 'not_needed' ? 'neutral' : 'warning'}>
               {t(`resets.forecast.${outlook.kind}`)}
-            </span>
+            </StatusLabel>
           )}
         </div>
         <p className={styles.cardOwner}>{owner}</p>
         {label && (
-          <p className={styles.cardLabel} title={mask(label)}>
-            {mask(label)}
-          </p>
+          <div className={styles.cardLabel}>
+            <LineClamp lines={2}>{mask(label)}</LineClamp>
+          </div>
         )}
         {unusable ? (
           <p className={styles.note}>{t(`resets.account.${account.state}`)}</p>
@@ -88,22 +85,18 @@ export function ResetCard({
           grant.blockedReason && <p className={styles.note}>{mask(grant.blockedReason)}</p>
         )}
       </div>
-      <dl className={styles.facts}>
-        <div>
-          <dt>{t('resets.gives_back')}</dt>
-          <dd>
-            {grant.refill === null
-              ? '—'
-              : t('resets.refill_value', { percent: formatPercent(grant.refill) })}
-          </dd>
-        </div>
-        <div>
-          <dt>{t(grants.length > 1 ? 'resets.next_expires' : 'resets.expires')}</dt>
-          <dd>
-            {expires ? (
+      <KeyValue layout="grid">
+        <KeyValueRow label={t('resets.gives_back')}>
+          {grant.refill === null
+            ? '—'
+            : t('resets.refill_value', { percent: formatPercent(grant.refill) })}
+        </KeyValueRow>
+        <KeyValueRow
+          label={t(grants.length > 1 ? 'resets.next_expires' : 'resets.expires')}
+          note={
+            expires && (
               <>
-                {expires.relative}
-                <span className={styles.subline}>{expires.absolute}</span>
+                {expires.absolute}
                 {outlook?.kind === 'needed' && (
                   <span className={styles.subline}>
                     {t('resets.forecast.needed_line', {
@@ -115,12 +108,12 @@ export function ResetCard({
                   <span className={styles.subline}>{t('resets.forecast.not_needed_line')}</span>
                 )}
               </>
-            ) : (
-              t('resets.no_expiry')
-            )}
-          </dd>
-        </div>
-      </dl>
+            )
+          }
+        >
+          {expires ? expires.relative : t('resets.no_expiry')}
+        </KeyValueRow>
+      </KeyValue>
       <div className={styles.cardSide}>
         {grant.automatable ? (
           <GrantChoiceControl
@@ -145,9 +138,14 @@ export function ResetCard({
         )}
         <div className={styles.cardLinks}>
           {!unusable && (
-            <Link className={styles.useNow} to={manageAccountLink(provider, account.authIndex)}>
-              {t('resets.use_now')} <IconArrowRight size={14} aria-hidden />
-            </Link>
+            <LinkButton
+              variant="link"
+              size="sm"
+              arrow
+              href={manageAccountLink(provider, account.authIndex)}
+            >
+              {t('resets.use_now')}
+            </LinkButton>
           )}
         </div>
       </div>

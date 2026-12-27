@@ -20,7 +20,7 @@ export function HowItWorks({ settings }: { settings: ResetSettings }) {
     percent: formatPercent(settings.minRefill ?? 0.2),
   };
   const section = (key: string, items: string[]) => (
-    <section className={styles.howSection}>
+    <section>
       <h3 className={styles.howTitle}>{t(`resets.how.${key}.title`)}</h3>
       <ul className={styles.howList}>
         {items.map((item) => (

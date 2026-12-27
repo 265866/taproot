@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { Select } from '@/components/ui/Select';
+import { SegmentedControl, Select } from 'pergola';
 import {
   RESET_CHOICE_MODES,
   RESET_UNTIL_CHOICES,
@@ -69,18 +68,18 @@ export function GrantChoiceControl({
         options={options}
         value={choice.mode}
         onChange={(mode) => send(mode, null)}
-        ariaLabel={t('resets.choice.label', { name, account: accountName })}
-        fullWidth
+        label={t('resets.choice.label', { name, account: accountName })}
+        size="sm"
+        block
       />
       {choice.mode === 'use_when_out' && (
         <Select
           size="sm"
-          fullWidth={false}
-          className={styles.untilSelect}
+          width="content"
           value={until ? CURRENT : 'none'}
           options={untilOptions}
           disabled={busy}
-          ariaLabel={t('resets.choice.until_label', { name, account: accountName })}
+          label={t('resets.choice.until_label', { name, account: accountName })}
           onChange={(value) => {
             const picked = RESET_UNTIL_CHOICES.find((option) => option === value);
             if (picked) send('use_when_out', untilFromChoice(picked, Date.now()));
