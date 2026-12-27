@@ -379,64 +379,64 @@ export function TaprootUsagePage() {
   return (
     <Page {...frame} heading={t('taproot_usage.title')} meta={t('taproot_usage.subtitle')}>
       {phone ? (
-        <>
-          <div className={styles.phoneControls}>
-            <ChoiceButton<UsageTab>
-              block
-              align="start"
-              label={t('taproot_usage.tabs.label')}
-              heading={t('taproot_usage.tabs.view')}
-              value={params.tab}
-              onChange={selectTab}
-              options={views.map(({ id, label }) => ({ value: id, label }))}
-            />
-            <OptionsSheet summary={optionsSummary}>
-              <FieldGroup legend={t('taproot_usage.range.label')}>
-                {rangeControl}
-                {customRange}
-              </FieldGroup>
-              <FieldGroup
-                legend={t('taproot_usage.group.sheet_label')}
-                hint={t('taproot_usage.group.overview_only')}
-              >
-                <SegmentedControl<UsageGroupBy>
-                  label={t('taproot_usage.group.sheet_label')}
-                  value={params.group}
-                  onChange={setGroup}
-                  options={GROUP_BYS.map((group) => ({
-                    value: group,
-                    label: t(`taproot_usage.group.${group}`),
-                  }))}
-                />
-              </FieldGroup>
-            </OptionsSheet>
-          </div>
-          {bucketNote}
-          <section
-            className={styles.stack}
-            aria-label={t(`taproot_usage.tabs.${params.tab}`)}
-            aria-busy={params.tab === 'overview' && overview.loading}
-          >
-            {view}
-          </section>
-        </>
+        <div className={styles.phoneControls}>
+          <ChoiceButton<UsageTab>
+            block
+            align="start"
+            label={t('taproot_usage.tabs.label')}
+            heading={t('taproot_usage.tabs.view')}
+            value={params.tab}
+            onChange={selectTab}
+            options={views.map(({ id, label }) => ({ value: id, label }))}
+          />
+          <OptionsSheet summary={optionsSummary}>
+            <FieldGroup legend={t('taproot_usage.range.label')}>
+              {rangeControl}
+              {customRange}
+            </FieldGroup>
+            <FieldGroup
+              legend={t('taproot_usage.group.sheet_label')}
+              hint={t('taproot_usage.group.overview_only')}
+            >
+              <SegmentedControl<UsageGroupBy>
+                label={t('taproot_usage.group.sheet_label')}
+                value={params.group}
+                onChange={setGroup}
+                options={GROUP_BYS.map((group) => ({
+                  value: group,
+                  label: t(`taproot_usage.group.${group}`),
+                }))}
+              />
+            </FieldGroup>
+          </OptionsSheet>
+        </div>
       ) : (
         <Tabs
           label={t('taproot_usage.tabs.label')}
           tabs={views}
           current={params.tab}
           onChange={(tab) => selectTab(tab as UsageTab)}
-        >
-          <div className={styles.stack} aria-busy={params.tab === 'overview' && overview.loading}>
-            <div className={styles.controls}>
-              {rangeControl}
-              {bucketNote}
-              {customRange}
-            </div>
-            {view}
-          </div>
-        </Tabs>
+        />
       )}
+      {/* One element at every width, or a resize would make the view anew and lose what was typed. */}
+      <section
+        className={styles.stack}
+        role={phone ? undefined : 'tabpanel'}
+        tabIndex={phone ? undefined : 0}
+        aria-label={t(`taproot_usage.tabs.${params.tab}`)}
+        aria-busy={params.tab === 'overview' && overview.loading}
+      >
+        {phone ? (
+          bucketNote
+        ) : (
+          <div className={styles.controls}>
+            {rangeControl}
+            {bucketNote}
+            {customRange}
+          </div>
+        )}
+        {view}
+      </section>
     </Page>
   );
 }
