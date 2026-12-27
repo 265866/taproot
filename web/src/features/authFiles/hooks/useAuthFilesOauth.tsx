@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { authFilesApi } from '@/services/api';
 import {
   REFRESH_CANCELLED,
@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useHeaderRefresh';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem, OAuthModelAliasEntry } from '@/types';
+import { MaskedTrans } from '@/features/authFiles/components/MaskedTrans';
 import type { AuthFileModelItem, OAuthConfigLoadError } from '@/features/authFiles/constants';
 import { normalizeProviderKey } from '@/features/authFiles/constants';
 import {
@@ -375,10 +376,9 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
       showConfirmation({
         title: t('oauth_model_alias.delete_link_title', { defaultValue: 'Unlink mapping' }),
         message: (
-          <Trans
+          <MaskedTrans
             i18nKey="oauth_model_alias.delete_link_confirm"
             values={{ provider, sourceModel: nameTrim, alias: aliasTrim }}
-            components={{ code: <code /> }}
           />
         ),
         variant: 'danger',
@@ -445,10 +445,9 @@ export function useAuthFilesOauth(options: UseAuthFilesOauthOptions): UseAuthFil
       showConfirmation({
         title: t('oauth_model_alias.delete_alias_title', { defaultValue: 'Delete Alias' }),
         message: (
-          <Trans
+          <MaskedTrans
             i18nKey="oauth_model_alias.delete_alias_confirm"
             values={{ alias: aliasTrim }}
-            components={{ code: <code /> }}
           />
         ),
         variant: 'danger',

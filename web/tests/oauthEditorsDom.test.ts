@@ -14,7 +14,7 @@ const { AuthFilesOAuthModelAliasEditPage } =
   await import('@/pages/AuthFilesOAuthModelAliasEditPage');
 const { ProviderModelRules } = await import('@/features/routing/components/ProviderModelRules');
 const { ROUTES } = await import('@/router/routes');
-const { useAuthStore } = await import('@/stores');
+const { useAuthStore, usePrivacyStore } = await import('@/stores');
 const { Outlet } = await import('react-router-dom');
 const { createApp } = await import('./helpers/withAppRouter');
 
@@ -143,6 +143,45 @@ describe.each([
     await settle();
     expect(rules()).toContain('gemini-cli');
   });
+});
+
+test.each(['link', 'alias'])('the question about deleting a %s masks its address', async (what) => {
+  const { useAuthFilesOauth } = await import('@/features/authFiles/hooks/useAuthFilesOauth');
+  maps['model-alias'] = { codex: [{ name: 'model-of-a@example.com', alias: 'b@example.com' }] };
+  function Rules() {
+    const { loadModelAlias, handleDeleteLink, handleDeleteAlias } = useAuthFilesOauth({
+      viewMode: 'list',
+      files: [],
+    });
+    const onClick = () =>
+      what === 'link'
+        ? handleDeleteLink('codex', 'model-of-a@example.com', 'b@example.com')
+        : handleDeleteAlias('b@example.com');
+    return createElement(
+      'div',
+      null,
+      createElement('button', { onClick: () => void loadModelAlias() }, 'Load'),
+      createElement('button', { onClick }, 'Ask')
+    );
+  }
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  cleanups.push(() => {
+    act(() => root.unmount());
+    container.remove();
+    usePrivacyStore.setState({ showEmails: false });
+  });
+  await act(async () =>
+    root.render(createApp({ '/rules': createElement(Rules) }, ['/rules']).element)
+  );
+  await press(/^Load$/);
+  await press(/^Ask$/);
+  const question = () => document.querySelector('[role="alertdialog"]')!.textContent!;
+  expect(question()).toContain('•••@e•••.com');
+  expect(question()).not.toContain('@example.com');
+  await act(async () => usePrivacyStore.setState({ showEmails: true }));
+  expect(question()).toContain('b@example.com');
 });
 
 describe('a provider that is typed in', () => {
