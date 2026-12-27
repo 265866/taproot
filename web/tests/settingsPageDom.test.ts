@@ -192,6 +192,36 @@ test('recording and the test alert are done only when the server says so', async
   expect(page.alert('Alerts')).toContain('did not say what changed');
 });
 
+test('a lost answer to a save, the recording switch or a test alert is no failure', async () => {
+  const page = await mount();
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+  const spies = [
+    spyOn(taprootApi, 'putSettings').mockImplementation(lost),
+    spyOn(configApi, 'updateRequestLog').mockImplementation(lost),
+    spyOn(taprootApi, 'testAlert').mockImplementation(lost),
+  ];
+  cleanups.push(() => spies.forEach((spy) => spy.mockRestore()));
+  await page.type(page.poll(), '72m');
+  await page.save('Quota polling');
+  await act(async () =>
+    page
+      .card('Request logs')
+      .querySelector<HTMLElement>('[role="switch"][aria-label="Record requests"]')!
+      .click()
+  );
+  await page.save('Request logs');
+  await act(async () =>
+    [...page.card('Alerts').querySelectorAll('button')]
+      .find((b) => b.textContent === 'Send test')!
+      .click()
+  );
+  for (const card of ['Quota polling', 'Request logs', 'Alerts']) {
+    expect(page.alert(card)).toContain('did not say what changed');
+  }
+  expect(page.poll().value).toBe('72m');
+  spies.forEach((spy) => expect(spy).toHaveBeenCalledTimes(1));
+});
+
 test('settings that cannot be read say so instead of breaking the page', async () => {
   const page = await mount();
   spyOn(taprootApi, 'settings').mockResolvedValue({ requestLogs: {} } as never);
