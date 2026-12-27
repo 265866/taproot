@@ -207,6 +207,83 @@ const leaveAsks = async (router: Awaited<ReturnType<typeof open>>['router']) => 
   return asked;
 };
 
+describe('a save on a board that somebody else has changed since', () => {
+  const nothingSent = async () => {
+    expect(sent).toEqual([]);
+    expect(button('Save changes')?.textContent).toBeUndefined();
+    expect(document.body.textContent).toContain('so nothing was saved');
+    expect(document.body.textContent).not.toContain('Saved changes');
+  };
+
+  test('sends nothing when a file holds another account, and marks its row', async () => {
+    files = files.map((file) => ({ ...file, auth_index: `index-${file.name}` }));
+    await open();
+    await moveBoth();
+    // The index comes from the name of the file, so it is the same for the new account.
+    files = change('three.json', { email: 'new@example.com' });
+    await save();
+    await nothingSent();
+    expect(document.body.textContent).toContain('this file belongs to another account now');
+    // The other change is still there, and goes once it was looked at again.
+    expect(unsaved()).toBeDefined();
+    await save();
+    expect(sent.map(({ name }) => name)).toEqual(['two.json']);
+  });
+
+  test('sends no weight to another account either', async () => {
+    files = files.map((file) => ({ ...file, weight: 1 }));
+    await open();
+    await act(async () => [...card('one.json').querySelectorAll('button')].at(-1)!.click());
+    await act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find((item) => item.textContent!.startsWith('Set weight'))!
+        .click()
+    );
+    const field = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '5');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await press('Apply');
+    expect(unsaved()).toBe('1');
+    files = change('one.json', { email: 'new@example.com' });
+    await save();
+    await nothingSent();
+    expect(unsaved()).toBeUndefined();
+  });
+
+  test('sends nothing when the review showed another number than there is now', async () => {
+    await open();
+    await moveBoth();
+    files = change('three.json', { priority: 5 });
+    await save();
+    await nothingSent();
+    await save();
+    expect(sent).toHaveLength(2);
+  });
+
+  test('sends nothing when the board cannot be read, or lacks the accounts', async () => {
+    await open();
+    await moveBoth();
+    const get = apiClient.get;
+    for (const answer of [
+      () => Promise.reject(new Error('server gone')),
+      () => Promise.resolve({}),
+    ]) {
+      apiClient.get = ((url: string) => (url.startsWith('/config') ? get(url) : answer())) as never;
+      await save();
+      expect(sent).toEqual([]);
+      expect(document.body.textContent).toContain('Nothing was saved, because the board');
+      expect(unsaved()).toBe('2');
+      apiClient.get = get;
+      await press('Cancel');
+      act(() => clearToasts());
+    }
+    await save();
+    expect(sent).toHaveLength(2);
+  });
+});
+
 describe('a board that changes under a draft', () => {
   test('keeps the one tier that was asked for when that tier has another number', async () => {
     files = [
@@ -360,8 +437,9 @@ describe('an answer that does not say that it was saved', () => {
     await press('Save');
     ignored = isEmpty;
     const get = apiClient.get;
-    apiClient.get = (async () => {
-      throw new Error('server gone');
+    apiClient.get = (async (url: string) => {
+      if (sent.length > 0) throw new Error('server gone');
+      return get(url);
     }) as never;
     await press('Save changes');
     expect(document.body.textContent!.includes('Saved changes: 2')).toBe(!isEmpty);

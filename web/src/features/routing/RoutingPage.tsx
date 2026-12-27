@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Combobox, EmptyState, ErrorState, Page, SaveBar, Skeleton } from 'pergola';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
+import { readCredentials } from '@/features/authFiles/readCredentials';
 import {
   combineRefreshes,
   REFRESH_CANCELLED,
@@ -179,10 +180,7 @@ export function RoutingPage() {
       setLoading(true);
       setError(null);
       try {
-        const [config, files] = await Promise.all([
-          fetchConfig(true),
-          routingApi.listCredentials(),
-        ]);
+        const [config, files] = await Promise.all([fetchConfig(true), readCredentials()]);
         const next = loadBoard(config.raw ?? {}, files);
         if (!isCurrent()) return { outcome: REFRESH_CANCELLED, read: next };
         const { board: before, draft: edited } = current.current;
@@ -408,28 +406,52 @@ export function RoutingPage() {
     setSaving(true);
     let result: SaveResult | null = null;
     try {
-      result = await savePlan(board, plan);
-    } catch (err) {
-      showNotification(getErrorMessage(err, t('common.unknown_error')), 'error');
+      // A write names a file, not whose it is, and the board may be hours old.
+      const { outcome, read } = await load();
+      const { board: shown, draft: edited } = current.current;
+      if (outcome.status === 'failed') {
+        showNotification(t('routing.save_unread', { message: outcome.message }), 'error');
+        return;
+      }
+      const now = read && shown && edited ? buildRoutingPlan(shown, edited) : null;
+      if (outcome.status !== 'ok' || !now || !shown || reviewOf(shown, now) !== review) {
+        setReview(null);
+        showNotification(t('routing.save_outdated'), 'warning');
+        return;
+      }
+      try {
+        result = await savePlan(shown, now);
+      } catch (err) {
+        showNotification(getErrorMessage(err, t('common.unknown_error')), 'error');
+      }
+      await showSaved(shown, now, result, savedAt);
+    } finally {
+      setSaving(false);
     }
+  };
+
+  /** Reads what became of the writes, and keeps of the draft what was not saved. */
+  const showSaved = async (
+    board: LoadedBoard,
+    plan: RoutingPlan,
+    result: SaveResult | null,
+    savedAt: number
+  ) => {
     setReview(null);
     // The bar stays busy until it is known what was saved. A configuration read that is already on
     // its way may be from before the writes, so it must not answer this one.
     invalidateConfig();
     const { read } = await load();
-    if (result) {
-      const saved = savedChanges(board, plan, result.confirmed, read);
-      reportResult(plan, result, saved);
-      const { board: shown, draft: edited } = current.current;
-      if (shown && edited) {
-        const known = read ? shown : boardWith(shown, saved);
-        const rest = rebaseDraft(shown, edited, known);
-        // Saved in full, so nothing of it is left to save, whatever the board says since.
-        const isDone = saved.length === plan.changes.length;
-        show(known, isDone ? rebaseDraft(known, rest, known, savedAt) : rest);
-      }
-    }
-    setSaving(false);
+    if (!result) return;
+    const saved = savedChanges(board, plan, result.confirmed, read);
+    reportResult(plan, result, saved);
+    const { board: shown, draft: edited } = current.current;
+    if (!shown || !edited) return;
+    const known = read ? shown : boardWith(shown, saved);
+    const rest = rebaseDraft(shown, edited, known);
+    // Saved in full, so nothing of it is left to save, whatever the board says since.
+    const isDone = saved.length === plan.changes.length;
+    show(known, isDone ? rebaseDraft(known, rest, known, savedAt) : rest);
   };
 
   const entryControl = (
