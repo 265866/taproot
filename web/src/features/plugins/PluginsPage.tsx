@@ -67,6 +67,11 @@ import styles from './PluginsPage.module.scss';
 type PluginRuntimeWaitStatus = 'ready' | 'globalDisabled' | 'timeout';
 
 const hasStatus = (error: unknown, status: number) => isRecord(error) && error.status === status;
+/** A failed read after a write does not say that the write failed. */
+const asTimeout = (error: unknown): PluginRuntimeWaitStatus => {
+  if (isPollAbort(error)) throw error;
+  return 'timeout';
+};
 
 export function PluginsPage() {
   const { t } = useTranslation();
@@ -295,12 +300,19 @@ export function PluginsPage() {
       const isTaken = isOkAnswer(await orLost(pluginsApi.updateEnabled(plugin.id, enabled)));
       clearConfigCache();
       // Without a clear answer there is nothing to wait for, and one read says how it is.
-      const status = await waitForPluginRuntimeState(plugin.id, enabled, isTaken ? undefined : 0);
+      const status = await waitForPluginRuntimeState(
+        plugin.id,
+        enabled,
+        isTaken ? undefined : 0
+      ).catch(asTimeout);
       if (status === 'ready') {
         notifyPluginResourcesChanged();
         showNotification(t('plugin_management.toggle_success'), 'success');
       } else if (!isTaken && status === 'timeout') {
-        showNotification(t('auth_files.unconfirmed'), 'warning');
+        showNotification(
+          t('plugin_store.unconfirmed', { name: getPluginTitle(plugin) }),
+          'warning'
+        );
       } else {
         showNotification(
           t(
@@ -404,16 +416,17 @@ export function PluginsPage() {
       }
       const answer: unknown = await orLost(pluginsApi.patchConfig(editingPlugin.id, patch));
       if (!isOkAnswer(answer)) {
-        const saved = await pluginsApi.getConfig(editingPlugin.id);
-        if (!fields.every((field) => holds(saved, patch, field))) {
-          throw new Error(t('auth_files.save_unconfirmed'));
+        const saved = await pluginsApi.getConfig(editingPlugin.id).catch(() => null);
+        if (!saved || !fields.every((field) => holds(saved, patch, field))) {
+          showNotification(t('auth_files.save_unconfirmed'), 'warning');
+          return;
         }
       }
       clearConfigCache();
       const enabledChanged =
         typeof patch.enabled === 'boolean' && patch.enabled !== editingPlugin.enabled;
       const status = enabledChanged
-        ? await waitForPluginRuntimeState(editingPlugin.id, patch.enabled === true)
+        ? await waitForPluginRuntimeState(editingPlugin.id, patch.enabled === true).catch(asTimeout)
         : await loadPlugins().then((): PluginRuntimeWaitStatus => 'ready');
       if (status === 'ready') {
         notifyPluginResourcesChanged();

@@ -301,6 +301,7 @@ export function useConfigDocument({
     const operation = beginOperation();
     if (previewRevision.current !== operation.revision) return;
     let writeAttempted = false;
+    let written = false;
     setSaving(true);
     try {
       const latest = await configFileApi.fetchConfigSnapshot();
@@ -334,6 +335,7 @@ export function useConfigDocument({
         reviewAgainst(changed);
         return;
       }
+      written = true;
       if (!operation.isCurrent()) return;
       useConfigStore.getState().clearCache();
       const latestContent = await configFileApi.fetchConfigYaml();
@@ -422,8 +424,8 @@ export function useConfigDocument({
         } catch {
           // Keep the primary mutation/readback error; the cache is already invalidated.
         }
-      } else if (writeAttempted && !isRefusal(err)) {
-        // The text stays, and the next save compares it with what is saved then.
+      } else if (written || (writeAttempted && !isRefusal(err))) {
+        // It may be saved, but nothing has shown it. The text stays, and the next save compares it.
         showNotification(t('auth_files.save_unconfirmed'), 'warning');
       } else {
         showNotification(`${t('notification.save_failed')}: ${message}`, 'error');

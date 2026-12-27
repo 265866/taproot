@@ -158,10 +158,12 @@ test('a save of the source without an answer is not called failed, and a refusal
   const said: string[] = [];
   useNotificationStore.setState({ showNotification: (text) => void said.push(text) });
   let answer: Error = new Error('Network Error');
-  configFileApi.fetchConfigSnapshot = async () => ({ yaml: 'debug: false\n', etag: null });
-  configFileApi.saveConfigYaml = async () => {
+  const read = async () => ({ yaml: 'debug: false\n', etag: null });
+  const write = async () => {
     throw answer;
   };
+  configFileApi.fetchConfigSnapshot = read;
+  configFileApi.saveConfigYaml = write;
 
   let page!: ReturnType<typeof useConfigDocument>;
   const ok = () => ({ ok: true }) as const;
@@ -188,6 +190,18 @@ test('a save of the source without an answer is not called failed, and a refusal
   expect(said).toEqual([expect.stringContaining('did not confirm')]);
   expect(page.content).toBe('debug: true\n');
   expect(page.sourceDirty).toBe(true);
+
+  // Saved, but the read that shows it is refused.
+  said.length = 0;
+  configFileApi.saveConfigYaml = async () => {
+    configFileApi.fetchConfigSnapshot = async () => {
+      throw Object.assign(new Error('database is locked'), { status: 500 });
+    };
+  };
+  await act(async () => page.handleConfirmSave());
+  expect(said).toEqual([expect.stringContaining('did not confirm')]);
+  configFileApi.fetchConfigSnapshot = read;
+  configFileApi.saveConfigYaml = write;
 
   answer = Object.assign(new Error('read-only file'), { status: 500 });
   said.length = 0;
