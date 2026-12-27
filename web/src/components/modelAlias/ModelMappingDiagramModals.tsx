@@ -1,14 +1,20 @@
-import type { KeyboardEvent } from 'react';
+import { useRef } from 'react';
 import type { TFunction } from 'i18next';
-import { Modal } from '@/components/ui/Modal';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
-import { IconTrash2 } from '@/components/ui/icons';
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  FormField,
+  IconButton,
+  IconTrash,
+  List,
+  ListRow,
+  Switch,
+  TextField,
+} from 'pergola';
 import type { AliasNode, SourceNode } from './ModelMappingDiagramTypes';
-import styles from './ModelMappingDiagram.module.scss';
 
-interface RenameAliasModalProps {
+interface AliasNameModalProps {
   open: boolean;
   t: TFunction;
   value: string;
@@ -18,7 +24,7 @@ interface RenameAliasModalProps {
   onSubmit: () => void;
 }
 
-export function RenameAliasModal({
+function AliasNameModal({
   open,
   t,
   value,
@@ -26,252 +32,181 @@ export function RenameAliasModal({
   onChange,
   onClose,
   onSubmit,
-}: RenameAliasModalProps) {
+  title,
+  label,
+  placeholder,
+  action,
+}: AliasNameModalProps & { title: string; label: string; placeholder: string; action: string }) {
+  const field = useRef<HTMLInputElement>(null);
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
+      title={title}
+      size="sm"
+      initialFocus={field}
+      footer={
+        <>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={onSubmit}>
+            {action}
+          </Button>
+        </>
+      }
+    >
+      <FormField label={label} error={error || undefined}>
+        <TextField
+          ref={field}
+          mono
+          value={value}
+          onValueChange={onChange}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onSubmit();
+          }}
+          placeholder={placeholder}
+        />
+      </FormField>
+    </Dialog>
+  );
+}
+
+export function RenameAliasModal(props: AliasNameModalProps) {
+  const { t } = props;
+  return (
+    <AliasNameModal
+      {...props}
       title={t('oauth_model_alias.diagram_rename_alias_title')}
-      width={400}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={onSubmit}>{t('oauth_model_alias.diagram_rename_btn')}</Button>
-        </>
-      }
-    >
-      <Input
-        label={t('oauth_model_alias.diagram_rename_alias_label')}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-          if (e.key === 'Enter') onSubmit();
-        }}
-        error={error}
-        placeholder={t('oauth_model_alias.diagram_rename_placeholder')}
-        autoFocus
-      />
-    </Modal>
+      label={t('oauth_model_alias.diagram_rename_alias_label')}
+      placeholder={t('oauth_model_alias.diagram_rename_placeholder')}
+      action={t('oauth_model_alias.diagram_rename_btn')}
+    />
   );
 }
 
-interface AddAliasModalProps {
-  open: boolean;
-  t: TFunction;
-  value: string;
-  error: string;
-  onChange: (value: string) => void;
-  onClose: () => void;
-  onSubmit: () => void;
+export function AddAliasModal(props: AliasNameModalProps) {
+  const { t } = props;
+  return (
+    <AliasNameModal
+      {...props}
+      title={t('oauth_model_alias.diagram_add_alias_title')}
+      label={t('oauth_model_alias.diagram_add_alias_label')}
+      placeholder={t('oauth_model_alias.diagram_add_placeholder')}
+      action={t('oauth_model_alias.diagram_add_btn')}
+    />
+  );
 }
 
-export function AddAliasModal({
+interface LinkActions {
+  onToggleFork: (provider: string, sourceModel: string, alias: string, fork: boolean) => void;
+  onUnlink: (provider: string, sourceModel: string, alias: string) => void;
+}
+
+interface Link {
+  source: SourceNode;
+  alias: string;
+  fork: boolean;
+}
+
+function LinksModal({
   open,
   t,
-  value,
-  error,
-  onChange,
+  title,
+  links,
   onClose,
-  onSubmit,
-}: AddAliasModalProps) {
+  onToggleFork,
+  onUnlink,
+}: LinkActions & {
+  open: boolean;
+  t: TFunction;
+  title: string;
+  links: Link[];
+  onClose: () => void;
+}) {
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
-      title={t('oauth_model_alias.diagram_add_alias_title')}
-      width={400}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={onSubmit}>{t('oauth_model_alias.diagram_add_btn')}</Button>
-        </>
-      }
+      title={title}
+      size="lg"
+      footer={<Button onClick={onClose}>{t('common.close')}</Button>}
     >
-      <Input
-        label={t('oauth_model_alias.diagram_add_alias_label')}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-          if (e.key === 'Enter') onSubmit();
-        }}
-        error={error}
-        placeholder={t('oauth_model_alias.diagram_add_placeholder')}
-        autoFocus
-      />
-    </Modal>
+      {links.length === 0 ? (
+        <EmptyState look="line" title={t('oauth_model_alias.diagram_settings_empty')} />
+      ) : (
+        <List framed label={title}>
+          {links.map(({ source, alias, fork }) => (
+            <ListRow
+              key={`${source.id}-${alias}`}
+              title={`${source.name} → ${alias}`}
+              actions={
+                <>
+                  <Switch
+                    size="sm"
+                    labelSide="start"
+                    label={t('oauth_model_alias.alias_fork_label')}
+                    checked={fork}
+                    onChange={(value) => onToggleFork(source.provider, source.name, alias, value)}
+                  />
+                  <IconButton
+                    size="sm"
+                    variant="danger-quiet"
+                    icon={<IconTrash size={14} />}
+                    label={t('oauth_model_alias.diagram_delete_link', {
+                      provider: source.provider,
+                      name: source.name,
+                    })}
+                    onClick={() => onUnlink(source.provider, source.name, alias)}
+                  />
+                </>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </Dialog>
   );
 }
 
-interface SettingsAliasModalProps {
+interface SettingsAliasModalProps extends LinkActions {
   open: boolean;
   t: TFunction;
   alias: string | null;
   aliasNodes: AliasNode[];
   onClose: () => void;
-  onToggleFork: (provider: string, sourceModel: string, alias: string, fork: boolean) => void;
-  onUnlink: (provider: string, sourceModel: string, alias: string) => void;
 }
 
-export function SettingsAliasModal({
-  open,
-  t,
-  alias,
-  aliasNodes,
-  onClose,
-  onToggleFork,
-  onUnlink,
-}: SettingsAliasModalProps) {
+export function SettingsAliasModal({ alias, aliasNodes, ...props }: SettingsAliasModalProps) {
+  const sources = aliasNodes.find((node) => node.alias === alias)?.sources ?? [];
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t('oauth_model_alias.diagram_settings_title', { alias: alias ?? '' })}
-      width={720}
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.close')}
-        </Button>
-      }
-    >
-      {alias
-        ? (() => {
-            const node = aliasNodes.find((n) => n.alias === alias);
-            if (!node || node.sources.length === 0) {
-              return (
-                <div className={styles.settingsEmpty}>
-                  {t('oauth_model_alias.diagram_settings_empty')}
-                </div>
-              );
-            }
-            return (
-              <div className={styles.settingsList}>
-                {node.sources.map((source) => {
-                  const entry = source.aliases.find((item) => item.alias === alias);
-                  const forkEnabled = entry?.fork === true;
-                  return (
-                    <div key={source.id} className={styles.settingsRow}>
-                      <div className={styles.settingsNames}>
-                        <span className={styles.settingsSource}>{source.name}</span>
-                        <span className={styles.settingsArrow}>→</span>
-                        <span className={styles.settingsAlias}>{alias}</span>
-                      </div>
-                      <div className={styles.settingsActions}>
-                        <span className={styles.settingsLabel}>
-                          {t('oauth_model_alias.alias_fork_label')}
-                        </span>
-                        <ToggleSwitch
-                          checked={forkEnabled}
-                          onChange={(value) =>
-                            onToggleFork(source.provider, source.name, alias, value)
-                          }
-                          ariaLabel={t('oauth_model_alias.alias_fork_label')}
-                        />
-                        <button
-                          type="button"
-                          className={styles.settingsDelete}
-                          onClick={() => onUnlink(source.provider, source.name, alias)}
-                          aria-label={t('oauth_model_alias.diagram_delete_link', {
-                            provider: source.provider,
-                            name: source.name,
-                          })}
-                          title={t('oauth_model_alias.diagram_delete_link', {
-                            provider: source.provider,
-                            name: source.name,
-                          })}
-                        >
-                          <IconTrash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()
-        : null}
-    </Modal>
+    <LinksModal
+      {...props}
+      title={props.t('oauth_model_alias.diagram_settings_title', { alias: alias ?? '' })}
+      links={sources.map((source) => ({
+        source,
+        alias: alias ?? '',
+        fork: source.aliases.find((entry) => entry.alias === alias)?.fork === true,
+      }))}
+    />
   );
 }
 
-interface SettingsSourceModalProps {
+interface SettingsSourceModalProps extends LinkActions {
   open: boolean;
   t: TFunction;
   source: SourceNode | null;
   onClose: () => void;
-  onToggleFork: (provider: string, sourceModel: string, alias: string, fork: boolean) => void;
-  onUnlink: (provider: string, sourceModel: string, alias: string) => void;
 }
 
-export function SettingsSourceModal({
-  open,
-  t,
-  source,
-  onClose,
-  onToggleFork,
-  onUnlink,
-}: SettingsSourceModalProps) {
+export function SettingsSourceModal({ source, ...props }: SettingsSourceModalProps) {
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={t('oauth_model_alias.diagram_settings_source_title')}
-      width={720}
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.close')}
-        </Button>
-      }
-    >
-      {source ? (
-        source.aliases.length === 0 ? (
-          <div className={styles.settingsEmpty}>
-            {t('oauth_model_alias.diagram_settings_empty')}
-          </div>
-        ) : (
-          <div className={styles.settingsList}>
-            {source.aliases.map((entry) => (
-              <div key={`${source.id}-${entry.alias}`} className={styles.settingsRow}>
-                <div className={styles.settingsNames}>
-                  <span className={styles.settingsSource}>{source.name}</span>
-                  <span className={styles.settingsArrow}>→</span>
-                  <span className={styles.settingsAlias}>{entry.alias}</span>
-                </div>
-                <div className={styles.settingsActions}>
-                  <span className={styles.settingsLabel}>
-                    {t('oauth_model_alias.alias_fork_label')}
-                  </span>
-                  <ToggleSwitch
-                    checked={entry.fork === true}
-                    onChange={(value) =>
-                      onToggleFork(source.provider, source.name, entry.alias, value)
-                    }
-                    ariaLabel={t('oauth_model_alias.alias_fork_label')}
-                  />
-                  <button
-                    type="button"
-                    className={styles.settingsDelete}
-                    onClick={() => onUnlink(source.provider, source.name, entry.alias)}
-                    aria-label={t('oauth_model_alias.diagram_delete_link', {
-                      provider: source.provider,
-                      name: source.name,
-                    })}
-                    title={t('oauth_model_alias.diagram_delete_link', {
-                      provider: source.provider,
-                      name: source.name,
-                    })}
-                  >
-                    <IconTrash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      ) : null}
-    </Modal>
+    <LinksModal
+      {...props}
+      title={props.t('oauth_model_alias.diagram_settings_source_title')}
+      links={(source?.aliases ?? []).map((entry) => ({
+        source: source as SourceNode,
+        alias: entry.alias,
+        fork: entry.fork === true,
+      }))}
+    />
   );
 }
