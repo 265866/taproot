@@ -25,7 +25,8 @@ export interface FixRuns extends NeedsYouRuns {
  */
 export function useFixRuns(): FixRuns {
   const runs = useNeedsYouRuns();
-  const items = useAttentionFeedStore((state) => state.data?.items);
+  // An answer without its time is incomplete, so it withdraws nothing.
+  const items = useAttentionFeedStore((state) => (state.data?.at ? state.data.items : undefined));
   const [withdrawn, setWithdrawn] = useState<ReadonlySet<NeedsYouRun>>(() => new Set());
 
   const ended = [...runs.finished, ...runs.open.filter((run) => run.state === 'failed')];

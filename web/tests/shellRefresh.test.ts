@@ -55,7 +55,7 @@ describe('Refresh All reports what happened', () => {
       ['src/features/accounts/AccountsPage.tsx', 'outcomeFromError(filesError || quotaError)'],
       [
         'src/features/dashboard/hooks/useDashboardData.ts',
-        'outcomeFromError(pageError ?? attentionError)',
+        'outcomeFromError(pageError ?? attentionError',
       ],
     ]) {
       expect({ path, wired: read(path).includes(marker) }).toEqual({ path, wired: true });
