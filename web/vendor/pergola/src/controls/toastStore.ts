@@ -2,7 +2,13 @@ import type { ToastOptions } from "./Toast";
 
 export interface ToastItem {
   id: string;
+  /** The order in which they came. */
+  number: number;
   options: ToastOptions;
+  /** The milliseconds it still has, once it has been shown. It keeps them while it waits. */
+  left?: number | undefined;
+  /** It has been read out, and is not when it comes back. */
+  isOld?: boolean | undefined;
 }
 
 export const DEFAULT_MAX = 3;
@@ -38,6 +44,7 @@ function set(next: readonly ToastItem[]): void {
 
 export const toasts = {
   get: () => items,
+  has: (id: string | null | undefined): boolean => items.some((item) => item.id === id),
   getServer: () => NONE,
   subscribe(listener: () => void) {
     listeners.add(listener);
@@ -56,7 +63,7 @@ export const toasts = {
       options.about === undefined
         ? items
         : items.filter((item) => item.options.about !== options.about);
-    set(fit([...others, { id, options }]));
+    set(fit([...others, { id, number: count, options }]));
     return id;
   },
   remove(target: string | { about: string }) {

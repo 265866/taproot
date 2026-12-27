@@ -3,6 +3,53 @@
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may break things,
 and says so here.
 
+## 0.1.6 - 2026-12-27
+
+### Changed
+
+- **Toasts wait while something covers the page,** and no longer look for another place. Under a dialog of the library only a
+  toast of tone `danger` shows. The rest comes once it closes, with the time that it had left, and so do all of them after
+  the phone's menu. **What to do:** if the news belongs to the open dialog, say it in the dialog, as with `status`. As before, once
+  there are more than `max`, three by default, the oldest quiet ones are dropped. Problems count too, and are never dropped.
+- **The library no longer looks for dialogs that are not its own.** From 0.1.3 on it kept toasts off any
+  `role="dialog"`, and for that it watched the whole page while a toast stood. That cost work with every text that changed,
+  and it was still wrong for a dialog that was hidden, moved or faded in ways that nobody foresaw. **What to do:** call
+  `useLayer(isOpen)` in each dialog that is your own, comes from another package, or is a `<dialog>`. Toasts then wait
+  until it closes, and shortcuts rest as before. Without it a toast may cover the dialog, and under a modal `<dialog>` it
+  cannot be pressed. If you call `useLayer` for something else already, toasts wait for that too.
+- **A toast takes a press only once it has been in its place for 0.4 seconds,** and only for the button that the press began on. A
+  key, a screen reader and a script press at once. **What to do:** nothing in an app. A browser test, or one with
+  `userEvent`, that presses a toast waits that long first. `fireEvent.click` and `element.click()` need no wait.
+- In a window less than 600px high, or 760px with a dialog open, one toast shows at a time, the newest.
+- `drawPage` writes another script into the page. **What to do:** take the hashes that it returns, as LOADING.md says.
+- The number on the phone's menu button counts the links under a link too, where that link has no count of its own.
+- With Vite, what toasts need is in the first file, and no longer in one of its own.
+
+### Fixed
+
+- **A press on a toast runs what the finger went down on, or nothing.** When the toast left or was replaced meanwhile, the
+  action of the next one ran, or the page under it got the press. From the first touch until the click nothing in the
+  list changes now, nor does it move with the page's banner, for 3 seconds at most. Where one was, an
+  empty box takes every press for 0.4 seconds, for the second tap of two.
+- No toast leaves unseen: time stands still while the list is taller than its room.
+- **A menu whose file is still on its way takes nothing from a reader who has gone on.** It opened later all the same, took
+  the focus from another field, and Enter there ran an action. Any key, a press elsewhere and focus that moves on now end
+  the wait. The button says that it is expanded only once the menu is there.
+- **"Could not load" stays in view** beside a CopyButton with `quiet`. It faded with the button and could still be pressed,
+  which loaded the page again.
+- A copy that waits for its text writes nothing once its button is gone, offers another value or was reset. No text is kept
+  in memory once the browser has done or refused what it was asked, nor by the window to copy by hand after it closes.
+  That window does not open for a button that is disabled by then.
+- A press on Refresh that waits for a read is dropped when the page gets another `title` or another `onRefresh` meanwhile. It
+  read another item or account twice. A failure is no longer said on the next page. **What to do:** give the same function
+  each time, as `reload` of `usePoll` is, or such a press is lost.
+- With two shells on a page, one that changes or goes no longer takes back what the other says on `<html>`. When an app
+  fails as it takes over a page from `drawPage`, what that page said there goes too.
+- The phone's menu closes when `phoneBelow` or `layout` changes. The page behind it stayed out of reach.
+- F6 goes back from a toast to where the reader was, also after a dialog was open in between.
+- The name beside a folded sidebar's icon goes with Escape, and when the sidebar unfolds.
+- LOADING.md: the example for files that outlast a release put the parts that come later into the first file.
+
 ## 0.1.5 - 2026-12-27
 
 An app has nothing to change.
@@ -38,7 +85,10 @@ An app has nothing to change.
   LOADING.md lists: `pergola-whole`, `pergola-late`, and `pergola-no-menu` for an app without menus in its pages, whose one
   script is 5 kB smaller with it. **For a Vite build into one script,** add `pergola-whole`.
 - With Vite, the parts that come later are fetched as soon as the page has nothing else to do. So a page that stays open
-  while the app is updated has its menu.
+  while the app is updated has its menu. The window to copy by hand is fetched ahead only on plain HTTP, where a browser
+  may well refuse to copy. Elsewhere it comes with the first copy that fails.
+- There is a new label, `reload`. **What to do:** nothing with `labels` on the provider. An app that keeps a whole
+  `PergolaLabels` of its own adds it, or TypeScript refuses that.
 - `drawPage` writes another script into the page. **What to do:** take the hashes that it returns, as LOADING.md says.
 - A few boxes are elsewhere, for an app with styles or tests of its own that reach into the library: the phone's status is
   beside `pg-strip-end` and no longer in it, and what a `ThemeSwitch` shows of a choice is in a `pg-theme-switch-face`.

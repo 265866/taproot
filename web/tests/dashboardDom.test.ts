@@ -230,7 +230,7 @@ describe('a fix in Needs you', () => {
     expect(changed).toBe(0);
     await click(button(page.container));
     await act(async () => calls[1].answer({}));
-    expect(page.container.textContent).toContain(i18n.t('dashboard.needs.unclear'));
+    expect(page.container.textContent).toContain(i18n.t('common.unconfirmed'));
     expect(page.container.textContent).not.toContain('Backed up');
     // It may have worked, so the list reads again.
     expect(changed).toBe(1);

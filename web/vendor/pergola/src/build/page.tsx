@@ -104,17 +104,25 @@ const foldSidebar = (key: string) =>
  * What `AppShell` and `Tabs` say to the whole page, which has to be right before their script comes. In a script,
  * because a page that the app's own build makes has a tag of its own.
  */
-function tellPage(markup: string): string {
+function tellPage(markup: string, rootId: string): string {
   const shell = /<[^>]* class="pg-shell"[^>]*>/.exec(markup)?.[0] ?? "";
   const says: [name: string, value: string][] = [];
   if (shell.includes('data-layout="topbar"')) says.push(["Top", ""]);
   const below = /data-phone-below="(\d+)"/.exec(shell)?.[1];
   if (below && shell.includes('data-phone-nav="bar"')) says.push(["Bar", below]);
   if (/ class="pg-tabs"[^>]* data-sticky=/.test(markup)) says.push(["Tabs", ""]);
-  return says
-    .map(([name, value]) => `document.documentElement.dataset.pg${name}="${value}"`)
-    .join(";");
+  if (says.length === 0) return "";
+  const sets = says.map(([name, value]) => `h.pg${name}="${value}"`).join(";");
+  return `{const h=document.documentElement.dataset;${sets};${TAKE_BACK(rootId)}}`;
 }
+
+/**
+ * Whoever takes the page over says these for itself. When what was drawn is replaced by something else, because the
+ * app failed as it took over, nobody does. Only what the page and these parts are in is watched, not all that changes
+ * in them, and it keeps none of them.
+ */
+const TAKE_BACK = (rootId: string) =>
+  `const f=c=>document.querySelector(c),q=[".pg-shell",".pg-tabs[data-sticky]"],m=new MutationObserver(()=>{if(!f(q[0])){delete h.pgTop;delete h.pgBar}if(!f(q[1]))delete h.pgTabs});for(const c of q)if(f(c))m.observe(f(c).parentNode,{childList:true});m.observe(document.getElementById(${literal(rootId)}),{childList:true})`;
 
 /**
  * The first date a page writes takes long, in one piece. A page that waits for its data, and will say when that
@@ -204,7 +212,7 @@ export async function drawPage(options: PageOptions): Promise<DrawnPage> {
   const finish = [
     markup === rendered ? "" : SET_STYLES,
     markup.includes('data-layout="sidebar"') ? foldSidebar(sidebarKey) : "",
-    tellPage(markup),
+    tellPage(markup, rootId),
   ]
     .filter(Boolean)
     .join(";");

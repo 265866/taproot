@@ -69,7 +69,14 @@ export function rebaseSourceDraft(
   latestYaml: string
 ): { draft: string; notice: ConfigReviewNotice | null } {
   if (latestYaml === baseYaml) return { draft: draftYaml, notice: null };
-  const merged = mergeLines(baseYaml, draftYaml, latestYaml);
+  // The server has it already, from a save whose answer got lost. It may have laid it out anew.
+  if (normalizeYamlForVisualDiff(latestYaml) === normalizeYamlForVisualDiff(draftYaml)) {
+    return { draft: latestYaml, notice: null };
+  }
+  // The server ends the file with a line break, which is nobody's change.
+  const typed =
+    latestYaml.endsWith('\n') && !draftYaml.endsWith('\n') ? `${draftYaml}\n` : draftYaml;
+  const merged = mergeLines(baseYaml, typed, latestYaml);
   return merged === null
     ? { draft: draftYaml, notice: 'conflict' }
     : { draft: merged, notice: 'rebased' };
@@ -426,7 +433,7 @@ export function useConfigDocument({
         }
       } else if (written || (writeAttempted && !isRefusal(err))) {
         // It may be saved, but nothing has shown it. The text stays, and the next save compares it.
-        showNotification(t('auth_files.save_unconfirmed'), 'warning');
+        showNotification(t('common.unconfirmed'), 'warning');
       } else {
         showNotification(`${t('notification.save_failed')}: ${message}`, 'error');
       }

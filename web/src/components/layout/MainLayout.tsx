@@ -144,11 +144,13 @@ export function MainLayout() {
     }
   }, [fetchConfig, invalidateConfig, loadPluginPages, t]);
 
+  // The same function each time: a press that waits for a read is dropped when it changes.
+  const onRefresh = useCallback(() => void refreshAll(), [refreshAll]);
   const frameOf = (pathname: string): PageFrame => ({
     title: pageName(nav, pathname) ?? brandName,
     documentTitle: titleWithAttention(titleOf(pathname), attentionCount),
     refreshing,
-    onRefresh: () => void refreshAll(),
+    onRefresh,
   });
 
   return (

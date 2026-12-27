@@ -4,13 +4,13 @@ import {
   Button,
   Callout,
   Collapsible,
-  Dialog,
   IconDownload,
   IconRefresh,
   IconTrash,
   Section,
   Switch,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import {
   formatModified,
   getAuthFileStatusMessage,

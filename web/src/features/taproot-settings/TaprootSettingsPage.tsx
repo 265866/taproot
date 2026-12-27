@@ -23,6 +23,7 @@ import {
   Switch,
   TextField,
 } from 'pergola';
+import { orLost, UnclearAnswer } from '@/features/authFiles/answers';
 import { TextArea } from '@/components/TextArea';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { readSettingsSection } from '@/router/deepLinks';
@@ -63,17 +64,9 @@ import {
   type RetentionForm,
   type Validation,
 } from './model/settingsForm';
-import {
-  ChangedMeanwhile,
-  UnclearAnswer,
-  isAsShown,
-  isSettings,
-  saveRecording,
-  unreadable,
-} from './answers';
+import { ChangedMeanwhile, isAsShown, isSettings, saveRecording, unreadable } from './answers';
 import { SectionCard } from './SectionCard';
 import { UnsavedSections, useDraft, useUnsavedSection, type Draft } from './useDraft';
-import { orLost } from '@/features/authFiles/answers';
 import { useLeftPage } from './useLeftPage';
 import { AlertsSection } from './AlertsSection';
 import styles from './TaprootSettingsPage.module.scss';
@@ -410,13 +403,14 @@ export function RetentionSection({
           requestLogs: (update) => putSettings({ requestLogs: update }),
           recording: (next) =>
             saveRecording(next).catch((err: unknown) => {
-              throw limits
-                ? new Error(
+              if (!limits) throw err;
+              throw err instanceof UnclearAnswer
+                ? new UnclearAnswer(t, 'taproot_settings.retention.record_unconfirmed')
+                : new Error(
                     t('taproot_settings.retention.record_failed', {
                       message: getErrorMessage(err),
                     })
-                  )
-                : err;
+                  );
             }),
           apply: (answer) => applySettings(answer, { requestLogs }),
         });

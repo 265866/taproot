@@ -58,7 +58,7 @@
     "invalid_provider_index": "Invalid provider index.",
     "unsaved_changes_title": "Unsaved changes",
     "unsaved_changes_message": "You have unsaved changes. Leaving now will discard them. Do you want to leave?",
-    "answer_unclear": "The answer did not say what changed. Check what is saved now before trying again.",
+    "unconfirmed": "The server did not confirm it. It may have worked all the same, so check before you try again.",
     "answer_unreadable": "The answer could not be read."
   },
   "notification": {

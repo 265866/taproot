@@ -60,7 +60,7 @@ export default {
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules\/(?:react|react-dom|scheduler)\//, priority: 2 },
-            { name: "pergola", test: /node_modules\/pergola\//, priority: 1 },
+            { name: "pergola", test: /node_modules\/pergola\//, tags: ["$initial"], priority: 1 },
           ],
         },
       },
@@ -69,7 +69,8 @@ export default {
 };
 ```
 
-It costs 1.2 KB on the first visit. Load pages that few people open with `React.lazy`.
+`tags` takes only what the page starts with. Without it, the file would also hold the parts that step 8 leaves for
+later. It costs 1.2 KB on the first visit. Load pages that few people open with `React.lazy`.
 
 Bun has no such groups. With `splitting: true`, it puts what two entries share in a file of its own. So give
 the build a second small page as an entry, one with only the frame, and the frame's file stays the same
@@ -243,10 +244,10 @@ then runs two short scripts, and takes input between them. `drawPage` writes the
 Do not cut the start up with `import()`. The browser finds each of those files late, and the data came 1.3
 seconds later on a first visit, or 0.6 with all of them preloaded.
 
-**Leave the late parts to the library.** Three things are not needed as a page starts: the menu of its actions, what
-keeps toasts off a dialog, and the window that shows what could not be copied. Vite's production build makes files of
-them, which the page fetches when it needs them, or once it has nothing else to do. So serve every file that the build
-writes. With Bun they are in the script from the start, because Bun cuts up or wraps much more for an `import()` than it
+**Leave the late parts to the library.** Two things are not needed as a page starts: the menu of its actions, and the
+window that shows what could not be copied. Vite's production build makes files of them. The page fetches the menu when
+it needs it, or once it has nothing else to do, and the window with the first copy that fails, or ahead on plain HTTP,
+where a browser may well refuse to copy. So serve every file that the build writes. With Bun they are in the script from the start, because Bun cuts up or wraps much more for an `import()` than it
 saves. A build condition says otherwise, as `conditions` in `Bun.build` or `resolve.conditions` in Vite, where the
 standard ones have to stay in the list:
 

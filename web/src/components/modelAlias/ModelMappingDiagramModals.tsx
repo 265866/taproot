@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import type { TFunction } from 'i18next';
 import {
   Button,
-  Dialog,
   EmptyState,
   FormField,
   IconButton,
@@ -12,6 +11,7 @@ import {
   Switch,
   TextField,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import type { AliasNode, SourceNode } from './ModelMappingDiagramTypes';
 
 interface AliasNameModalProps {

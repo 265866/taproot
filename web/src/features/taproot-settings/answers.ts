@@ -1,19 +1,8 @@
 import type { TFunction } from 'i18next';
-import { orLost } from '@/features/authFiles/answers';
+import { orLost, UnclearAnswer } from '@/features/authFiles/answers';
 import { configApi } from '@/services/api/config';
 import type { TaprootSettings, TaprootSettingsUpdate } from '@/services/api/taproot';
 import { useConfigStore } from '@/stores';
-
-/**
- * A write that was answered with success but without what it did. It may have changed something, so
- * it counts as neither done nor refused.
- */
-export class UnclearAnswer extends Error {
-  constructor(t: TFunction) {
-    super(t('common.answer_unclear'));
-    this.name = 'UnclearAnswer';
-  }
-}
 
 /** A write that was not sent, because the server has something else than the page showed. */
 export class ChangedMeanwhile extends Error {

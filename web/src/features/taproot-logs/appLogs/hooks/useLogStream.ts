@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { orLost } from '@/features/authFiles/answers';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
+import { orLost, UnclearAnswer, writeNotice } from '@/features/authFiles/answers';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
@@ -203,10 +202,8 @@ export function useLogStream({ active, isFollowing, onFollow }: LogStreamOptions
         } catch (err: unknown) {
           if (!requests.logs.isCurrent(request)) return;
           clearFailed = true;
-          const message = getErrorMessage(err);
           showNotification(
-            `${t('notification.delete_failed')}${message ? `: ${message}` : ''}`,
-            'error'
+            ...writeNotice(err, (message) => `${t('notification.delete_failed')}: ${message}`)
           );
         } finally {
           if (requests.logs.isCurrent(request)) {

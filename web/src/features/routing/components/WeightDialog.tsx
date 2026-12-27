@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Callout, Dialog, FormField, TextField } from 'pergola';
+import { Button, Callout, FormField, TextField } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { RoutingMember, RoutingStrategy } from '@/types/routing';
 import { ROUTING_WEIGHT_MAX, clampWeight } from '../logic';

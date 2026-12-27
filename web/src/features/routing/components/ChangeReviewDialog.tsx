@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog } from 'pergola';
+import { Button } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { RoutingChange, RoutingMember } from '@/types/routing';
 import { SETTING_LABEL_KEYS, formatSettingValue, formatWeightValue } from '../format';

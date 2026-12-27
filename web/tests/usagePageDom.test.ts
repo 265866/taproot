@@ -245,7 +245,7 @@ describe('prices that somebody else has changed since', () => {
       await save();
       expect(document.body.textContent!.includes('Prices saved')).toBe(isDone);
     }
-    expect(document.body.textContent).toContain('did not say what changed');
+    expect(document.body.textContent).toContain('did not confirm it');
     act(() => clearToasts());
     await type(field('claude-opus-* Input'), '4.25');
     puts.mockImplementation(async () => {
@@ -253,7 +253,7 @@ describe('prices that somebody else has changed since', () => {
       throw new TypeError('Failed to fetch');
     });
     await save();
-    expect(document.body.textContent).toContain('did not say what changed');
+    expect(document.body.textContent).toContain('did not confirm it');
     expect(document.body.textContent).not.toContain('Could not save');
     expect(field('claude-opus-* Input').value).toBe('4.25');
   });
@@ -273,6 +273,22 @@ test('a phone gets the menu of views and the options, a desktop the tabs', async
   expect(labels().filter((label) => label.startsWith('Options'))).toHaveLength(0);
 });
 
+test('a lost answer to resetting the prices is not called a failure', async () => {
+  width(false);
+  const { container } = await mount('/usage?tab=pricing');
+  const reset = spyOn(taprootApi, 'resetPrices').mockRejectedValue(new TypeError('Network Error'));
+  cleanups.push(() => reset.mockRestore());
+  const press = (scope: ParentNode, name: RegExp) =>
+    act(async () =>
+      [...scope.querySelectorAll('button')].find((b) => name.test(b.textContent!))!.click()
+    );
+  await press(container, /^Reset to shipped/);
+  await press(document.querySelector('[role="alertdialog"], [role="dialog"]')!, /^Reset/);
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(document.body.textContent).toContain('did not confirm it');
+  expect(document.body.textContent).not.toContain('Could not reset');
+});
+
 test('prices without their fields are neither edited nor taken for saved', async () => {
   width(false);
   const { container, prices } = await mount('/usage?tab=pricing');
@@ -283,7 +299,7 @@ test('prices without their fields are neither edited nor taken for saved', async
     [...container.querySelectorAll('button')].find((b) => b.textContent === 'Save prices')!.click()
   );
   expect(puts).toHaveBeenCalledTimes(1);
-  expect(document.body.textContent).toContain('did not say what changed');
+  expect(document.body.textContent).toContain('did not confirm it');
   expect(field('claude-opus-* Input').value).toBe('3.25');
   cleanups.splice(0).forEach((cleanup) => cleanup());
   prices.mockRestore();

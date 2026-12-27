@@ -5,7 +5,7 @@ import type { ConfirmationOptions } from '@/stores/useNotificationStore';
 interface ResetPricesActions {
   reset: () => Promise<{ prices: Price[] }>;
   onReset: (prices: Price[]) => void;
-  onError: (message: string) => void;
+  onError: (error: unknown) => void;
 }
 
 /** The confirmation behind "Reset to shipped prices". */
@@ -23,7 +23,7 @@ export function resetPricesConfirmation(
         const result = await reset();
         onReset(result.prices);
       } catch (err) {
-        onError(err instanceof Error ? err.message : String(err));
+        onError(err);
       }
     },
   };

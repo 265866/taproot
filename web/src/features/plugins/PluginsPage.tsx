@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Callout,
-  Dialog,
   EmptyState,
   IconButton,
   IconRefresh,
@@ -24,6 +23,7 @@ import {
   Switch,
   TextField,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { IconGithub, IconSidebarStore } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { TextArea } from '@/components/TextArea';
@@ -418,7 +418,7 @@ export function PluginsPage() {
       if (!isOkAnswer(answer)) {
         const saved = await pluginsApi.getConfig(editingPlugin.id).catch(() => null);
         if (!saved || !fields.every((field) => holds(saved, patch, field))) {
-          showNotification(t('auth_files.save_unconfirmed'), 'warning');
+          showNotification(t('common.unconfirmed'), 'warning');
           return;
         }
       }

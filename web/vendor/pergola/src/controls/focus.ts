@@ -57,7 +57,8 @@ function holderOf(element: Element): Holder | null {
 /** Remembers what has focus now, or null when nothing does. */
 export function markPlace(element: Element | null = document.activeElement): Place | null {
   if (!(element instanceof HTMLElement) || element === document.body) return null;
-  const name = nameOf(element);
+  // What only a script can focus, such as a toast, is no control that somebody would look for again.
+  const name = element.tabIndex < 0 ? "" : nameOf(element);
   const only = name !== "" && namesakes(element.tagName, name).length === 1;
   return { element, name: only ? name : "", holder: holderOf(element) };
 }

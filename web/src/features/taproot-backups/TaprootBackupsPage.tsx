@@ -7,7 +7,6 @@ import {
   Callout,
   CodeText,
   DataTable,
-  Dialog,
   EmptyState,
   IconDownload,
   IconPlus,
@@ -20,6 +19,7 @@ import {
   TextField,
   type TableColumn,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import {
@@ -29,8 +29,8 @@ import {
   useHeaderRefresh,
 } from '@/hooks/useHeaderRefresh';
 import { formatBytes } from '@/features/taproot-logs/model/format';
-import { orLost } from '@/features/authFiles/answers';
-import { UnclearAnswer, isSettings, unreadable } from '@/features/taproot-settings/answers';
+import { orLost, UnclearAnswer, writeNotice } from '@/features/authFiles/answers';
+import { isSettings, unreadable } from '@/features/taproot-settings/answers';
 import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { ROUTES } from '@/router/routes';
 import {
@@ -171,8 +171,7 @@ export function TaprootBackupsPage() {
       showNotification(t('taproot_backups.created', { id: entry.id }), 'success');
     } catch (err: unknown) {
       showNotification(
-        t('taproot_backups.create_failed', { message: getErrorMessage(err) }),
-        'error'
+        ...writeNotice(err, (message) => t('taproot_backups.create_failed', { message }))
       );
       refused = err instanceof TaprootApiError;
     } finally {
@@ -371,6 +370,8 @@ function refusalMessage(refusal: RestoreRefusal, t: TFunction): string {
       return t('taproot_backups.restore_incompatible', { message: refusal.message });
     case 'restart_pending':
       return t('taproot_backups.restore_restart_pending');
+    case 'unclear':
+      return refusal.message;
     case 'other':
       return t('taproot_backups.restore_failed', { message: refusal.message });
   }

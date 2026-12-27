@@ -15,8 +15,8 @@ import {
   TextField,
   type TableColumn,
 } from 'pergola';
-import { orLost } from '@/features/authFiles/answers';
-import { ChangedMeanwhile, UnclearAnswer, unreadable } from '@/features/taproot-settings/answers';
+import { orLost, UnclearAnswer, writeNotice } from '@/features/authFiles/answers';
+import { ChangedMeanwhile, unreadable } from '@/features/taproot-settings/answers';
 import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useNotificationStore } from '@/stores';
@@ -181,9 +181,9 @@ export function PricingEditor({ models, onSaved }: Props) {
       showNotification(t('taproot_usage.pricing.saved'), 'success');
       onSaved();
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (err instanceof UnclearAnswer) showNotification(message, 'warning');
-      else showNotification(t('taproot_usage.pricing.save_failed', { message }), 'error');
+      showNotification(
+        ...writeNotice(err, (message) => t('taproot_usage.pricing.save_failed', { message }))
+      );
     } finally {
       setSaving(false);
     }
@@ -202,8 +202,12 @@ export function PricingEditor({ models, onSaved }: Props) {
           showNotification(t('taproot_usage.pricing.reset_shipped_done'), 'success');
           onSaved();
         },
-        onError: (message) =>
-          showNotification(t('taproot_usage.pricing.reset_shipped_failed', { message }), 'error'),
+        onError: (err) =>
+          showNotification(
+            ...writeNotice(err, (message) =>
+              t('taproot_usage.pricing.reset_shipped_failed', { message })
+            )
+          ),
       })
     );
 

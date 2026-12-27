@@ -6,6 +6,7 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  useEffect,
   useState,
 } from "react";
 import { IconButton } from "../controls/IconButton";
@@ -144,6 +145,31 @@ const Links = memo(function Links({
 
 const Theme = memo(ThemeButton);
 
+/** The name of a link that shows only its icon. */
+function Tip({
+  text,
+  top,
+  onHide,
+}: {
+  text: string;
+  top: number;
+  onHide: () => void;
+}): ReactElement {
+  useEffect(() => {
+    // Wherever the focus is: the pointer alone brings one too.
+    const hide = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onHide();
+    };
+    window.addEventListener("keydown", hide);
+    return () => window.removeEventListener("keydown", hide);
+  });
+  return (
+    <span className="pg-sidebar-tip" style={{ top }} aria-hidden="true">
+      {text}
+    </span>
+  );
+}
+
 /** The sidebar inside `AppShell`. On a phone the same element slides in as a drawer. */
 export function Sidebar({
   ref,
@@ -166,6 +192,7 @@ export function Sidebar({
   const { name, mark, href = "/" } = toBrand(brand);
   // The drawer is wide enough for words, so it ignores the saved width.
   const narrow = collapsed && !menuOpen;
+  if (tip && !narrow) setTip(null);
   const fill = (slot: SidebarSlot) =>
     typeof slot === "function" ? slot({ collapsed: narrow }) : slot;
 
@@ -240,11 +267,7 @@ export function Sidebar({
       >
         {collapsed ? <IconChevronRight size={12} /> : <IconChevronLeft size={12} />}
       </button>
-      {tip ? (
-        <span className="pg-sidebar-tip" style={{ top: tip.top }} aria-hidden="true">
-          {tip.text}
-        </span>
-      ) : null}
+      {tip ? <Tip {...tip} onHide={() => setTip(null)} /> : null}
     </div>
   );
 }

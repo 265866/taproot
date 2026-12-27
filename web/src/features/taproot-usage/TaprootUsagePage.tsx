@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from
 import { useTranslation } from 'react-i18next';
 import {
   Button,
-  Dialog,
   EmptyState,
   FieldGroup,
   IconFilter,
@@ -11,6 +10,7 @@ import {
   Tabs,
   TextField,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { useMediaQuery } from '@/hooks/useMediaQuery';

@@ -13,6 +13,7 @@ import {
   Switch,
   type Tone,
 } from 'pergola';
+import { writeNotice } from '@/features/authFiles/answers';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useNow } from '@/hooks/useNow';
@@ -67,7 +68,9 @@ export function ClaudeResetsTab({ overview, provider, data, forecast }: ClaudeRe
   const { settings, plan } = overview;
 
   const notifyFailure = (error: unknown) =>
-    showNotification(mask(t('resets.save_failed', { message: getErrorMessage(error) })), 'error');
+    showNotification(
+      ...writeNotice(error, (message) => mask(t('resets.save_failed', { message })))
+    );
 
   // The state disables the controls; the ref also stops a second save started before it renders.
   const settingsInFlight = useRef(false);

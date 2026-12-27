@@ -10,7 +10,13 @@ import {
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient, authFilesApi, type AuthFileFieldsPatch } from '@/services/api';
-import { isOkAnswer, orLost, sortedJson } from '@/features/authFiles/answers';
+import {
+  isOkAnswer,
+  orLost,
+  sortedJson,
+  UnclearAnswer,
+  writeNotice,
+} from '@/features/authFiles/answers';
 import { notifyAuthFilesChanged } from '@/features/authFiles/authFilesEvents';
 import { useAccountCheck } from '@/features/authFiles/hooks/useAccountCheck';
 import type { AuthFileItem } from '@/types';
@@ -496,7 +502,6 @@ const isCleared = (value: unknown, field: string): boolean =>
   value === undefined ||
   value === null ||
   value === '' ||
-  value === false ||
   (value === 0 && field === 'priority') ||
   (Array.isArray(value) && value.length === 0);
 
@@ -842,7 +847,7 @@ export function useAuthFilesPrefixProxyEditor(
       const answer: unknown = await orLost(authFilesApi.patchFields(name, payload));
       if (!isCurrentEditor()) return;
       if (!isOkAnswer(answer)) {
-        throw new Error(t('auth_files.save_unconfirmed'));
+        throw new UnclearAnswer(t);
       }
       onFilesMutated?.([name]);
       notifyAuthFilesChanged();
@@ -853,8 +858,9 @@ export function useAuthFilesPrefixProxyEditor(
       closePrefixProxyEditor();
     } catch (err: unknown) {
       if (!isCurrentEditor()) return;
-      const errorMessage = err instanceof Error ? err.message : '';
-      showNotification(`${t('notification.update_failed')}: ${errorMessage}`, 'error');
+      showNotification(
+        ...writeNotice(err, (message) => `${t('notification.update_failed')}: ${message}`)
+      );
       setPrefixProxyEditor((prev) => {
         if (!prev || prev.fileName !== name) return prev;
         return { ...prev, saving: false };

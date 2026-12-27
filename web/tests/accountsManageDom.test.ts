@@ -78,6 +78,19 @@ describe('settings that somebody else has changed since Manage read them', () =>
     ]);
   });
 
+  test('to an explicit off are shown, because without a value the general setting counts', async () => {
+    await advanced(OLD);
+    await press(field(/^Disable exponential cooldown/));
+    store({ ...OLD, disable_cooling: false });
+    await press(button('Save'));
+    expect(server.writes()).toEqual([]);
+    expect(shown()).toContain('Saving replaces what they saved: disable_cooling: false');
+    await press(button('Save'));
+    expect(server.writes().map(({ body }) => body)).toEqual([
+      { name: CLAUDE.name, disable_cooling: true },
+    ]);
+  });
+
   test('to the same value are no reason to ask, and neither are other fields', async () => {
     await advanced(OLD);
     await type(field(/^Priority/), '7');
@@ -128,7 +141,8 @@ describe('settings that somebody else has changed since Manage read them', () =>
     server.on = ({ method }) =>
       method === 'PATCH' ? Promise.reject(new TypeError('Network Error')) : undefined;
     await press(button('Save'));
-    expect(page.toasts()).toContain('did not confirm it. Your changes are still here');
+    expect(page.toasts()).toContain('did not confirm it');
+    expect(page.toasts()).not.toMatch(/failed/i);
     expect(field(/^Prefix/).value).toBe('typed');
   });
 });

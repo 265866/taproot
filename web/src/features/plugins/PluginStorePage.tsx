@@ -5,7 +5,6 @@ import {
   Button,
   Callout,
   Card,
-  Dialog,
   EmptyState,
   IconAlert,
   IconButton,
@@ -24,6 +23,7 @@ import {
   StatusLabel,
   TextField,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { IconGithub, IconShield } from '@/components/icons';
 import { usePageFrame } from '@/components/layout/pageFrame';
 import { useEmailMask } from '@/hooks/useEmailMask';

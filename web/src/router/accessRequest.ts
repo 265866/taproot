@@ -1,3 +1,4 @@
+import { isRefusal } from '@/features/authFiles/answers';
 import { TaprootApiError } from '@/services/api/taproot';
 
 // Two signatures, as in claimCode.ts: i18next 27's TFunction rejects an options argument that may
@@ -23,8 +24,8 @@ export async function submitAccessRequest(
     await request(name.trim());
     return { kind: 'sent' };
   } catch (err) {
-    if (!(err instanceof TaprootApiError)) {
-      return { kind: 'failed', message: t('connection_gate.request_failed') };
+    if (!(err instanceof TaprootApiError) || !isRefusal(err)) {
+      return { kind: 'failed', message: t('connection_gate.request_unconfirmed') };
     }
     switch (err.code) {
       case 'has_access':

@@ -16,7 +16,6 @@ import { MAX_CREDENTIAL_WEIGHT } from '@/utils/credentialWeight';
 import { AuthFileExcludedModelsField } from './AuthFileExcludedModelsField';
 import { AuthFilePolicyFields } from './AuthFilePolicyFields';
 import { TextArea } from '@/components/TextArea';
-import { errorWithHint } from './fieldError';
 import { readCredentialPolicy } from '../credentialPolicy';
 import { useMaskedField } from '../hooks/useMaskedField';
 import { maskCredentialSecrets } from '../secretMask';
@@ -197,7 +196,8 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
               <FormField
                 label={t('auth_files.weight_label')}
                 hint={weightHint}
-                error={errorWithHint(editor.weightError, weightHint)}
+                error={editor.weightError || undefined}
+                keepHint
               >
                 <TextField
                   type="number"
@@ -223,7 +223,8 @@ export function AuthFileDetailsForm(props: AuthFileDetailsFormProps) {
               <FormField
                 label={t('auth_files.headers_label')}
                 hint={headersHint}
-                error={errorWithHint(editor.headersError && mask(editor.headersError), headersHint)}
+                error={editor.headersError ? mask(editor.headersError) : undefined}
+                keepHint
               >
                 <TextArea
                   mono

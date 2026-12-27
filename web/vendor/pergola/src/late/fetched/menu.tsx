@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Gone } from "../../controls/Gone";
 import type { MenuProps } from "../../controls/Menu";
 import { type DrawMenu, MenuButton, type MenuPopupProps } from "../../controls/MenuButton";
@@ -11,44 +11,91 @@ async function load(): Promise<DrawMenu> {
   return loaded;
 }
 
-const drawGone: DrawMenu = ({ setOpen }) => <Gone onClose={() => setOpen(false)} />;
+const EVENTS = ["keydown", "beforeinput", "pointerdown", "focusin", "blur"];
 
 /**
- * Draws nothing until what it waits for has come. The menu is open by then, unless it was closed again. Another
- * press after a failure tries again.
+ * Stands for a menu that was asked for and has not come. It would take the focus, so whatever the reader does next ends
+ * the wait: any key, also in a field that kept the focus, a press elsewhere, and focus that goes on. Another press
+ * after a failure tries again.
  */
-function LaterPopup(props: MenuPopupProps): ReactElement | null {
-  const [draw, setDraw] = useState(() => loaded);
+function Waiting({
+  opener,
+  setOpen,
+  onCome,
+}: Pick<MenuPopupProps, "opener" | "setOpen"> & {
+  onCome: (draw: DrawMenu) => void;
+}): ReactElement | null {
+  const [failed, setFailed] = useState(false);
+  const latest = useRef({ setOpen, onCome });
   useEffect(() => {
-    if (draw) return;
+    latest.current = { setOpen, onCome };
+  });
+  useEffect(() => {
     let isOver = false;
-    void load().then(
+    load().then(
       (come) => {
-        if (!isOver) setDraw(() => come);
+        if (!isOver) latest.current.onCome(come);
       },
       (error: unknown) => {
-        if (!isOver) setDraw(() => drawGone);
+        if (!isOver) setFailed(true);
         reportError(error);
       },
     );
     return () => {
       isOver = true;
     };
-  }, [draw]);
-  return draw?.(props) ?? null;
+  }, []);
+  // A layout effect, so that this has ended by the time the menu takes the focus.
+  useLayoutEffect(() => {
+    if (failed) return;
+    const cancel = (event: Event) => {
+      const { type, target } = event;
+      if (type === "keydown") {
+        const { key, repeat } = event as KeyboardEvent;
+        // The key that asked for the menu is still down.
+        if (repeat) return;
+        if (key === "Escape") {
+          // Only this, and not the dialog that the button is in.
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      } else if (type === "blur") {
+        // The window's own: focus is in a frame, or in another window.
+        if (target !== window) return;
+      } else if (opener.current?.contains(target as Node)) return;
+      latest.current.setOpen(false);
+    };
+    for (const type of EVENTS) window.addEventListener(type, cancel, true);
+    return () => {
+      for (const type of EVENTS) window.removeEventListener(type, cancel, true);
+    };
+  }, [failed, opener]);
+  return failed ? <Gone onClose={() => setOpen(false)} /> : null;
 }
-
-const drawLater: DrawMenu = (props) => <LaterPopup {...props} />;
 
 /**
  * A `Menu` for a part that often has none. Its button is there from the start, and what it opens is fetched as
  * soon as there is a button.
  */
 export function LaterMenu(props: MenuProps): ReactElement {
+  const [draw, setDraw] = useState(() => loaded);
+  const come = (next: DrawMenu) => setDraw(() => next);
   useEffect(() => {
-    load().catch(() => {});
+    load().then(
+      (next) => setDraw(() => next),
+      () => {},
+    );
   }, []);
-  return <MenuButton {...props} draw={drawLater} />;
+  return (
+    <MenuButton
+      {...props}
+      isHere={draw !== null}
+      draw={
+        draw ??
+        (({ opener, setOpen }) => <Waiting opener={opener} setOpen={setOpen} onCome={come} />)
+      }
+    />
+  );
 }
 
 /** For a part that may have a menu later. The file could be gone by then, if the app was updated meanwhile. */

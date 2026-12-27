@@ -4,7 +4,6 @@ import {
   Button,
   Callout,
   CopyButton,
-  Dialog,
   FormField,
   IconExternalLink,
   LineClamp,
@@ -13,6 +12,7 @@ import {
   StatusDot,
   TextField,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { ProviderFlowState } from '../hooks/useOAuthFlows';
 import { resolveFlowView, splitAuthUrl, type FlowView } from '../flowView';

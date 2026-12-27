@@ -163,7 +163,7 @@ describe('the switch of a plugin', () => {
     serve(false, answer);
     const page = await open();
     await toggle(page);
-    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+    expect(document.body.textContent).toContain('the server did not confirm it');
     expect(document.body.textContent).not.toContain('Network Error');
     act(() => clearToasts());
     serve(true, answer);
@@ -178,7 +178,7 @@ describe('the switch of a plugin', () => {
     }) as never;
     await toggle(page);
     apiClient.get = get;
-    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+    expect(document.body.textContent).toContain('the server did not confirm it');
     expect(document.body.textContent).not.toContain('Failed to update');
   });
 });
@@ -243,7 +243,7 @@ describe('the settings of a plugin', () => {
     await edit();
     apiClient.put = (async () => ({})) as never;
     await press(dialog(), 'Save');
-    expect(document.body.textContent).toContain('did not confirm it. Your changes are still here');
+    expect(document.body.textContent).toContain('did not confirm it');
     const put = (async (_: string, next: Record<string, unknown>) => {
       config = next;
       throw new TypeError('Network Error');
@@ -255,7 +255,7 @@ describe('the settings of a plugin', () => {
     }) as never;
     act(() => clearToasts());
     await press(dialog(), 'Save');
-    expect(document.body.textContent).toContain('did not confirm it. Your changes are still here');
+    expect(document.body.textContent).toContain('did not confirm it');
     expect(document.body.textContent).not.toContain('Failed to save');
     apiClient.get = get;
     apiClient.put = put;

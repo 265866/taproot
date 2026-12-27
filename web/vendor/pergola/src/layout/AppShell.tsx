@@ -11,6 +11,7 @@ import {
 } from "react";
 import { isLayerOpen, useLayer } from "../provider/layers";
 import { alike } from "./alike";
+import { useFlags } from "./flags";
 import { findCurrent, sumBadges, toGroups } from "./nav";
 import { PhoneNav, type PhoneNavItem } from "./PhoneNav";
 import { Sidebar, type SidebarProps, toBrand } from "./Sidebar";
@@ -81,7 +82,10 @@ export function AppShell({
 }: AppShellProps): ReactElement {
   const { nav = [], currentPath, brand } = sidebar;
   const [collapsed, setCollapsed] = useStoredFlag(collapsedKey, defaultCollapsed);
-  const [menuOpen, setMenuOpen] = useState(false);
+  /** The `phoneBelow` that the menu was opened under. With another one it may be no menu any more. */
+  const [menuAt, setMenuAt] = useState<number | null>(null);
+  const menuOpen = menuAt === phoneBelow && layout === "sidebar";
+  if (menuAt !== null && !menuOpen) setMenuAt(null);
   const [menuUsed, setMenuUsed] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -108,9 +112,9 @@ export function AppShell({
         opener.current = document.activeElement;
         setMenuUsed(true);
       }
-      setMenuOpen(open);
+      setMenuAt(open ? phoneBelow : null);
     },
-    [hasMenu],
+    [hasMenu, phoneBelow],
   );
 
   // After the page is no longer inert, or its button could not take focus back.
@@ -125,11 +129,11 @@ export function AppShell({
       if (event.key !== "Escape" || event.defaultPrevented || !isTop()) return;
       if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
       event.preventDefault();
-      setMenuOpen(false);
+      setMenuAt(null);
     };
     const desktop = window.matchMedia(`(min-width: ${phoneBelow}px)`);
     const widen = () => {
-      if (desktop.matches) setMenuOpen(false);
+      if (desktop.matches) setMenuAt(null);
     };
     window.addEventListener("keydown", close);
     desktop.addEventListener("change", widen);
@@ -153,20 +157,11 @@ export function AppShell({
   }, [layout, collapsed, setCollapsed]);
 
   const bar = phone === "bar" && !barHidden;
-  // For what is outside of the shell, and the window itself.
-  useLayoutEffect(() => {
-    const { dataset } = document.documentElement;
-    const say = (name: string, value: string) => {
-      // Said again, it would make the browser look at the page again.
-      if (dataset[name] !== value) dataset[name] = value;
-    };
-    if (layout === "topbar") say("pgTop", "");
-    if (bar) say("pgBar", `${phoneBelow}`);
-    if (menuOpen) say("pgMenu", `${phoneBelow}`);
-    return () => {
-      for (const name of ["pgTop", "pgBar", "pgMenu"]) delete dataset[name];
-    };
-  }, [layout, bar, menuOpen, phoneBelow]);
+  useFlags({
+    pgTop: layout === "topbar" ? 0 : undefined,
+    pgBar: bar ? phoneBelow : undefined,
+    pgMenu: menuOpen ? phoneBelow : undefined,
+  });
 
   // Sticky parts sit under the banner, whose height depends on its text.
   const hasBanner = Boolean(banner);
@@ -230,9 +225,9 @@ export function AppShell({
           collapsed={layout === "sidebar" && collapsed}
           onCollapsedChange={setCollapsed}
           menuOpen={menuOpen}
-          onMenuClose={() => setMenuOpen(false)}
+          onMenuClose={() => setMenuAt(null)}
         />
-        <div className="pg-shell-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+        <div className="pg-shell-scrim" aria-hidden="true" onClick={() => setMenuAt(null)} />
         <main className="pg-shell-main" id={MAIN_ID} tabIndex={-1} inert={menuOpen}>
           {children}
         </main>

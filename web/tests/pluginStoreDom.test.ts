@@ -301,7 +301,7 @@ describe('an update', () => {
     }) as never;
     await update(page);
     expect(document.body.textContent).not.toContain('Plugin updated');
-    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+    expect(document.body.textContent).toContain('the server did not confirm it');
   });
 
   test('that reports its new version in fewer digits is done', async () => {
@@ -333,7 +333,7 @@ describe('an update', () => {
     await press(buttonIn(card(page, 'Usage Export'), 'Update'));
     await press(await answerAll('example/usage-export', 'Update'));
     expect(asked()).toHaveLength(0);
-    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+    expect(document.body.textContent).toContain('the server did not confirm it');
   });
 
   test('without an answer is judged by the list', async () => {
@@ -361,7 +361,7 @@ describe('an update', () => {
     expect(sent).toHaveLength(1);
     expect(asked()).toHaveLength(0);
     expect(document.body.textContent).not.toContain('Plugin updated');
-    expect(document.body.textContent).toContain("it isn't confirmed that this worked");
+    expect(document.body.textContent).toContain('the server did not confirm it');
     expect(document.body.textContent).not.toContain('files were updated');
     expect(buttonIn(card(page, 'Usage Export'), 'Update')).toBeDefined();
   });

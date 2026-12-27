@@ -49,12 +49,14 @@ describe('Disable', () => {
       await openAccounts([file(1), file(2)]);
       say('PATCH', '/credentials/status', body);
       await press(row());
-      expect(toasts()).toContain('did not confirm');
+      expect(toasts()).toContain('did not confirm it');
+      expect(toasts()).not.toMatch(/failed/i);
       expect(toasts()).not.toContain('disabled "');
       expect(checked()).toEqual(['true', 'true']);
       await selectAll();
       await press(button('Disable', bar()));
-      expect(toasts()).toMatch(/0.*2/);
+      expect(toasts()).toContain('did not confirm this for: file-1.json, file-2.json');
+      expect(toasts()).not.toMatch(/failed/i);
       expect(checked()).toEqual(['true', 'true']);
     });
   }
@@ -125,6 +127,29 @@ describe('an answer that is lost', () => {
     expect(listed()).toBe(1);
   });
 
+  test('to a refresh or a cleared cooldown is not called a failure', async () => {
+    const cooldowns = [
+      {
+        scope: 'credential',
+        reason: 'quota',
+        retry_at: new Date(Date.now() + 3_600_000).toISOString(),
+        remaining_seconds: 3600,
+      },
+    ];
+    await openAccounts([file(1, { cooldowns })]);
+    await press(button(/^Manage pe/));
+    lose('POST', '/credentials/refresh', () => {});
+    await press(button('Refresh OAuth credential'));
+    expect(toasts()).toContain('did not confirm it');
+    expect(toasts()).not.toMatch(/failed/i);
+    page.clear();
+    lose('POST', '/routing/cooldown/reset', () => {});
+    await press(button('Clear cooldown'));
+    await press(button('Clear cooldown'));
+    expect(toasts()).toContain('did not confirm it');
+    expect(toasts()).not.toContain('Could not');
+  });
+
   test('to a switch, in a row and in the batch bar', async () => {
     await openAccounts([file(1), file(2)]);
     const store = (isDone: boolean) =>
@@ -136,6 +161,7 @@ describe('an answer that is lost', () => {
     store(false);
     await press(row());
     expect(toasts()).toContain('did not confirm');
+    expect(toasts()).not.toMatch(/failed/i);
     expect(checked()).toEqual(['true', 'true']);
     page.clear();
     store(true);
@@ -318,7 +344,8 @@ describe("saving an account's settings", () => {
       await open();
       say('PATCH', '/credentials/fields', body);
       await press(button('Save'));
-      expect(toasts()).toContain('Your changes are still here.');
+      expect(toasts()).toContain('did not confirm it');
+      expect(toasts()).not.toMatch(/failed/i);
       expect(field(/^Prefix/).value).toBe('team');
       expect(button('Save').getAttribute('aria-disabled')).toBeNull();
     });

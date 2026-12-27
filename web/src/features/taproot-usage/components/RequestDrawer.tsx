@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, CodeText, Dialog, KeyValue, KeyValueRow, LinkButton, StatusLabel } from 'pergola';
+import { Button, CodeText, KeyValue, KeyValueRow, LinkButton, StatusLabel } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { useEmailMask } from '@/hooks/useEmailMask';
 import type { UsageEvent } from '@/services/api/taproot';
 import { requestLogHref } from '../logic/links';

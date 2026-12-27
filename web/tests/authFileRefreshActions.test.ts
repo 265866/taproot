@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { orLost, UnclearAnswer, writeNotice } from '../src/features/authFiles/answers';
 import { getAuthFileRefreshKey } from '../src/features/authFiles/manualRefresh';
 
 const source = readFileSync('src/features/authFiles/hooks/useAuthFilesData.ts', 'utf8');
@@ -30,6 +31,9 @@ function harness() {
     notifyChanged: () => {},
     notifySomeChanged: () => {},
     isStillListed: () => true,
+    orLost,
+    UnclearAnswer,
+    writeNotice,
     heldRef: { current: new Set<string>() },
     isRuntimeOnlyAuthFile: () => false,
     supportsAuthFileManualRefresh: () => true,

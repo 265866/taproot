@@ -46,7 +46,7 @@ describe('reset to shipped prices', () => {
       onReset: (prices) => {
         received = prices;
       },
-      onError: (message) => errors.push(message),
+      onError: (error) => errors.push((error as Error).message),
     });
     expect(calls).toBe(0);
     await options.onConfirm();
@@ -65,7 +65,7 @@ describe('reset to shipped prices', () => {
       onReset: () => {
         reset = true;
       },
-      onError: (message) => errors.push(message),
+      onError: (error) => errors.push((error as Error).message),
     });
     await options.onConfirm();
     expect(reset).toBe(false);

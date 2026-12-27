@@ -10,7 +10,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Button,
   Callout,
-  Dialog,
   EmptyState,
   IconButton,
   IconClock,
@@ -30,6 +29,7 @@ import {
   Switch,
   isLayerOpen,
 } from 'pergola';
+import { Dialog } from '@/components/common/Dialog';
 import { IconMaximize2, IconMinimize2 } from '@/components/icons';
 import { REFRESH_STARTED, outcomeFromError, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
