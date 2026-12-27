@@ -225,7 +225,9 @@ export function withQuestions(data: AccessDevices, draft: AccessDraft): AccessDr
     for (const field of Object.keys(edits) as EditField[]) {
       const edit = edits[field];
       if (edit && !edit.asks && !stands(field, edits, device)) {
-        Object.assign(marked, { [field]: { ...edit, asks: 'changed' } });
+        // Turned back on after a save that may have turned it off: most likely it was that save.
+        const own = field !== 'label' && edits[field]?.unsure && edits[field].seen[field];
+        Object.assign(marked, { [field]: { ...edit, asks: own ? 'unclear' : 'changed' } });
       }
     }
     devices[device.id] = marked;

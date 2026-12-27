@@ -81,8 +81,9 @@ function withSent(data: AccessDevices, sent: AccessDraft): AccessDevices {
 
 /**
  * The draft after a save that did not go through: the edits it held, then what was edited while it
- * ran. Undoing an edit meanwhile leaves none that lasts once the lists are compared. With `unsure` nobody knows whether the save arrived,
- * so nothing is given again before somebody has looked.
+ * ran. Undoing an edit meanwhile leaves none that lasts once the lists are compared. With `unsure`
+ * nobody knows whether the save arrived, so nothing is given again before somebody has looked, and
+ * turning a permission back on counts, because it may be off by now.
  */
 function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): AccessDraft {
   let next: AccessDraft = {
@@ -94,7 +95,13 @@ function putBack(sent: AccessDraft, later: AccessDraft, unsure: boolean): Access
     for (const [id, edits] of Object.entries(sent.devices)) {
       for (const field of PERMISSIONS) {
         const edit = edits[field];
-        if (edit?.to) next = withEdit(next, id, field, { ...edit, asks: 'unclear' });
+        if (!edit) continue;
+        next = withEdit(
+          next,
+          id,
+          field,
+          edit.to ? { ...edit, asks: 'unclear' } : { ...edit, unsure: true }
+        );
       }
     }
   }

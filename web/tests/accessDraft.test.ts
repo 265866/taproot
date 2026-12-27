@@ -235,6 +235,18 @@ describe('a save that runs', () => {
     expect(changeCount(data, not.draft) + questionCount(data, not.draft)).toBe(0);
   });
 
+  test('what is given back after a save without a clear answer asks too, if it arrived', () => {
+    const failed = edit(afterFailedSave(duringSave(taken), 'unclear'), (e) =>
+      e.set(BOB, { proxy: true, admin: false })
+    );
+    const arrived = afterRead(failed, lists({ [BOB]: { proxy: false } }));
+    expect(openQuestions(row(arrived, BOB), arrived.draft)).toEqual(['proxy']);
+    expect(arrived.draft.devices[BOB].proxy?.asks).toBe('unclear');
+    expect(sends(arrived, BOB)).toEqual({ proxy: false, admin: false });
+    const not = afterRead(failed, data);
+    expect(changeCount(data, not.draft) + questionCount(data, not.draft)).toBe(0);
+  });
+
   test('a saved switch moved again meanwhile is a new change', () => {
     const during = edit(duringSave(taken), (e) => e.set(BOB, { proxy: true, admin: false }));
     const state = afterSave(during, saved(without), data.version);
