@@ -29,8 +29,10 @@ import { usePageFrame } from '@/components/layout/pageFrame';
 import { TextArea } from '@/features/config/components/fields/TextArea';
 import { BlockedGroup } from '@/features/routing/components/BlockedGroup';
 import { useEmailMask } from '@/hooks/useEmailMask';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { REFRESH_OK, refreshFailed, useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { pluginsApi, pluginStoreApi } from '@/services/api';
+import { guardConfigConnection } from '@/services/api/configValue';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import type {
@@ -51,6 +53,7 @@ import {
   notifyPluginResourcesChanged,
   resolvePluginAssetURL,
 } from './pluginResources';
+import { isSamePlugin } from './pluginIdentity';
 import { isPollAbort, waitForPluginState } from './pluginPolling';
 import { getPluginLogo } from './pluginLogo';
 import { PluginLogo } from './components/PluginLogo';
@@ -77,7 +80,7 @@ export function PluginsPage() {
   const apiBase = useAuthStore((state) => state.apiBase);
   const clearConfigCache = useConfigStore((state) => state.clearCache);
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
+  const showConfirmation = usePageConfirmation();
 
   const [data, setData] = useState<PluginListResponse | null>(null);
   const [storeLogos, setStoreLogos] = useState<{
@@ -298,17 +301,55 @@ export function PluginsPage() {
 
   const handleDeletePlugin = (plugin: PluginListEntry) => {
     if (!connected || mutatingID || openingConfigID || deletingID) return;
+    askDelete(plugin);
+  };
 
+  const askDelete = (plugin: PluginListEntry, changed = false) => {
     const name = getPluginTitle(plugin);
+    const question = t('plugin_management.delete_confirm_message', { name, id: plugin.id });
     showConfirmation({
       title: t('plugin_management.delete_confirm_title'),
-      message: t('plugin_management.delete_confirm_message', { name, id: plugin.id }),
+      message: changed ? (
+        <>
+          <p>
+            {t(
+              'plugin_management.changed_ask_again',
+              'This plugin changed after you were asked, so nothing was deleted.'
+            )}
+          </p>
+          <p>{question}</p>
+        </>
+      ) : (
+        question
+      ),
       variant: 'danger',
       confirmText: t('plugin_management.delete_plugin'),
       onConfirm: async () => {
         setDeletingID(plugin.id);
         setMutatingID(plugin.id);
         try {
+          // The server deletes by ID alone, so check right before that it is still this plugin.
+          const assertConnection = guardConfigConnection();
+          const plugins = await pluginsApi.list();
+          assertConnection();
+          const current = plugins.plugins.find((item) => item.id === plugin.id);
+          if (!current || !isSamePlugin(plugin, current)) {
+            setData(plugins);
+            if (current && !pollAbort.current?.signal.aborted) {
+              askDelete(current, true);
+              return;
+            }
+            showNotification(
+              t(
+                'plugin_management.not_deleted_changed',
+                '{{name}} changed or was removed after you were asked, so nothing was deleted.',
+                { name }
+              ),
+              'warning'
+            );
+            return;
+          }
+
           const result = await pluginsApi.deletePlugin(plugin.id);
           clearConfigCache();
           if (editingPlugin?.id === plugin.id) {
@@ -322,6 +363,7 @@ export function PluginsPage() {
             showNotification(t('plugin_management.delete_restart_required'), 'warning');
           }
         } catch (err: unknown) {
+          if (isPollAbort(err)) return;
           const restartRequired = hasRestartRequiredError(err);
           const fallback = restartRequired
             ? t('plugin_management.delete_restart_required')
