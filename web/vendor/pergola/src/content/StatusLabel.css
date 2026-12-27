@@ -60,6 +60,7 @@
     overflow-wrap: anywhere;
   }
 
+  .pg-strip-phone-status .pg-status-text,
   .pg-status[data-overflow="cut"] > .pg-status-text {
     overflow: hidden;
     text-overflow: ellipsis;

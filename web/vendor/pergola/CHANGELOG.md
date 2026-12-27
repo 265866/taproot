@@ -3,6 +3,47 @@
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may break things,
 and says so here.
 
+## 0.1.3 - 2026-12-26
+
+### Added
+
+- `AppShell`: `attention`, the number on the phone's menu button, for an app that counts better than its links do.
+- `FormField`: `keepHint` leaves the hint above an error, and both describe the control.
+- `drawPage`: when a page's script fails, `<html>` has the attribute `data-pg-failed`, also with `loadFailed: false`. A
+  style can then put a message of your own in the place of a form that does nothing.
+- IconButton: with `aria-busy` in the place of `busy`, `spin` turns the icon and the button still takes a press.
+
+### Changed
+
+- A page starts with about 4 to 5 kB less script after compression, or 5%, when its actions need no menu. That menu is
+  fetched once a page has one. Its button is there from the start, and pressed too early it opens a moment later. What
+  keeps toasts off a dialog, and the window of a CopyButton that may not copy, come later too. **What to do:** serve
+  every script that the build writes, not only the first. A test that presses "More actions" waits for the menu, as with
+  `findByRole`. A Bun build with `splitting: true` and no `import()` of its own is better without that option, as
+  LOADING.md says. In one script, everything is still there from the start, and it is 0.1 to 3 kB larger than before.
+- The phone's menu button adds up all counts and alerts of its links, and red or yellow dots, in the worst of their
+  tones. Until now it counted red ones only. Its name reads what the badges say, such as "Open menu, 4 running, 3 new",
+  or "3 need attention" when all of them do. **What to do:** give `attention` for another number, and 0 for none.
+- A press on Refresh while a read runs is kept, and `onRefresh` is called once more after it. It was dropped. The button
+  has `aria-busy` then, and no longer `aria-disabled`.
+- The sort menu above a table's cards is always the browser's own picker, and no longer only on a touch screen.
+- `drawPage` writes another script into the page. Take the hashes that it returns, as LOADING.md says.
+
+### Fixed
+
+- NeedsYouList hides what it announced as soon as the app's `formatText` hides it. The sentence was kept as it was first
+  read out, with an address in it.
+- When a copy that was overtaken ends after the newer one, the newer text is written once more. No browser promises the
+  order. Firefox and Safari allow it within about five seconds of a press. If it is refused, "Copied" goes.
+- IconButton and CopyButton keep their width in a narrow line, and with it what a finger hits.
+- On a phone, toasts no longer cover an open dialog that the app draws itself, nor push the buttons of the library's own
+  out of a low window. They take the room above or under it, or wait until it closes, and their time waits with them.
+- A second tap on a toast's Dismiss, or a tap on a toast that has just gone, no longer presses what is under it.
+- At 320px the page's name fits between the way back and a status in the strip. A long status takes at most 40% of the
+  width. A button with words that is alone on a row's line no longer touches the row's edge. The first link of
+  breadcrumbs starts at the edge under a finger too.
+- README: with Tailwind 4 and Bun, all mixed colors of the library turned solid. It now says how to avoid that.
+
 ## 0.1.2 - 2026-12-26
 
 ### Added

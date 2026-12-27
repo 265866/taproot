@@ -58,6 +58,8 @@ export function PageStrip({
   const text = useText();
   const shell = useContext(AppShellContext);
   const [pending, setPending] = useState(false);
+  /** Pressed during a read, which may have begun before what the reader wants to see. */
+  const [asked, setAsked] = useState(false);
   /** When the data on screen was read as a refresh from here failed. Newer data ends the failure. */
   const [failedOver, setFailedOver] = useState<number | null | undefined>(undefined);
   const readAt = toTime(updatedAt);
@@ -73,9 +75,11 @@ export function PageStrip({
     };
   }, []);
 
-  const busy = refreshing || pending;
+  const reading = refreshing || pending;
+  const busy = reading || asked;
   const broken = failedOver === readAt || Boolean(refreshError);
-  const refresh = async () => {
+  const read = async () => {
+    setAsked(false);
     setPending(true);
     setFailedOver(undefined);
     try {
@@ -85,10 +89,13 @@ export function PageStrip({
     }
     if (mounted.current) setPending(false);
   };
+  useEffect(() => {
+    if (asked && !reading) void read();
+  });
 
-  const attention = shell?.attention ?? 0;
+  const { count = 0, tone, words } = shell?.attention ?? {};
   const menuLabel =
-    attention > 0 ? `${labels.openMenu}, ${labels.needAttention(attention)}` : labels.openMenu;
+    count > 0 ? `${labels.openMenu}, ${words ?? labels.needAttention(count)}` : labels.openMenu;
 
   const isBare = !(
     crumbs?.length ||
@@ -119,10 +126,8 @@ export function PageStrip({
             aria-expanded={shell.menuOpen}
             onClick={() => shell.setMenuOpen(true)}
             badge={
-              attention > 0 ? (
-                <NavBadge
-                  value={{ kind: "count", count: attention, label: menuLabel, tone: "danger" }}
-                />
+              count > 0 ? (
+                <NavBadge value={{ kind: "count", count, label: menuLabel, tone }} />
               ) : undefined
             }
           />
@@ -165,13 +170,14 @@ export function PageStrip({
         )}
         {onRefresh ? (
           <IconButton
+            className="pg-strip-refresh"
             size="sm"
             variant="secondary"
             icon={<IconRefresh size={13} />}
             label={busy ? labels.refreshing : labels.refresh}
-            busy={busy}
+            aria-busy={busy}
             spin
-            onClick={refresh}
+            onClick={reading ? () => setAsked(true) : read}
           />
         ) : null}
       </span>

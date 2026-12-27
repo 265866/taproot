@@ -5,6 +5,8 @@ export type Files = ReadonlyMap<string, string>;
 
 /** For the library's own files, which are all written in one way. */
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?!type\b)([^;'"]*?)\s*from\s*["']([^"']+)["']/g;
+/** What they fetch once it is needed. */
+const LATER = /\bimport\("(\.[^"]+)"\)/g;
 /** The library as a module, in whatever way a file names it. */
 const LIBRARY = /(["'`])pergola\1/;
 /** What may stand between two words of code. */
@@ -63,7 +65,11 @@ export function classesFor(library: Files, app: Iterable<string>): Set<string> {
     reached.add(file);
     const text = library.get(file) ?? "";
     for (const [name] of text.matchAll(CLASS)) classes.add(name);
-    for (const [, , to = ""] of text.matchAll(IMPORT)) {
+    const others = [
+      ...[...text.matchAll(IMPORT)].map(([, , to = ""]) => to),
+      ...[...text.matchAll(LATER)].map(([, to = ""]) => to),
+    ];
+    for (const to of others) {
       const next = resolve(library, file, to);
       if (next) reach(next);
     }

@@ -25,7 +25,6 @@ import { FieldContext, isGiven, useOwnField } from "./field";
 import { markPlace, returnTo } from "./focus";
 import { type OptionGroup, toGroups } from "./options";
 import {
-  type Held,
   itemAt,
   itemsIn,
   moveTo,
@@ -33,9 +32,9 @@ import {
   useFocusBack,
   useListLayer,
   usePlace,
-  usePress,
   useRelease,
 } from "./popup";
+import { type Held, usePress } from "./press";
 import { useBothRefs } from "./refs";
 
 export interface ComboboxOption {

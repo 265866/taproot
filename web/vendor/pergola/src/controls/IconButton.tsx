@@ -19,7 +19,10 @@ export interface IconButtonProps
   icon: ReactNode;
   /** "ghost" has no border until the pointer is over it. Defaults to "ghost". */
   variant?: "secondary" | "ghost" | "primary" | "danger-quiet" | undefined;
-  /** Spins the icon it already has, instead of replacing it. For Refresh. */
+  /**
+   * Spins the icon it already has while it is `busy`, instead of replacing it. For Refresh. With `aria-busy` in
+   * the place of `busy` it spins too, and still takes a press.
+   */
   spin?: boolean | undefined;
   /** A small mark on its corner, usually a `NavBadge`. Add its meaning to `label`. */
   badge?: ReactNode | undefined;
@@ -66,15 +69,17 @@ export function IconButton({
   download,
   className,
   title,
+  "aria-busy": ariaBusy,
   ...rest
 }: IconLinkProps): ReactElement {
   const text = useText();
   const name = text(label);
   const kept = useKeptFocus(ref);
   const classes = cx("pg-icon-button", className);
+  const isWorking = busy || ariaBusy === true || ariaBusy === "true";
   const content = (
     <>
-      <span className="pg-icon-button-icon" data-spin={(spin && busy) || undefined}>
+      <span className="pg-icon-button-icon" data-spin={(spin && isWorking) || undefined}>
         {busy && !spin ? <Spinner size={14} /> : icon}
       </span>
       {badge ? <span className="pg-icon-button-badge">{badge}</span> : null}
@@ -106,6 +111,7 @@ export function IconButton({
         data-variant={variant}
         data-size={size}
         aria-label={name}
+        aria-busy={ariaBusy}
         title={text(title) ?? name}
       >
         {content}
@@ -121,7 +127,7 @@ export function IconButton({
       disabled={disabled || busy}
       className={classes}
       aria-label={name}
-      aria-busy={busy || undefined}
+      aria-busy={isWorking || undefined}
       title={text(title) ?? name}
     >
       {content}

@@ -98,7 +98,12 @@ export default defineConfig({
           // Small shared modules would each be a file, and over plain HTTP a browser fetches six at a time.
           groups: [
             { name: 'react', test: /node_modules\/(?:react|react-dom|scheduler)\//, priority: 3 },
-            { name: 'pergola', test: /vendor\/pergola\//, priority: 2 },
+            {
+              // What Pergola itself loads later, such as the guard of its toasts, stays a file of its own.
+              name: (id, build) => (build.getModuleInfo(id)?.importers.length ? 'pergola' : null),
+              test: /vendor\/pergola\//,
+              priority: 2,
+            },
             { name: 'shared', test: /\/src\//, minShareCount: 3, priority: 1 },
           ],
         },

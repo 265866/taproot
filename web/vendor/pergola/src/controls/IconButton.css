@@ -1,6 +1,7 @@
 @layer pergola {
   .pg-icon-button.pg-icon-button {
     position: relative;
+    flex: none;
     width: var(--pg-control);
     height: var(--pg-control);
     min-height: 0;

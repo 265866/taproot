@@ -20,6 +20,8 @@ export interface FormFieldProps {
   hint?: ReactNode | undefined;
   /** Replaces the hint, and marks the control as invalid. */
   error?: ReactNode | undefined;
+  /** Keeps the hint above an error, for one that says what is allowed. */
+  keepHint?: boolean | undefined;
   /** Like an error, but saving is still allowed. */
   warning?: ReactNode | undefined;
   /** Adds the word "optional" after the label. */
@@ -48,6 +50,7 @@ export function FormField({
   hideLabel = false,
   hint,
   error,
+  keepHint = false,
   warning,
   optional = false,
   required = false,
@@ -67,7 +70,7 @@ export function FormField({
   const errorId = `${id}error`;
   const warningId = `${id}warning`;
   const hasError = isGiven(error);
-  const hasHint = !hasError && isGiven(hint);
+  const hasHint = (keepHint || !hasError) && isGiven(hint);
   const hasWarning = !hasError && isGiven(warning);
   const describedBy =
     cx(optional && optionalId, hasHint && hintId, hasWarning && warningId, hasError && errorId) ||

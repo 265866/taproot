@@ -18,7 +18,7 @@ import { ErrorState } from "../content/ErrorState";
 import { Skeleton } from "../content/Skeleton";
 import { Button } from "../controls/Button";
 import { isGiven } from "../controls/field";
-import { Select } from "../controls/Select";
+import { NativeSelect } from "../controls/NativeSelect";
 import { IconArrowDown, IconArrowUp, IconChevronRight, IconChevronsUpDown } from "../lib/icons";
 import { keep } from "../lib/keep";
 import { settleRows } from "../lib/settleRows";
@@ -302,13 +302,13 @@ const SortMenu = memo(function SortMenu({
   };
   return (
     <div className="pg-table-sort-menu">
-      <Select
+      <NativeSelect
         label={labels.sortBy}
         prefix={active ? labels.sortBy : undefined}
         placeholder={labels.sortBy}
         value={active?.column ?? null}
         options={options}
-        onChange={press}
+        pick={press}
       />
       {active ? (
         <Button

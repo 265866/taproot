@@ -32,7 +32,8 @@ export interface PageOptions {
   sidebarKey?: string | undefined;
   /**
    * What the page says at its top when the first of `scripts` cannot be loaded, or throws before the app has
-   * started, with a link that loads the page again. Defaults to English. False says nothing.
+   * started, with a link that loads the page again. Defaults to English. False says nothing. Either way `<html>` then
+   * has the attribute `data-pg-failed`.
    */
   loadFailed?: { text: string; reload: string } | false | undefined;
 }
@@ -93,7 +94,7 @@ const tellFailure = ({ text, reload }: { text: string; reload: string }) =>
  * wait for something, once the page's content has loaded.
  */
 const watchStart = (script: string, rootId: string, tell: string) =>
-  `let d,l;const t=()=>{if(d)return;d=1;${tell}};addEventListener("DOMContentLoaded",()=>{l=1});addEventListener("error",e=>{const n=e.target;if(n!==window){n.tagName==="SCRIPT"&&n.getAttribute("src")===${literal(script)}&&t();return}if(!e.filename&&!e.error)return;const u=a=>a.split("#")[0];if([...document.scripts].some(x=>x.type!=="module"&&u(x.src||document.URL)===u(e.filename||"")))return;const c=()=>setTimeout(()=>{const r=document.getElementById(${literal(rootId)});o(r)&&r.firstChild||t()});l?c():addEventListener("DOMContentLoaded",c)},true);`;
+  `let d,l;const t=()=>{if(d)return;d=1;document.documentElement.dataset.pgFailed="";${tell}};addEventListener("DOMContentLoaded",()=>{l=1});addEventListener("error",e=>{const n=e.target;if(n!==window){n.tagName==="SCRIPT"&&n.getAttribute("src")===${literal(script)}&&t();return}if(!e.filename&&!e.error)return;const u=a=>a.split("#")[0];if([...document.scripts].some(x=>x.type!=="module"&&u(x.src||document.URL)===u(e.filename||"")))return;const c=()=>setTimeout(()=>{const r=document.getElementById(${literal(rootId)});o(r)&&r.firstChild||t()});l?c():addEventListener("DOMContentLoaded",c)},true);`;
 
 /** The server cannot know that this reader folded the sidebar, and the page would jump once the script does. */
 const foldSidebar = (key: string) =>

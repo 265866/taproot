@@ -360,11 +360,15 @@ export function NeedsYouList({
  * What to read out: each result once, when it comes. A result moves from under its item to a row of
  * its own, and the list may be drawn again above results it already had. Neither is news.
  */
+/** Keeps what it says as runs, not as words, so an app that hides something hides it here too. */
 function useAnnouncement(current: readonly NeedsYouRun[]): { said: number; sentence: string } {
   const labels = useLabels();
   const text = useText();
   const heard = useRef<WeakSet<NeedsYouRun> | null>(null);
-  const [news, setNews] = useState({ said: 0, sentence: "" });
+  const [news, setNews] = useState<{ said: number; ended: readonly NeedsYouRun[] }>({
+    said: 0,
+    ended: [],
+  });
   useEffect(() => {
     const first = heard.current === null;
     heard.current ??= new WeakSet();
@@ -373,12 +377,12 @@ function useAnnouncement(current: readonly NeedsYouRun[]): { said: number; sente
     for (const run of fresh) known.add(run);
     const ended = fresh.filter((run) => run.state !== "running");
     if (first || ended.length === 0) return;
-    const sentence = ended
-      .map((run) => labels.actionOn(text(run.title), text(run.text)))
-      .join(". ");
-    setNews(({ said }) => ({ said: said + 1, sentence }));
+    setNews(({ said }) => ({ said: said + 1, ended }));
   });
-  return news;
+  const sentence = news.ended
+    .map((run) => labels.actionOn(text(run.title), text(run.text)))
+    .join(". ");
+  return { said: news.said, sentence };
 }
 
 interface ItemProps {

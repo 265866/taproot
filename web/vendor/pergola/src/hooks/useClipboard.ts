@@ -47,6 +47,37 @@ let newest = 0;
 /** Takes back what the last copy still says, in whichever part that is. */
 let unsay = () => {};
 
+let writes = 0;
+/** The latest write that has ended. The clipboard holds its text, unless one that began earlier ends after it. */
+let held = { write: 0, copy: 0, text: "" };
+/** How many writes are on their way. */
+let running = 0;
+
+/** Once none is left, nothing can end late any more, and a key or a password is not kept for longer. */
+function writeOver(): void {
+  running -= 1;
+  if (running === 0) held = { ...held, text: "" };
+}
+
+/**
+ * Notes that a write has ended. No browser promises that writes end in the order they began, and none can be
+ * called back. So when an older one ends last, the newest text is written once more, over it.
+ */
+function writeEnded(write: number, copy: number, text: string): void {
+  if (write > held.write) {
+    held = { write, copy, text };
+    return;
+  }
+  // Another copy is on its way, and will replace both.
+  if (held.copy !== newest) return;
+  const { copy: again } = held;
+  void copyNow(held.text, again)
+    .catch(() => false)
+    .then((isThere) => {
+      if (!isThere && again === newest) unsay();
+    });
+}
+
 /** The number of the newest copy, for a part that has to know whether that is still its own. */
 export const newestCopy = (): number => newest;
 
@@ -107,13 +138,12 @@ export function useClipboard(offered?: CopySource): UseClipboard {
 export async function copyText(source: CopySource): Promise<boolean> {
   newest += 1;
   const mine = newest;
-  const isNewest = () => mine === newest;
   unsay();
   unsay = () => {};
   try {
     const made = typeof source === "string" ? source : source();
-    const copied = typeof made === "string" ? copyNow(made, isNewest) : copyLater(made, isNewest);
-    return (await copied) && isNewest();
+    const copied = typeof made === "string" ? copyNow(made, mine) : copyLater(made, mine);
+    return (await copied) && mine === newest;
   } catch {
     return false;
   }
@@ -122,38 +152,55 @@ export async function copyText(source: CopySource): Promise<boolean> {
 // Browsers leave `navigator.clipboard` out on plain HTTP, whatever its type says.
 const getClipboard = () => navigator.clipboard as Partial<Clipboard> | undefined;
 
-async function copyNow(text: string, isNewest: () => boolean): Promise<boolean> {
+async function copyNow(text: string, copy: number): Promise<boolean> {
   const clipboard = getClipboard();
   if (clipboard?.writeText) {
+    writes += 1;
+    running += 1;
+    const write = writes;
     try {
       await clipboard.writeText(text);
+      writeEnded(write, copy, text);
       return true;
     } catch {
       // Refused, such as in a frame without the permission. The older way may still be allowed.
+    } finally {
+      writeOver();
     }
   }
-  return isNewest() && copyByEvent(text);
+  if (copy !== newest || !copyByEvent(text)) return false;
+  writes += 1;
+  running += 1;
+  writeEnded(writes, copy, text);
+  writeOver();
+  return true;
 }
 
-async function copyLater(promise: Promise<string>, isNewest: () => boolean): Promise<boolean> {
+async function copyLater(promise: Promise<string>, copy: number): Promise<boolean> {
   const clipboard = getClipboard();
   if (clipboard?.write && typeof ClipboardItem === "function") {
+    writes += 1;
+    running += 1;
+    const write = writes;
     try {
       const blob = promise.then((text) => {
         // The write has begun with the click, and ends only when it gets no text.
-        if (!isNewest()) throw new Error("A newer copy has taken its place");
+        if (copy !== newest) throw new Error("A newer copy has taken its place");
         return new Blob([text], { type: "text/plain" });
       });
       blob.catch(() => {});
       // Safari only allows a write that starts in the click, so it gets the promise and not the text.
       await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      writeEnded(write, copy, await promise);
       return true;
     } catch {
       // An older browser that takes no promises here, or a refusal.
+    } finally {
+      writeOver();
     }
   }
   const text = await promise;
-  return isNewest() && copyNow(text, isNewest);
+  return copy === newest && copyNow(text, copy);
 }
 
 /**

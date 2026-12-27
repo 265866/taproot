@@ -174,7 +174,7 @@
 
   /* The room that an icon button keeps for a finger may be the padding of the row, up to its edges. */
   @media (pointer: coarse) {
-    .pg-row-actions {
+    .pg-row-actions:has(> .pg-icon-button) {
       margin-block: -7px;
     }
 

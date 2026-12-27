@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, type RefObject, useContext } from "react";
+import type { BadgeSum } from "./nav";
 
 export interface AppShellState {
   /** The sidebar is only icons. Always false inside the phone drawer. */
@@ -13,7 +14,8 @@ export interface AppShellInternals extends AppShellState {
   appName: string;
   /** The phone strip has a button that opens the drawer. */
   hasMenuButton: boolean;
-  attention: number;
+  /** What the badges of the links add up to. */
+  attention: BadgeSum;
   phoneStatus: ReactNode;
   setBarHidden: (hidden: boolean) => void;
   /** What last opened the drawer, and got focus back when it closed. */

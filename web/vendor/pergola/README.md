@@ -16,7 +16,7 @@ keeps its own router, data and server.
 ## Install
 
 ```sh
-bun add github:265866/pergola#v0.1.2
+bun add github:265866/pergola#v0.1.3
 ```
 
 React 19 and `react-dom` are peer dependencies.
@@ -112,8 +112,14 @@ does not.
 @custom-variant dark (&:where([data-pg-mode="dark"] *));
 ```
 
-`bun-plugin-tailwind` reads every `@import` itself. To use the file that `pergola-css` writes, import it by its name,
-`@import "./pergola.css";`, because a plugin of your own never sees the import.
+With Vite this is all. With Bun, the shades of the library turn into solid colors: Tailwind 4 writes a stand-in before
+each `color-mix()`, which is its first color alone, and Bun keeps only that where a rule has several. Two ways around it:
+
+- With `bun-plugin-tailwind`, leave the third import out, and put it in a file of its own, such as `pergola.css`. Link
+  that after Tailwind's: `<link rel="stylesheet" href="./pergola.css">`. The plugin leaves it alone. The file that
+  `pergola-css` writes can be linked the same way.
+- In a build that calls Tailwind's `compile()` itself, give that `polyfills: 1`. It keeps the stand-ins for `@property`
+  and leaves out those for `color-mix()`, which every browser that the library supports has.
 
 If the app has a reset or element styles outside a layer, they beat every layer. Put them in one:
 `@import "./old.css" layer(base);`.

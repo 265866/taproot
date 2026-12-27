@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode, Ref } from "react";
 import { Button, type ButtonVariant } from "../controls/Button";
+import { LaterMenu } from "../controls/LaterMenu";
 import { LinkButton } from "../controls/LinkButton";
-import { Menu } from "../controls/Menu";
 import type { ActionItem } from "../lib/types";
 import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
@@ -115,7 +115,7 @@ export function PageHeader({
     if (items.length === 0) return null;
     return (
       <span className="pg-page-header-action" data-on={on}>
-        <Menu items={items} label={labels.moreActions} />
+        <LaterMenu items={items} label={labels.moreActions} />
       </span>
     );
   };

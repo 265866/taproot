@@ -1,4 +1,4 @@
-import { type ReactElement, useRef, useState } from "react";
+import { type ComponentType, type ReactElement, useState } from "react";
 import {
   type CopySource,
   newestCopy,
@@ -11,7 +11,7 @@ import type { ControlSize } from "../lib/types";
 import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
 import { Button } from "./Button";
-import { DialogFrame } from "./DialogFrame";
+import type { CopyByHandProps } from "./CopyByHand";
 import { IconButton } from "./IconButton";
 
 export interface CopyButtonProps {
@@ -82,10 +82,13 @@ export function CopyControl({
   const labels = useLabels();
   const text = useText();
   const [times, setTimes] = useState(0);
-  const [byHand, setByHand] = useState<{ text: string; turn: number } | null>(null);
+  const [byHand, setByHand] = useState<{
+    text: string;
+    turn: number;
+    Shown: ComponentType<CopyByHandProps>;
+  } | null>(null);
   const [open, setOpen] = useState(false);
   const { turn, now } = useTurn(value);
-  const field = useRef<HTMLTextAreaElement>(null);
   const copied = clipboard.state === "copied";
   const name = label ?? labels.copy;
   const iconSize = size === "sm" ? 13 : 14;
@@ -110,11 +113,12 @@ export function CopyControl({
     }
     try {
       const text = await (typeof source === "function" ? source() : source);
+      const { CopyByHand: Shown } = await import("./CopyByHand");
       if (isOver()) return;
-      setByHand({ text, turn });
+      setByHand({ text, turn, Shown });
       setOpen(true);
     } catch {
-      // There is no value to show either. The state "failed" is all there is to say.
+      // There is no value to show either, or nothing to show it in. The state "failed" is all there is to say.
     }
   };
 
@@ -134,26 +138,13 @@ export function CopyControl({
         {copied ? `${labels.copied}${times % 2 === 0 ? "" : "\u00a0"}` : ""}
       </span>
       {byHand === null ? null : (
-        <DialogFrame
-          size="sm"
+        <byHand.Shown
+          name={name}
+          value={byHand.text}
           open={open && byHand.turn === turn}
           onClose={() => setOpen(false)}
           onClosed={() => setByHand(null)}
-          closeOnOutside
-          title={name}
-          description={labels.copyBlocked}
-          initialFocus={field}
-        >
-          <textarea
-            className="pg-copy-value"
-            ref={field}
-            readOnly
-            rows={3}
-            value={byHand.text}
-            aria-label={text(name)}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </DialogFrame>
+        />
       )}
     </span>
   );

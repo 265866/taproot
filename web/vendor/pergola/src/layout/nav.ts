@@ -81,16 +81,38 @@ export function findCurrent(nav: Nav, path: string): NavItem | null {
   return best;
 }
 
-/** How many things the badges say need attention. A phone's menu button shows it. */
-export function countAttention(nav: Nav): number {
-  let total = 0;
-  for (const group of toGroups(nav)) {
-    for (const { badge } of group.items) {
-      if (!badge) continue;
-      const urgent = badge.tone === undefined ? badge.kind === "alert" : badge.tone === "danger";
-      if (!urgent) continue;
-      total += badge.kind === "count" ? Number.parseInt(String(badge.count), 10) || 0 : 1;
-    }
+export interface BadgeSum {
+  count: number;
+  /** The worst of them. */
+  tone: Tone;
+  /** What each of them says, when not all of them ask for attention. */
+  words: string | undefined;
+}
+
+const WORST_FIRST: readonly Tone[] = ["danger", "warning", "info", "ok", "neutral"];
+const isUrgent = (tone: Tone) => tone === "danger" || tone === "warning";
+
+/**
+ * What a phone's menu button says of the links behind it: every count and alert, and each dot that tells of
+ * something wrong.
+ */
+export function sumBadges(nav: Nav): BadgeSum {
+  let count = 0;
+  const tones: Tone[] = [];
+  const words: string[] = [];
+  for (const { badge } of toGroups(nav).flatMap(({ items }) => items)) {
+    if (!badge) continue;
+    const tone = badge.tone ?? (badge.kind === "alert" ? "danger" : "neutral");
+    let own = badge.kind === "dot" && !isUrgent(tone) ? 0 : 1;
+    if (badge.kind === "count") own = Number.parseInt(String(badge.count), 10) || 0;
+    if (own === 0) continue;
+    count += own;
+    tones.push(tone);
+    words.push(badge.label);
   }
-  return total;
+  return {
+    count,
+    tone: WORST_FIRST.find((tone) => tones.includes(tone)) ?? "neutral",
+    words: tones.every(isUrgent) ? undefined : words.join(", "),
+  };
 }

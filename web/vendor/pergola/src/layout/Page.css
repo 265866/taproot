@@ -57,6 +57,23 @@
     text-align: end;
   }
 
+  /* A long one leaves room for the page's name. */
+  .pg-strip-phone-status {
+    max-width: 40vw;
+  }
+
+  /* An icon button's room for a finger may lie over the padding and the gaps of the strip. */
+  @media (pointer: coarse) {
+    .pg-strip-back,
+    .pg-strip-menu {
+      margin-inline: -6px;
+    }
+
+    .pg-strip-end > .pg-strip-refresh {
+      margin-inline: 0;
+    }
+  }
+
   .pg-page-body {
     display: flex;
     flex: 1;

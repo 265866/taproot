@@ -73,6 +73,8 @@ const ICONS: Record<"ok" | "info" | "warning" | "danger", IconComponent> = {
 
 const FOCUSABLE = "a[href], button";
 
+const loadGuard = () => import("./toastGuard");
+
 /** Counts down only while nothing holds the toasts, and keeps what was left when it stops. */
 function useLeave(item: ToastItem, held: boolean): void {
   const { id, options } = item;
@@ -174,6 +176,8 @@ export function ToastHost({ max = DEFAULT_MAX }: ToastHostProps): ReactElement {
   const moving = useRef(false);
   const [over, setOver] = useState(false);
   const [inside, setInside] = useState(false);
+  /** There is no room for them beside an open dialog. */
+  const [covered, setCovered] = useState(false);
   const hidden = useSyncExternalStore(
     subscribeToVisibility,
     () => document.hidden,
@@ -182,6 +186,27 @@ export function ToastHost({ max = DEFAULT_MAX }: ToastHostProps): ReactElement {
 
   useEffect(() => toasts.setMax(max), [max]);
   useLayoutEffect(() => (any ? reachOverDialogs() : undefined), [any]);
+
+  // Fetched ahead, for the toast that says the connection is gone.
+  useEffect(() => {
+    loadGuard().catch(() => {});
+  }, []);
+  useLayoutEffect(() => {
+    const element = region.current;
+    if (!any || !element) return;
+    let isOver = false;
+    let end = () => {};
+    loadGuard().then(
+      ({ guardToasts }) => {
+        if (!isOver) end = guardToasts(element, setCovered);
+      },
+      () => {},
+    );
+    return () => {
+      isOver = true;
+      end();
+    };
+  }, [any]);
 
   // Pages and dialogs keep their buttons clear of this height.
   useLayoutEffect(() => {
@@ -296,7 +321,7 @@ export function ToastHost({ max = DEFAULT_MAX }: ToastHostProps): ReactElement {
       }}
     >
       {shown.map((item) => (
-        <ToastCard key={item.id} item={item} held={over || inside || hidden} />
+        <ToastCard key={item.id} item={item} held={over || inside || hidden || covered} />
       ))}
     </section>
   );

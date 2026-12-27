@@ -120,7 +120,8 @@ const { html, hashes } = await drawPage({
   `setForm((form) => ({ ...form, [name]: value }))`: with `setForm({ ...form, [name]: value })` only the last one stays.
 - When the first script cannot be loaded, or it or a file it imports throws before the app has started, the page says
   so at its top, with a link that loads it again. `loadFailed` takes the words in the page's language,
-  `{ text, reload }`, or false for a message of your own. If a function of your own starts the app after waiting
+  `{ text, reload }`, or false for a message of your own. Either way `<html>` then has the attribute `data-pg-failed`, so
+  a style can put your message in the place of a form that does nothing. If a function of your own starts the app after waiting
   for something, end it with `.catch(reportError)`, or nobody hears that it failed.
 - The page is drawn as the reader left the sidebar, folded or not. Give `sidebarKey` if the `AppShell` has a
   `collapsedKey` of its own.
@@ -241,6 +242,12 @@ then runs two short scripts, and takes input between them. `drawPage` writes the
 
 Do not cut the start up with `import()`. The browser finds each of those files late, and the data came 1.3
 seconds later on a first visit, or 0.6 with all of them preloaded.
+
+The library does fetch three things late, none of which a start waits for: the menu of a page's actions, once there is
+one, what keeps toasts off a dialog, and the window that shows what could not be copied. So serve every file that the
+build writes. With Vite they are files of their own. With Bun they are too under `splitting: true`, and in the one script
+without it. Turn that on only for an app that has pages behind `import()` itself. Without any, Bun cuts the first script
+in two for nothing, and the parts compress worse: about 5 kB more for an app with menus and dialogs.
 
 **Get ready to write dates.** The first date takes about 35 ms, in one piece. A `Page` with `updatedAt` sees to
 that while it waits for its data, and `drawPage` sooner, while the scripts are on their way. A page of your own

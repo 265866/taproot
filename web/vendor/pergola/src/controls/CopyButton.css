@@ -5,6 +5,10 @@
     vertical-align: middle;
   }
 
+  .pg-copy:has(> .pg-icon-button) {
+    flex: none;
+  }
+
   /* Both texts take part in the width, so "Copied" moves nothing. */
   .pg-copy-label {
     display: grid;

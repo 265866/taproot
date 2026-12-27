@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useLayer } from "../provider/layers";
 import { alike } from "./alike";
-import { countAttention, findCurrent, toGroups } from "./nav";
+import { findCurrent, sumBadges, toGroups } from "./nav";
 import { PhoneNav, type PhoneNavItem } from "./PhoneNav";
 import { Sidebar, type SidebarProps, toBrand } from "./Sidebar";
 import { MAIN_ID, SkipLink } from "./SkipLink";
@@ -31,6 +31,11 @@ export interface AppShellProps extends SidebarProps {
   phoneNav?: "auto" | "bar" | "menu" | "none" | undefined;
   /** Puts other links in the bottom bar, such as a page's tabs, or a "More" that opens the menu. */
   phoneItems?: readonly PhoneNavItem[] | undefined;
+  /**
+   * The number on the phone's menu button, for an app that counts better than its links do. Without it the button
+   * adds up what their badges show.
+   */
+  attention?: number | undefined;
   /** Shown in the page strip on phones: a connection badge that must not hide in a menu. */
   phoneStatus?: ReactNode | undefined;
   /** The window width where the phone layout starts. Defaults to 768. */
@@ -64,6 +69,7 @@ export function AppShell({
   layout = "sidebar",
   phoneNav = "auto",
   phoneItems,
+  attention,
   phoneStatus,
   phoneBelow = 768,
   banner,
@@ -165,7 +171,10 @@ export function AppShell({
   }, [hasBanner]);
 
   const appName = toBrand(brand).name;
-  const attention = countAttention(nav);
+  const badges = sumBadges(nav);
+  const count = attention ?? badges.count;
+  const tone = badges.count === 0 ? "danger" : badges.tone;
+  const words = attention === undefined ? badges.words : undefined;
   const state = useMemo<AppShellInternals>(
     () => ({
       collapsed,
@@ -174,12 +183,12 @@ export function AppShell({
       setMenuOpen: openMenu,
       appName,
       hasMenuButton: phone === "menu",
-      attention,
+      attention: { count, tone, words },
       phoneStatus,
       setBarHidden,
       menuOpener: opener,
     }),
-    [collapsed, setCollapsed, menuOpen, openMenu, appName, phone, attention, phoneStatus],
+    [collapsed, setCollapsed, menuOpen, openMenu, appName, phone, count, tone, words, phoneStatus],
   );
 
   return (

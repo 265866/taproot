@@ -1,6 +1,5 @@
 import {
   type AriaAttributes,
-  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -11,26 +10,24 @@ import {
 } from "react";
 import { TOUCH_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { cx } from "../lib/cx";
-import { useEarly } from "../lib/hydrating";
 import { IconCheck, IconChevronDown } from "../lib/icons";
 import type { ControlSize } from "../lib/types";
 import { useLabels } from "../provider/context";
 import { useText } from "../provider/text";
 import { FieldContext, isGiven, useOwnField } from "./field";
+import { NativeSelect } from "./NativeSelect";
 import { type OptionGroup, toGroups } from "./options";
 import {
-  type Held,
-  type OpenedBy,
   Portal,
   useFirstFocus,
   useFocusBack,
   useItems,
   useListLayer,
   usePlace,
-  usePress,
   useRelease,
   useTypeahead,
 } from "./popup";
+import { type Held, type OpenedBy, usePress } from "./press";
 
 export interface SelectOption<Value extends string = string> {
   value: Value;
@@ -71,9 +68,6 @@ export interface SelectProps<Value extends string = string> {
   disabled?: boolean | undefined;
   name?: string | undefined;
 }
-
-/** The value of the browser's empty option. A disabled option is never sent with a form. */
-const NOTHING = "pg:nothing";
 
 /** One choice from a list that fits in the head. For a long list, use `Combobox`. */
 export function Select<Value extends string = string>({
@@ -125,8 +119,8 @@ export function Select<Value extends string = string>({
 
   const chosen = options.find((option) => option.value === value);
   const missing = value !== null && !chosen;
-  const missingText = missing ? (missingLabel?.(value) ?? labels.notInList) : "";
-  const shown = chosen?.label ?? (missing ? missingText : (placeholder ?? ""));
+  const missingText = missing ? (missingLabel?.(value) ?? labels.notInList) : undefined;
+  const shown = chosen?.label ?? missingText ?? placeholder ?? "";
   const groups = toGroups(options);
   const wide = width ?? (field ? "full" : "content");
   const isInvalid = invalid || field?.control["aria-invalid"] || undefined;
@@ -135,12 +129,6 @@ export function Select<Value extends string = string>({
     if (!option || disabled || isGiven(option.disabledReason) || option.value === value) return;
     onChange(option.value);
   };
-
-  useEarly(() => {
-    const list = box.current?.querySelector("select");
-    const drawn = [...(list?.options ?? [])].find((option) => option.defaultSelected);
-    if (list && list.value !== drawn?.value) pick(list.value);
-  });
 
   const common = {
     id: field?.control.id,
@@ -162,59 +150,14 @@ export function Select<Value extends string = string>({
 
   if (isNative) {
     return (
-      <span className="pg-select" data-width={wide} data-native="" ref={box}>
-        {prefix === undefined ? null : (
-          <span className="pg-select-prefix" aria-hidden="true">
-            {text(prefix)}
-          </span>
-        )}
-        <select
-          {...common}
-          className="pg-select-trigger"
-          aria-label={field ? undefined : text(label)}
-          value={value ?? NOTHING}
-          onChange={(event) => pick(event.currentTarget.value)}
-          onKeyDown={(event: KeyboardEvent) => {
-            if (disabled && event.key !== "Tab") event.preventDefault();
-          }}
-          onMouseDown={(event) => {
-            if (disabled) event.preventDefault();
-          }}
-        >
-          {value === null ? (
-            <option className="pg-select-option" value={NOTHING} disabled hidden>
-              {text(placeholder ?? "")}
-            </option>
-          ) : null}
-          {missing ? (
-            <option className="pg-select-option" value={value} hidden>
-              {text(missingText)}
-            </option>
-          ) : null}
-          {groups.map((group) => {
-            const children = group.items.map((option) => (
-              <option
-                className="pg-select-option"
-                key={option.value}
-                value={option.value}
-                disabled={isGiven(option.disabledReason)}
-              >
-                {option.disabledReason
-                  ? labels.blockedOption(text(option.label), text(option.disabledReason))
-                  : text(option.label)}
-              </option>
-            ));
-            if (group.name === null) return children;
-            return (
-              <optgroup className="pg-select-group" key={group.name} label={text(group.name)}>
-                {children}
-              </optgroup>
-            );
-          })}
-        </select>
-        <IconChevronDown className="pg-select-arrow" size={14} />
+      <NativeSelect
+        {...{ value, options, label, prefix, placeholder, missingText, disabled, box, pick }}
+        width={wide}
+        control={common}
+        isNamed={field !== null}
+      >
         {sent}
-      </span>
+      </NativeSelect>
     );
   }
 
