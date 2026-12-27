@@ -1,7 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Select';
+import { Button, EmptyState, Select } from 'pergola';
 import type { PayloadFilterRule, PayloadModelEntry } from '@/types/visualConfig';
 import { makeClientId } from '@/types/visualConfig';
 import { ExpandableInput } from './ExpandableInput';
@@ -85,7 +84,7 @@ export const PayloadFilterRulesEditor = memo(function PayloadFilterRulesEditor({
                   value={model.protocol ?? ''}
                   options={protocolOptions}
                   disabled={disabled}
-                  ariaLabel={t('config_management.visual.payload_rules.provider_type')}
+                  label={t('config_management.visual.payload_rules.provider_type')}
                   onChange={(nextValue) =>
                     updateModel(ruleIndex, modelIndex, {
                       protocol: (nextValue || undefined) as PayloadModelEntry['protocol'],
@@ -95,7 +94,6 @@ export const PayloadFilterRulesEditor = memo(function PayloadFilterRulesEditor({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={styles.payloadRowActionButton}
                   onClick={() => removeModel(ruleIndex, modelIndex)}
                   disabled={disabled}
                 >
@@ -104,12 +102,7 @@ export const PayloadFilterRulesEditor = memo(function PayloadFilterRulesEditor({
               </div>
             ))}
             <div className={styles.actionRow}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => addModel(ruleIndex)}
-                disabled={disabled}
-              >
+              <Button size="sm" onClick={() => addModel(ruleIndex)} disabled={disabled}>
                 {t('config_management.visual.payload_rules.add_model')}
               </Button>
             </div>
@@ -131,13 +124,11 @@ export const PayloadFilterRulesEditor = memo(function PayloadFilterRulesEditor({
       ))}
 
       {rules.length === 0 && (
-        <div className={styles.emptyState}>
-          {t('config_management.visual.payload_rules.no_rules')}
-        </div>
+        <EmptyState look="line" title={t('config_management.visual.payload_rules.no_rules')} />
       )}
 
       <div className={styles.actionRow}>
-        <Button variant="secondary" size="sm" onClick={addRule} disabled={disabled}>
+        <Button size="sm" onClick={addRule} disabled={disabled}>
           {t('config_management.visual.payload_rules.add_rule')}
         </Button>
       </div>

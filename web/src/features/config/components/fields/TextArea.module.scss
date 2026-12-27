@@ -1,0 +1,40 @@
+.area {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: 7px 10px;
+  border: 1px solid var(--pg-input-border);
+  border-radius: var(--pg-radius-md);
+  background: var(--pg-page);
+  color: var(--pg-text);
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-fs-input);
+  font-variant-ligatures: none;
+  line-height: 1.45;
+  resize: vertical;
+
+  &::placeholder {
+    color: var(--pg-text-faint);
+    opacity: 1;
+  }
+
+  &:focus {
+    border-color: var(--pg-focus);
+    outline: 1px solid var(--pg-focus);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--pg-danger);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &[data-auto-size] {
+    min-height: 0;
+    field-sizing: content;
+  }
+}

@@ -8,9 +8,9 @@
 .hint {
   margin: 0;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: 12px;
+  border-bottom: 1px solid var(--pg-line);
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
 }
 
 .editor {

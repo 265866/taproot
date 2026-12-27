@@ -1,13 +1,13 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Select';
+import { Button, FieldGroup, FormField, Select, TextField } from 'pergola';
 import type {
   PluginStoreAuthApplyTo,
   PluginStoreAuthRule,
   PluginStoreAuthType,
 } from '@/types/visualConfig';
 import { makeClientId } from '@/types/visualConfig';
+import { FieldGrid } from '../fields/FieldPrimitives';
 import { ExpandableInput } from './ExpandableInput';
 import styles from './Blocks.module.scss';
 
@@ -77,9 +77,9 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
   };
 
   return (
-    <div className={styles.storeAuthEditor}>
+    <div className={styles.blockStack}>
       {value.length === 0 ? (
-        <p className={styles.storeAuthEmpty}>
+        <p className={styles.emptyText}>
           {t('config_management.visual.sections.system.store_auth_empty')}
         </p>
       ) : null}
@@ -88,9 +88,9 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
         const usesBasic = rule.type === 'basic';
         const usesHeader = rule.type === 'header';
         return (
-          <div key={rule.id} className={styles.storeAuthRule}>
-            <div className={styles.storeAuthRuleHeader}>
-              <strong>
+          <div key={rule.id} className={styles.ruleCard}>
+            <div className={styles.ruleCardHeader}>
+              <strong className={styles.ruleCardTitle}>
                 {rule.match || t('config_management.visual.sections.system.store_auth_rule')}
               </strong>
               <Button
@@ -102,18 +102,16 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
                 {t('config_management.visual.common.delete')}
               </Button>
             </div>
-            <div className={styles.storeAuthGrid}>
-              <label className={styles.storeAuthField}>
-                <span>{t('config_management.visual.sections.system.store_auth_match')}</span>
+            <FieldGrid>
+              <FormField label={t('config_management.visual.sections.system.store_auth_match')}>
                 <ExpandableInput
                   value={rule.match}
                   placeholder="https://api.github.com/repos/owner/repo/releases/"
                   disabled={disabled}
                   onChange={(match) => updateRule(rule.id, { match })}
                 />
-              </label>
-              <label className={styles.storeAuthField}>
-                <span>{t('config_management.visual.sections.system.store_auth_type')}</span>
+              </FormField>
+              <FormField label={t('config_management.visual.sections.system.store_auth_type')}>
                 <Select
                   value={rule.type}
                   options={PLUGIN_STORE_AUTH_TYPE_OPTIONS.map((option) => ({
@@ -123,100 +121,91 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
                   disabled={disabled}
                   onChange={(type) => updateRule(rule.id, { type: type as PluginStoreAuthType })}
                 />
-              </label>
-            </div>
+              </FormField>
+            </FieldGrid>
 
-            <div className={styles.storeAuthApplyTo}>
-              <span>{t('config_management.visual.sections.system.store_auth_apply_to')}</span>
-              <div className={styles.storeAuthCheckboxes}>
-                {PLUGIN_STORE_AUTH_APPLY_TO_OPTIONS.map((option) => (
-                  <label key={option.value} className={styles.storeAuthCheckbox}>
-                    <input
-                      type="checkbox"
-                      checked={rule.applyTo.includes(option.value)}
-                      disabled={disabled}
-                      onChange={() => toggleApplyTo(rule, option.value)}
-                    />
-                    <span>{t(option.labelKey)}</span>
-                  </label>
-                ))}
-              </div>
-              <small>
-                {t('config_management.visual.sections.system.store_auth_apply_to_hint')}
-              </small>
-            </div>
+            <FieldGroup
+              legend={t('config_management.visual.sections.system.store_auth_apply_to')}
+              hint={t('config_management.visual.sections.system.store_auth_apply_to_hint')}
+              direction="row"
+            >
+              {PLUGIN_STORE_AUTH_APPLY_TO_OPTIONS.map((option) => (
+                <label key={option.value} className={styles.checkbox}>
+                  <input
+                    type="checkbox"
+                    checked={rule.applyTo.includes(option.value)}
+                    disabled={disabled}
+                    onChange={() => toggleApplyTo(rule, option.value)}
+                  />
+                  {t(option.labelKey)}
+                </label>
+              ))}
+            </FieldGroup>
 
             {usesToken ? (
-              <label className={styles.storeAuthField}>
-                <span>{t('config_management.visual.sections.system.store_auth_token_env')}</span>
-                <input
-                  className="input"
+              <FormField label={t('config_management.visual.sections.system.store_auth_token_env')}>
+                <TextField
+                  mono
                   value={rule.tokenEnv}
                   placeholder="CLIPROXY_PLUGIN_STORE_TOKEN"
                   disabled={disabled}
-                  onChange={(event) => updateRule(rule.id, { tokenEnv: event.target.value })}
+                  onValueChange={(tokenEnv) => updateRule(rule.id, { tokenEnv })}
                 />
-              </label>
+              </FormField>
             ) : null}
 
             {usesBasic ? (
-              <div className={styles.storeAuthGrid}>
-                <label className={styles.storeAuthField}>
-                  <span>
-                    {t('config_management.visual.sections.system.store_auth_username_env')}
-                  </span>
-                  <input
-                    className="input"
+              <FieldGrid>
+                <FormField
+                  label={t('config_management.visual.sections.system.store_auth_username_env')}
+                >
+                  <TextField
+                    mono
                     value={rule.usernameEnv}
                     disabled={disabled}
-                    onChange={(event) => updateRule(rule.id, { usernameEnv: event.target.value })}
+                    onValueChange={(usernameEnv) => updateRule(rule.id, { usernameEnv })}
                   />
-                </label>
-                <label className={styles.storeAuthField}>
-                  <span>
-                    {t('config_management.visual.sections.system.store_auth_password_env')}
-                  </span>
-                  <input
-                    className="input"
+                </FormField>
+                <FormField
+                  label={t('config_management.visual.sections.system.store_auth_password_env')}
+                >
+                  <TextField
+                    mono
                     value={rule.passwordEnv}
                     disabled={disabled}
-                    onChange={(event) => updateRule(rule.id, { passwordEnv: event.target.value })}
+                    onValueChange={(passwordEnv) => updateRule(rule.id, { passwordEnv })}
                   />
-                </label>
-              </div>
+                </FormField>
+              </FieldGrid>
             ) : null}
 
             {usesHeader ? (
-              <div className={styles.storeAuthGrid}>
-                <label className={styles.storeAuthField}>
-                  <span>
-                    {t('config_management.visual.sections.system.store_auth_header_name')}
-                  </span>
-                  <input
-                    className="input"
+              <FieldGrid>
+                <FormField
+                  label={t('config_management.visual.sections.system.store_auth_header_name')}
+                >
+                  <TextField
+                    mono
                     value={rule.headerName}
                     placeholder="X-Plugin-Token"
                     disabled={disabled}
-                    onChange={(event) => updateRule(rule.id, { headerName: event.target.value })}
+                    onValueChange={(headerName) => updateRule(rule.id, { headerName })}
                   />
-                </label>
-                <label className={styles.storeAuthField}>
-                  <span>
-                    {t('config_management.visual.sections.system.store_auth_header_value_env')}
-                  </span>
-                  <input
-                    className="input"
+                </FormField>
+                <FormField
+                  label={t('config_management.visual.sections.system.store_auth_header_value_env')}
+                >
+                  <TextField
+                    mono
                     value={rule.headerValueEnv}
                     disabled={disabled}
-                    onChange={(event) =>
-                      updateRule(rule.id, { headerValueEnv: event.target.value })
-                    }
+                    onValueChange={(headerValueEnv) => updateRule(rule.id, { headerValueEnv })}
                   />
-                </label>
-              </div>
+                </FormField>
+              </FieldGrid>
             ) : null}
 
-            <label className={styles.storeAuthCheckbox}>
+            <label className={styles.checkbox}>
               <input
                 type="checkbox"
                 checked={rule.allowInsecure}
@@ -229,7 +218,7 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
         );
       })}
       <div className={styles.actionRow}>
-        <Button variant="secondary" size="sm" onClick={addRule} disabled={disabled}>
+        <Button size="sm" onClick={addRule} disabled={disabled}>
           {t('config_management.visual.sections.system.store_auth_add')}
         </Button>
       </div>

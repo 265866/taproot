@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Collapsible } from '@/components/ui/Collapsible';
 import type { ConfigSectionProps } from '../../types';
+import { Collapsible } from '../fields/Collapsible';
 import { BlockSetting, SettingList, TextSetting, ToggleSetting } from '../fields/FieldPrimitives';
 import { StringListEditor } from '../blocks/StringListEditor';
 import { getValidationMessage } from '../blocks/shared';

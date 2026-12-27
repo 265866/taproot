@@ -1,195 +1,79 @@
-@use '../../../styles/mixins' as *;
-
-/* 源码模式：工具栏搜索条 + CodeMirror 编辑面板 */
-
 .searchBar {
   display: flex;
+  flex: 1 1 320px;
   align-items: center;
-  gap: 8px;
-  flex: 1 1 240px;
+  gap: 6px;
   min-width: 0;
   max-width: 560px;
 }
 
-.searchInputWrapper {
-  min-width: 0;
+.searchField {
   flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-
-  :global(.form-group) {
-    margin-bottom: 0;
-    width: 100%;
-  }
-}
-
-.searchInput {
-  height: 38px !important;
-  border-radius: 10px !important;
-  font-size: 13px !important;
-  padding-right: 128px !important;
-}
-
-.searchRight {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  min-width: 0;
 }
 
 .searchCount {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 8px;
-  border-radius: $radius-full;
-  color: var(--text-secondary);
-  font-family: $font-mono;
-  font-size: 11.5px;
-  font-weight: 650;
+  color: var(--pg-text-muted);
+  font-size: var(--pg-fs-meta);
   font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-  pointer-events: none;
   white-space: nowrap;
 }
 
-.searchButton {
-  @include button-reset;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: $radius-full;
-  border: 1px solid var(--button-primary-bg);
-  background: var(--button-primary-bg);
-  color: var(--button-primary-text);
-  transition:
-    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
-    background-color $transition-fast,
-    border-color $transition-fast,
-    opacity $transition-fast;
-
-  &:active:not(:disabled) {
-    transform: scale(0.94);
-  }
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .searchButton:hover:not(:disabled) {
-    background: var(--button-primary-hover);
-    border-color: transparent;
-  }
-}
-
-.searchActions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-
-  button {
-    min-width: 38px;
-    width: 38px;
-    height: 38px;
-    padding: 0 !important;
-    border-radius: 10px;
-  }
-}
-
-/* ---------- 编辑器面板 ---------- */
-
 .editorWrapper {
-  width: 100%;
-  flex: 0 0 auto;
-  height: clamp(500px, 70vh, 1040px);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
+  height: clamp(500px, 70dvh, 1040px);
   overflow: hidden;
-  background: var(--bg-primary);
-
-  @supports (height: 100dvh) {
-    height: clamp(500px, 70dvh, 1040px);
-  }
+  border: 1px solid var(--pg-line-strong);
+  border-radius: var(--pg-radius);
 
   :global {
     .cm-editor {
       height: 100%;
-      font-size: 13px;
-      font-family: $font-mono;
       background: transparent;
+      font-family: var(--pg-font-mono);
+      font-size: var(--pg-fs-body);
     }
 
     .cm-scroller {
       overflow: auto;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-x pan-y;
+      font-family: inherit;
       overscroll-behavior: contain;
+      touch-action: pan-x pan-y;
     }
 
     .cm-gutters {
-      border-right: 1px solid var(--border-color);
-      background: color-mix(in srgb, var(--bg-secondary) 86%, transparent);
+      border-right: 1px solid var(--pg-line);
+      background: var(--pg-page);
     }
 
     .cm-lineNumbers .cm-gutterElement {
-      padding: 0 8px 0 12px;
       min-width: 40px;
-      color: var(--text-muted);
+      padding: 0 8px 0 12px;
+      color: var(--pg-text-faint);
     }
 
     .cm-activeLine,
     .cm-activeLineGutter {
-      background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+      background: var(--pg-band);
     }
 
-    .cm-selectionMatch {
-      background: rgba(224, 170, 20, 0.24);
+    .cm-selectionMatch,
+    .cm-searchMatch {
+      background: var(--pg-warning-soft);
     }
 
     .cm-searchMatch {
-      background: rgba(224, 170, 20, 0.32);
-      outline: 1px solid rgba(224, 170, 20, 0.48);
+      outline: 1px solid var(--pg-warning-border);
     }
 
     .cm-searchMatch-selected {
-      background: rgba(198, 87, 70, 0.32);
+      background: var(--pg-danger-soft);
     }
   }
 }
 
-/* ---------- 响应式 ---------- */
-
-// Phones keep the search field and the previous/next buttons on one row, and reserve room on
-// the right of the field only for what it shows: the search button, plus the match count once
-// there is one.
-@include mobile {
+@media (max-width: $breakpoint-mobile) {
   .searchBar {
     flex-basis: 100%;
     max-width: none;
-  }
-
-  .searchInput {
-    padding-right: 44px !important;
-  }
-
-  .searchInputWrapper:has(.searchCount) .searchInput {
-    padding-right: 128px !important;
-  }
-}
-
-/* ---------- 无障碍 ---------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .searchButton {
-    transition: none;
-  }
-
-  .searchButton:active:not(:disabled) {
-    transform: none;
   }
 }

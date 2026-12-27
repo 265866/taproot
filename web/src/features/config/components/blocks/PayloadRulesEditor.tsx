@@ -1,7 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/Select';
+import { Button, EmptyState, FormField, Select } from 'pergola';
 import type {
   PayloadHeaderEntry,
   PayloadModelEntry,
@@ -14,7 +13,7 @@ import {
   getPayloadParamValidationError,
   VISUAL_CONFIG_PAYLOAD_VALUE_TYPE_OPTIONS,
 } from '@/hooks/useVisualConfig';
-import { FieldShell } from '../fields/FieldPrimitives';
+import { TextArea } from '../fields/TextArea';
 import { ExpandableInput } from './ExpandableInput';
 import { StringListEditor } from './StringListEditor';
 import { buildProtocolOptions, getValidationMessage } from './shared';
@@ -252,12 +251,12 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
           value={
             condition.value.toLowerCase() === 'true' || condition.value.toLowerCase() === 'false'
               ? condition.value.toLowerCase()
-              : ''
+              : null
           }
           options={booleanValueOptions}
           placeholder={t('config_management.visual.payload_rules.value_boolean')}
           disabled={disabled}
-          ariaLabel={t('config_management.visual.payload_rules.condition_value')}
+          label={t('config_management.visual.payload_rules.condition_value')}
           onChange={(nextValue) =>
             updateCondition(ruleIndex, modelIndex, key, conditionIndex, { value: nextValue })
           }
@@ -267,14 +266,13 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
 
     if (condition.valueType === 'json') {
       return (
-        <textarea
-          className={`input ${styles.payloadJsonInput}`}
+        <TextArea
           placeholder={getValuePlaceholder(condition.valueType)}
           aria-label={t('config_management.visual.payload_rules.condition_value')}
           value={condition.value}
-          onChange={(e) =>
+          onValueChange={(value) =>
             updateCondition(ruleIndex, modelIndex, key, conditionIndex, {
-              value: e.target.value,
+              value,
             })
           }
           disabled={disabled}
@@ -302,13 +300,12 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
   ) => {
     if (rawJsonValues) {
       return (
-        <textarea
-          className={`input ${styles.payloadJsonInput}`}
+        <TextArea
           placeholder={t('config_management.visual.payload_rules.value_raw_json')}
           aria-label={t('config_management.visual.payload_rules.param_value')}
           value={param.value}
-          onChange={(e) =>
-            updateParam(ruleIndex, paramIndex, { value: e.target.value, valueType: 'json' })
+          onValueChange={(value) =>
+            updateParam(ruleIndex, paramIndex, { value, valueType: 'json' })
           }
           disabled={disabled}
         />
@@ -321,12 +318,12 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
           value={
             param.value.toLowerCase() === 'true' || param.value.toLowerCase() === 'false'
               ? param.value.toLowerCase()
-              : ''
+              : null
           }
           options={booleanValueOptions}
           placeholder={t('config_management.visual.payload_rules.value_boolean')}
           disabled={disabled}
-          ariaLabel={t('config_management.visual.payload_rules.param_value')}
+          label={t('config_management.visual.payload_rules.param_value')}
           onChange={(nextValue) => updateParam(ruleIndex, paramIndex, { value: nextValue })}
         />
       );
@@ -334,12 +331,11 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
 
     if (param.valueType === 'json') {
       return (
-        <textarea
-          className={`input ${styles.payloadJsonInput}`}
+        <TextArea
           placeholder={getValuePlaceholder(param.valueType)}
           aria-label={t('config_management.visual.payload_rules.param_value')}
           value={param.value}
-          onChange={(e) => updateParam(ruleIndex, paramIndex, { value: e.target.value })}
+          onValueChange={(value) => updateParam(ruleIndex, paramIndex, { value })}
           disabled={disabled}
         />
       );
@@ -398,7 +394,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                           value={model.protocol ?? ''}
                           options={protocolOptions}
                           disabled={disabled}
-                          ariaLabel={t('config_management.visual.payload_rules.provider_type')}
+                          label={t('config_management.visual.payload_rules.provider_type')}
                           onChange={(nextValue) =>
                             updateModel(ruleIndex, modelIndex, {
                               protocol: (nextValue || undefined) as PayloadModelEntry['protocol'],
@@ -430,7 +426,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                           value={model.protocol ?? ''}
                           options={protocolOptions}
                           disabled={disabled}
-                          ariaLabel={t('config_management.visual.payload_rules.provider_type')}
+                          label={t('config_management.visual.payload_rules.provider_type')}
                           onChange={(nextValue) =>
                             updateModel(ruleIndex, modelIndex, {
                               protocol: (nextValue || undefined) as PayloadModelEntry['protocol'],
@@ -440,9 +436,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                       </>
                     )}
                     <Button
-                      variant="secondary"
                       size="sm"
-                      className={styles.payloadRowActionButton}
                       onClick={() => toggleModelAdvanced(model.id, hasAdvancedSettings)}
                       disabled={disabled}
                     >
@@ -453,7 +447,6 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className={styles.payloadRowActionButton}
                       onClick={() => removeModel(ruleIndex, modelIndex)}
                       disabled={disabled}
                     >
@@ -464,14 +457,14 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                   {advancedExpanded ? (
                     <div className={styles.payloadModelAdvanced}>
                       <div className={styles.payloadAdvancedGrid}>
-                        <FieldShell
+                        <FormField
                           label={t('config_management.visual.payload_rules.from_protocol')}
                         >
                           <Select
                             value={model.fromProtocol ?? ''}
                             options={fromProtocolOptions}
                             disabled={disabled}
-                            ariaLabel={t('config_management.visual.payload_rules.from_protocol')}
+                            label={t('config_management.visual.payload_rules.from_protocol')}
                             onChange={(nextValue) =>
                               updateModel(ruleIndex, modelIndex, {
                                 fromProtocol: (nextValue ||
@@ -479,7 +472,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                               })
                             }
                           />
-                        </FieldShell>
+                        </FormField>
                       </div>
 
                       <div className={styles.blockStack}>
@@ -513,7 +506,6 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className={styles.payloadRowActionButton}
                               onClick={() => removeHeader(ruleIndex, modelIndex, headerIndex)}
                               disabled={disabled}
                             >
@@ -523,7 +515,6 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                         ))}
                         <div className={styles.actionRow}>
                           <Button
-                            variant="secondary"
                             size="sm"
                             onClick={() => addHeader(ruleIndex, modelIndex)}
                             disabled={disabled}
@@ -570,9 +561,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                                     value={condition.valueType}
                                     options={payloadValueTypeOptions}
                                     disabled={disabled}
-                                    ariaLabel={t(
-                                      'config_management.visual.payload_rules.param_type'
-                                    )}
+                                    label={t('config_management.visual.payload_rules.param_type')}
                                     onChange={(nextValue) =>
                                       updateCondition(
                                         ruleIndex,
@@ -602,7 +591,6 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className={styles.payloadRowActionButton}
                                     onClick={() =>
                                       removeCondition(
                                         ruleIndex,
@@ -617,7 +605,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                                   </Button>
                                 </div>
                                 {conditionError ? (
-                                  <div className={`error-box ${styles.payloadParamError}`}>
+                                  <div className={styles.error} role="alert">
                                     {conditionError}
                                   </div>
                                 ) : null}
@@ -626,7 +614,6 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                           })}
                           <div className={styles.actionRow}>
                             <Button
-                              variant="secondary"
                               size="sm"
                               onClick={() => addCondition(ruleIndex, modelIndex, conditionKey)}
                               disabled={disabled}
@@ -675,12 +662,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
               );
             })}
             <div className={styles.actionRow}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => addModel(ruleIndex)}
-                disabled={disabled}
-              >
+              <Button size="sm" onClick={() => addModel(ruleIndex)} disabled={disabled}>
                 {t('config_management.visual.payload_rules.add_model')}
               </Button>
             </div>
@@ -717,7 +699,7 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                         value={param.valueType}
                         options={payloadValueTypeOptions}
                         disabled={disabled}
-                        ariaLabel={t('config_management.visual.payload_rules.param_type')}
+                        label={t('config_management.visual.payload_rules.param_type')}
                         onChange={(nextValue) =>
                           updateParam(ruleIndex, paramIndex, {
                             valueType: nextValue as PayloadParamValueType,
@@ -735,7 +717,6 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className={styles.payloadRowActionButton}
                       onClick={() => removeParam(ruleIndex, paramIndex)}
                       disabled={disabled}
                     >
@@ -743,18 +724,15 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
                     </Button>
                   </div>
                   {paramError && (
-                    <div className={`error-box ${styles.payloadParamError}`}>{paramError}</div>
+                    <div className={styles.error} role="alert">
+                      {paramError}
+                    </div>
                   )}
                 </div>
               );
             })}
             <div className={styles.actionRow}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => addParam(ruleIndex)}
-                disabled={disabled}
-              >
+              <Button size="sm" onClick={() => addParam(ruleIndex)} disabled={disabled}>
                 {t('config_management.visual.payload_rules.add_param')}
               </Button>
             </div>
@@ -763,13 +741,11 @@ export const PayloadRulesEditor = memo(function PayloadRulesEditor({
       ))}
 
       {rules.length === 0 && (
-        <div className={styles.emptyState}>
-          {t('config_management.visual.payload_rules.no_rules')}
-        </div>
+        <EmptyState look="line" title={t('config_management.visual.payload_rules.no_rules')} />
       )}
 
       <div className={styles.actionRow}>
-        <Button variant="secondary" size="sm" onClick={addRule} disabled={disabled}>
+        <Button size="sm" onClick={addRule} disabled={disabled}>
           {t('config_management.visual.payload_rules.add_rule')}
         </Button>
       </div>

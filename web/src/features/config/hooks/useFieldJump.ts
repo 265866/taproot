@@ -2,8 +2,10 @@
 // 旧实现要与横向滚动吸附轮播搏斗（两段式 scrollIntoView）；轮播已退役，只剩纵向滚动。
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { prefersReducedMotion } from '@/hooks/motion';
 import type { VisualConfigValues } from '@/types/visualConfig';
+import { FOLD_ATTRIBUTE } from '../components/fields/fold';
 import { FIELD_HIGHLIGHT_CLASS } from '../components/fields/fieldClasses';
 import type { ConfigTabId } from '../constants';
 import {
@@ -56,11 +58,13 @@ export function useFieldJump({ values, setActiveSection }: UseFieldJumpArgs) {
         return;
       }
 
-      // Expand the collapsed <details> group this field belongs to: an ancestor when the
-      // anchor sits inside the group (TLS / remote / advanced fields), or a descendant when
-      // the anchor wraps the whole group (payload rule groups).
-      const details = el.closest('details') ?? el.querySelector('details');
-      if (details && !details.open) details.open = true;
+      // Open the folded group this field belongs to: an ancestor when the anchor sits inside the
+      // group (TLS / remote / advanced fields), or a descendant when the anchor wraps the whole
+      // group (payload rule groups).
+      const fold = el.closest(`[${FOLD_ATTRIBUTE}]`) ?? el.querySelector(`[${FOLD_ATTRIBUTE}]`);
+      const toggle = fold?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
+      // Drawn at once, so the scroll below measures the open group.
+      if (toggle?.closest(`[${FOLD_ATTRIBUTE}]`) === fold) flushSync(() => toggle?.click());
 
       // Clear any in-flight highlight before starting a new one.
       if (highlightTimerRef.current !== null) {
