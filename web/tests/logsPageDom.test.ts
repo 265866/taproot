@@ -9,6 +9,7 @@ const { createRoot } = await import('react-dom/client');
 await import('@/i18n');
 const { taprootApi } = await import('@/services/api/taproot');
 const { TaprootLogsPage } = await import('@/features/taproot-logs/TaprootLogsPage');
+const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
 const { withApp } = await import('./helpers/withApp');
 
 const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -38,16 +39,24 @@ const row = (id: string, status: number) => ({
 });
 
 async function mount(path: string) {
-  const waiting: Array<{ status?: string; answer: (logs: unknown[]) => void }> = [];
+  const waiting: Array<{
+    status?: string;
+    cursor?: string;
+    answer: (logs: unknown[], nextCursor?: string) => void;
+    fail: () => void;
+  }> = [];
   const spies = [
     spyOn(taprootApi, 'accounts').mockResolvedValue({ accounts: [] }),
     spyOn(taprootApi, 'requestLogStats').mockRejectedValue(new Error('not read')),
     spyOn(taprootApi, 'requestLogs').mockImplementation(
       (filter) =>
-        new Promise((resolve) =>
+        new Promise((resolve, reject) =>
           waiting.push({
             status: filter.status,
-            answer: (logs) => resolve({ logs, nextCursor: null } as never),
+            cursor: filter.cursor,
+            answer: (logs, nextCursor) =>
+              resolve({ logs, nextCursor: nextCursor ?? null } as never),
+            fail: () => reject(new Error('database is locked')),
           })
         )
     ),
@@ -127,4 +136,38 @@ test('an email in a request path is masked in the list and in its detail', async
   expect(detail).toHaveBeenCalledTimes(1);
   expect(container.textContent).toContain('/v1/files/');
   expect(container.innerHTML).not.toContain('dana@example.com');
+});
+
+test('rows of other filters open nothing, and their cursor is never used', async () => {
+  const { container, waiting } = await mount('/request-logs?range=1h');
+  const button = (name: string) =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent!.startsWith(name));
+  await act(async () => waiting[0].answer([row('old', 200)], 'old-cursor'));
+  expect(button('Load')).toBeDefined();
+  await act(async () => button('Reset')!.click());
+  // The old rows are there to read, and that is all.
+  expect(container.textContent).toContain('/v1/old');
+  expect(container.querySelectorAll('tbody a')).toHaveLength(0);
+  expect(button('Load')).toBeUndefined();
+  // A refresh of the new filters fails before they were ever answered.
+  await act(async () => void (await triggerHeaderRefresh()));
+  await act(async () => waiting[1].fail());
+  await act(async () => waiting[2].fail());
+  expect(container.textContent).toContain('database is locked');
+  expect(container.textContent).not.toContain('/v1/old');
+  await act(async () => button('Retry')!.click());
+  await act(async () => waiting[3].answer([row('new', 529)], 'new-cursor'));
+  await act(async () => button('Load')!.click());
+  expect(waiting.map(({ cursor }) => cursor)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'new-cursor',
+  ]);
+  // A failed refresh of the same filters keeps their rows.
+  await act(async () => waiting[4].answer([row('more', 529)]));
+  await act(async () => void (await triggerHeaderRefresh()));
+  await act(async () => waiting[5].fail());
+  expect(container.querySelectorAll('tbody a')).toHaveLength(2);
 });

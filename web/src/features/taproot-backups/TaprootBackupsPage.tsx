@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -28,7 +29,8 @@ import {
   useHeaderRefresh,
 } from '@/hooks/useHeaderRefresh';
 import { formatBytes } from '@/features/taproot-logs/model/format';
-import { UnclearAnswer } from '@/features/taproot-settings/answers';
+import { UnclearAnswer, isSettings, unreadable } from '@/features/taproot-settings/answers';
+import { useLeftPage } from '@/features/taproot-settings/useLeftPage';
 import { ROUTES } from '@/router/routes';
 import {
   TaprootApiError,
@@ -43,6 +45,8 @@ import { useBackupRuns, type RestoreDone, type RestoreRun } from './backupRuns';
 import {
   RESTART_PROBE_MS,
   confirmationMatches,
+  isBackupList,
+  isRestoreResult,
   isRestartWatchFinished,
   lockedOutKey,
   restartProbeFailure,
@@ -51,6 +55,7 @@ import {
   stepRestartWatch,
   summarizeBackups,
   type RestartProbe,
+  type RestoreRefusal,
 } from './model/backups';
 import { formatCreatedAt, serverZoneLabel } from './model/schedule';
 import { NextBackup } from './NextBackup';
@@ -75,6 +80,12 @@ const askRestore = (backup: Backup) =>
 const dropRestore = () =>
   useBackupRuns.setState(({ restore }) => (restore?.busy ? {} : { restore: null }));
 
+/** With the page goes a question that was not answered. A refusal waits until it is closed by hand. */
+const leaveRestore = () =>
+  useBackupRuns.setState(({ restore }) =>
+    restore && !restore.busy && !restore.refusal ? { restore: null } : {}
+  );
+
 export function TaprootBackupsPage() {
   const { t } = useTranslation();
   const { mask } = useEmailMask();
@@ -85,6 +96,7 @@ export function TaprootBackupsPage() {
   const [settings, setSettings] = useState<TaprootSettings | null>(null);
   const { creating, restore, done, ended } = useBackupRuns();
   const [loads] = useState(createLoadSequence);
+  const listed = useRef(false);
 
   const load = useCallback(async () => {
     const isCurrent = loads.start();
@@ -94,26 +106,35 @@ export function TaprootBackupsPage() {
     ]);
     if (!isCurrent()) return REFRESH_CANCELLED;
     // The schedule line is informational; the list still works without it.
-    if (schedule.status === 'fulfilled') setSettings(schedule.value);
+    if (schedule.status === 'fulfilled' && isSettings(schedule.value)) setSettings(schedule.value);
     if (list.status === 'rejected') {
       setError(getErrorMessage(list.reason));
       return refreshFailed(list.reason);
     }
+    if (!isBackupList(list.value?.backups)) {
+      const error = unreadable(t);
+      setError(error.message);
+      return refreshFailed(error);
+    }
+    listed.current = true;
     setBackups(list.value.backups);
     setError('');
     return REFRESH_OK;
-  }, [loads]);
+  }, [loads, t]);
 
   useEffect(() => {
     void load();
   }, [load, ended]);
   useHeaderRefresh(load);
-  useEffect(() => dropRestore, []);
+  useEffect(() => leaveRestore, []);
 
   // After a restore that restarts the server, probe until it answers again.
   useEffect(() => {
     if (!done?.watch || isRestartWatchFinished(done.watch)) return;
-    const timer = window.setTimeout(() => {
+    let timer = 0;
+    let asked = false;
+    const probe = () => {
+      asked = true;
       taprootApi
         .backups()
         .then(() => {
@@ -122,8 +143,20 @@ export function TaprootBackupsPage() {
           void load();
         })
         .catch((err: unknown) => stepWatch(done, restartProbeFailure(err)));
-    }, RESTART_PROBE_MS);
-    return () => window.clearTimeout(timer);
+    };
+    // Nobody waits for it in a hidden tab, so it goes on once the tab is looked at again.
+    const schedule = () => {
+      window.clearTimeout(timer);
+      // Every answer makes `done` anew, and the next probe with it.
+      if (asked || document.visibilityState === 'hidden') return;
+      timer = window.setTimeout(probe, RESTART_PROBE_MS);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
   }, [done, load]);
 
   const create = async () => {
@@ -142,10 +175,11 @@ export function TaprootBackupsPage() {
       );
       refused = err instanceof TaprootApiError;
     } finally {
-      // Without a refusal the backup may be there.
+      // Without a refusal the backup may be there. After one the first read is still due when the
+      // list was not here yet, because this made it stale.
       useBackupRuns.setState(({ ended }) => ({
         creating: false,
-        ended: refused ? ended : ended + 1,
+        ended: refused && listed.current ? ended : ended + 1,
       }));
     }
   };
@@ -328,6 +362,19 @@ export function TaprootBackupsPage() {
   );
 }
 
+function refusalMessage(refusal: RestoreRefusal, t: TFunction): string {
+  switch (refusal.kind) {
+    case 'would_lock_out':
+      return t('taproot_backups.restore_lockout');
+    case 'incompatible':
+      return t('taproot_backups.restore_incompatible', { message: refusal.message });
+    case 'restart_pending':
+      return t('taproot_backups.restore_restart_pending');
+    case 'other':
+      return t('taproot_backups.restore_failed', { message: refusal.message });
+  }
+}
+
 function RestoreDialog({
   run: { backup, busy, refusal },
   onStart,
@@ -343,6 +390,8 @@ function RestoreDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const refusalRef = useRef<HTMLDivElement>(null);
   const ready = confirmationMatches(typed, backup.id);
+  const left = useLeftPage();
+  const showNotification = useNotificationStore((state) => state.showNotification);
 
   useEffect(() => {
     if (refusal) refusalRef.current?.focus();
@@ -355,7 +404,7 @@ function RestoreDialog({
     onStart();
     try {
       const result = await taprootApi.restoreBackup(backup.id, { allowLockout: lockoutAsked });
-      if (result?.restored !== true) throw new UnclearAnswer(t);
+      if (!isRestoreResult(result)) throw new UnclearAnswer(t);
       const restarts = result.restart === 'scheduled';
       useBackupRuns.setState(({ ended }) => ({
         restore: null,
@@ -372,16 +421,14 @@ function RestoreDialog({
         done: refusal.kind === 'restart_pending' ? done : null,
         ended: ended + 1,
       }));
+      // The question opens again with the page. Until then only a notice can say it.
+      if (left.current) {
+        showNotification(`${backup.id}: ${refusalMessage(refusal, t)}`, 'error');
+      }
     }
   };
 
-  let refusalText = '';
-  if (refusal?.kind === 'would_lock_out') refusalText = t('taproot_backups.restore_lockout');
-  else if (refusal?.kind === 'incompatible')
-    refusalText = t('taproot_backups.restore_incompatible', { message: refusal.message });
-  else if (refusal?.kind === 'restart_pending')
-    refusalText = t('taproot_backups.restore_restart_pending');
-  else if (refusal) refusalText = t('taproot_backups.restore_failed', { message: refusal.message });
+  const refusalText = refusal ? refusalMessage(refusal, t) : '';
 
   return (
     <Dialog

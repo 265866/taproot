@@ -22,6 +22,38 @@ export function changes<Form>(
   return !next.ok || JSON.stringify(next) !== JSON.stringify(update(saved));
 }
 
+/**
+ * The fields that saving would write over what somebody else saved after they were edited here, with
+ * what is saved now. `base` is what was saved when they were edited.
+ */
+export function changedByOthers<Form, Update extends object>(
+  form: Form,
+  base: Form,
+  saved: Form,
+  update: (form: Form) => Validation<Update>
+): { [Field in keyof Update]: [Field, Update[Field]] }[keyof Update][] {
+  const [next, before, now] = [update(form), update(base), update(saved)];
+  if (!next.ok || !before.ok || !now.ok) return [];
+  const mine = onlyChanges(next.update, now);
+  const theirs = onlyChanges(now.update, before);
+  return (Object.keys(theirs) as (keyof Update)[])
+    .filter((field) => field in mine)
+    .map((field) => [field, now.update[field]]);
+}
+
+/** The fields of an update that saving would change, so nobody else's are written along. */
+export function onlyChanges<Update extends object>(
+  next: Update,
+  saved: Validation<Update>
+): Partial<Update> {
+  if (!saved.ok) return next;
+  const fields = Object.entries(next).filter(
+    ([field, value]) =>
+      JSON.stringify(value) !== JSON.stringify(saved.update[field as keyof Update])
+  );
+  return Object.fromEntries(fields) as Partial<Update>;
+}
+
 // ---- Request log retention -------------------------------------------------------------------
 
 const SIZE_UNITS: Record<string, number> = {
@@ -108,8 +140,8 @@ export interface RetentionUpdate {
 }
 
 /**
- * Saves taproot.yaml first, so a refused update changes nothing, then writes request-log only
- * when it differs from the saved state. The saved taproot.yaml state is applied after the
+ * Saves taproot.yaml first, when it changes, so a refused update changes nothing, then writes
+ * request-log only when it differs from the saved state. The saved taproot.yaml state is applied after the
  * request-log write settles, so the card never shows new limits beside a stale switch.
  */
 export async function saveRetention<Saved>(
@@ -121,13 +153,14 @@ export async function saveRetention<Saved>(
     apply: (saved: Saved) => void;
   }
 ): Promise<void> {
-  const result = await write.requestLogs(update.requestLogs);
+  const limits = Object.keys(update.requestLogs).length > 0;
+  const result = limits ? await write.requestLogs(update.requestLogs) : null;
   try {
     if (update.recording !== null && update.recording !== saved) {
       await write.recording(update.recording);
     }
   } finally {
-    write.apply(result);
+    if (result !== null) write.apply(result);
   }
 }
 

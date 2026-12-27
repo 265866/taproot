@@ -8,41 +8,68 @@ type Fields = object;
  */
 export interface Draft<T extends Fields> {
   form: T;
+  /** What was saved when the edited fields were edited. The untouched ones are as saved now. */
+  base: T;
   set: (patch: Partial<T>) => void;
   reset: () => void;
-  /** Takes the saved value for each field that still holds what was sent. */
-  settle: (sent: T) => void;
+  /** A save took the form as it stands. */
+  begin: () => void;
+  /** It is saved. What was typed since is an edit of that, also when it is the older value. */
+  settle: () => void;
+  /** Nothing is known to be saved, and the form stays an edit. */
+  fail: () => void;
 }
 
-const pick = <T extends Fields>(draft: T, saved: T, keeps: (field: keyof T) => boolean): T => {
-  const next = { ...saved };
-  for (const field of Object.keys(saved) as (keyof T)[]) {
-    if (keeps(field)) next[field] = draft[field];
+interface State<T> {
+  key: string;
+  saved: T;
+  form: T;
+  base: T;
+  sent: T | null;
+}
+
+const keysOf = <T extends Fields>(value: T) => Object.keys(value) as (keyof T)[];
+
+function follow<T extends Fields>(state: State<T>, saved: T, groups: (keyof T)[][]): State<T> {
+  const { form, sent } = state;
+  const edited = (field: keyof T) =>
+    form[field] !== state.saved[field] || (sent !== null && form[field] !== sent[field]);
+  const next = { key: JSON.stringify(saved), saved, form: { ...saved }, base: { ...saved }, sent };
+  for (const field of keysOf(saved)) {
+    if (edited(field)) next.form[field] = form[field];
+    const group = groups.find((fields) => fields.includes(field)) ?? [field];
+    if (group.some(edited)) next.base[field] = state.base[field];
   }
   return next;
-};
+}
 
-export function useDraft<T extends Fields>(saved: T): Draft<T> {
+/** `groups` are fields that are one saved value together, such as a switch and its time. */
+export function useDraft<T extends Fields>(saved: T, groups: (keyof T)[][] = []): Draft<T> {
   const key = JSON.stringify(saved);
-  const [state, setState] = useState({ key, saved, form: saved });
+  const [state, setState] = useState<State<T>>({
+    key,
+    saved,
+    form: saved,
+    base: saved,
+    sent: null,
+  });
   let current = state;
   if (state.key !== key) {
-    current = {
-      key,
-      saved,
-      form: pick(state.form, saved, (field) => state.form[field] !== state.saved[field]),
-    };
+    current = follow(state, saved, groups);
     setState(current);
   }
   return {
     form: current.form,
+    base: current.base,
     set: (patch) => setState((now) => ({ ...now, form: { ...now.form, ...patch } })),
-    reset: () => setState((now) => ({ ...now, form: now.saved })),
-    settle: (sent) =>
-      setState((now) => ({
-        ...now,
-        form: pick(now.form, now.saved, (field) => now.form[field] !== sent[field]),
-      })),
+    reset: () => setState((now) => ({ ...now, form: now.saved, base: now.saved })),
+    begin: () => setState((now) => ({ ...now, sent: now.form })),
+    settle: () =>
+      // Without a key it is compared with the saved value again, which may read as it did before.
+      setState((now) =>
+        now.sent ? { ...now, key: '', saved: now.sent, base: now.sent, sent: null } : now
+      ),
+    fail: () => setState((now) => ({ ...now, sent: null })),
   };
 }
 

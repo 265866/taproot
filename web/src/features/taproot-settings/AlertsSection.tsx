@@ -6,6 +6,7 @@ import { taprootApi, type TaprootSettingsUpdate } from '@/services/api/taproot';
 import { useNotificationStore } from '@/stores';
 import { getErrorMessage } from '@/utils/helpers';
 import { alertsForm, alertsUpdate, type AlertsSettings } from './model/alertsForm';
+import { ChangedMeanwhile, UnclearAnswer } from './answers';
 import { SectionCard } from './SectionCard';
 import { useDraft, useUnsavedSection } from './useDraft';
 import { useLeftPage } from './useLeftPage';
@@ -38,7 +39,11 @@ export function AlertsSection({
   const headingRef = useRef<HTMLSpanElement>(null);
   useFocusOnArrival(headingRef, focused);
   const showNotification = useNotificationStore((state) => state.showNotification);
-  const { form, set, reset, settle } = useDraft(alertsForm(settings));
+  const { form, set, reset, begin, settle, fail } = useDraft(alertsForm(settings));
+  // Which webhook the typed one replaces: the one that was here as somebody began to type. Null once
+  // the page has said that it is another one now.
+  const saved = `${settings.webhookSet} ${settings.webhookHint}`;
+  const replaces = useRef<string | null>(saved);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState('');
   const left = useLeftPage();
@@ -73,9 +78,21 @@ export function AlertsSection({
       setError(t(`taproot_settings.errors.${result.error}`));
       return;
     }
+    if (result.update.discordWebhook && replaces.current !== null && replaces.current !== saved) {
+      replaces.current = null;
+      setError(new ChangedMeanwhile(t).message);
+      return;
+    }
     void run('save', async () => {
-      await save({ alerts: result.update });
-      settle(form);
+      begin();
+      try {
+        await save({ alerts: result.update });
+      } catch (err: unknown) {
+        fail();
+        if (err instanceof ChangedMeanwhile) replaces.current = null;
+        throw err;
+      }
+      settle();
       showNotification(t('taproot_settings.saved', { section: title }), 'success');
     });
   };
@@ -88,7 +105,8 @@ export function AlertsSection({
 
   const sendTest = () =>
     void run('test', async () => {
-      await taprootApi.testAlert();
+      const answer = await taprootApi.testAlert();
+      if (answer?.sent !== true) throw new UnclearAnswer(t);
       showNotification(t('taproot_settings.alerts.test_sent'), 'success');
     });
 
@@ -151,7 +169,10 @@ export function AlertsSection({
         <TextField
           type="password"
           value={form.webhook}
-          onValueChange={(webhook) => set({ webhook })}
+          onValueChange={(webhook) => {
+            if (!form.webhook) replaces.current = saved;
+            set({ webhook });
+          }}
           placeholder="https://discord.com/api/webhooks/…"
           autoComplete="off"
           spellCheck={false}

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { UnclearAnswer } from '@/features/taproot-settings/answers';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { logsApi } from '@/services/api/logs';
 import { getErrorMessage } from '@/utils/helpers';
@@ -48,7 +50,8 @@ type LogStreamOptions = {
 /** Owns application-log requests and invalidates synchronously, including A→B→A switches. */
 export function useLogStream({ active, isFollowing, onFollow }: LogStreamOptions) {
   const { t } = useTranslation();
-  const { showNotification, showConfirmation } = useNotificationStore();
+  const { showNotification } = useNotificationStore();
+  const showConfirmation = usePageConfirmation();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const apiBase = useAuthStore((state) => state.apiBase);
   const loggingToFileEnabled = useConfigStore((state) => state.config?.loggingToFile ?? false);
@@ -188,7 +191,10 @@ export function useLogStream({ active, isFollowing, onFollow }: LogStreamOptions
         setError('');
         let clearFailed = false;
         try {
-          await logsApi.clearLogs();
+          const answer: unknown = await logsApi.clearLogs();
+          if ((answer as { success?: unknown } | undefined)?.success !== true) {
+            throw new UnclearAnswer(t);
+          }
           if (!requests.logs.isCurrent(request)) return;
           resetLogPosition();
           setFileLoggingRequired(false);
