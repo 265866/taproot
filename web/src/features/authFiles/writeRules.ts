@@ -1,5 +1,4 @@
-import { authFilesApi } from '@/services/api';
-import { normalizeOauthModelAlias } from '@/services/api/authFiles';
+import { authFilesApi, normalizeOauthModelAlias } from '@/services/api/authFiles';
 import type { OAuthModelAliasEntry } from '@/types';
 import { isRecord } from '@/utils/helpers';
 import { orLost } from './answers';
