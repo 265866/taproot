@@ -11,6 +11,7 @@ import {
   declared,
   pergolaStyles,
   readSource,
+  rulesOf,
   sourceFiles,
   valueOf,
 } from './helpers/styles';
@@ -103,15 +104,28 @@ describe('the full-screen log over the page', () => {
 });
 
 describe('the tiles of Usage on a phone', () => {
-  test('fill the frame, so no cell is left empty, and are divided by lines alone', () => {
-    // As many equal columns as fit, and the last row stretches: `auto-fit` with `1fr`.
-    const list = declared(pergolaStyles('src/content/StatTiles.css'), '.pg-stats-list');
-    expect(list).toContain('auto-fit');
-    expect(list).toContain('1fr');
-    // The page is one color, and frames are drawn in lines, on a phone as on a desktop.
-    expect(list).toContain('background: var(--pg-page)');
-    expect(list).toContain('border: 1px solid var(--pg-line-strong)');
-    expect(readSource('features/taproot-usage/components/KpiTiles.tsx')).toContain('<StatTiles');
+  test('the cost takes a row, and cache hit too, so no place is left empty', () => {
+    const css = compileStyles('features/taproot-usage/Usage.module.scss');
+    const narrow = '@container pg-stats (max-width: 479.98px)';
+    const ends = rulesOf(css).filter((rule) => /grid-column: 1 ?\/ ?-1/.test(rule.body));
+    expect(ends).toHaveLength(1);
+    expect(ends[0].media).toEqual([narrow]);
+    expect(css).toContain(':is(:first-child, :last-child)');
+    // Pergola goes down to two in a row at the same width.
+    expect(pergolaStyles('src/content/StatTiles.css')).toContain(narrow);
+    const tiles = readSource('features/taproot-usage/components/KpiTiles.tsx');
+    const names = [
+      ...tiles
+        .slice(0, tiles.indexOf('</StatTiles>'))
+        .matchAll(/label=\{t\('taproot_usage\.kpi\.(\w+)'/g),
+    ];
+    expect(names.map(([, name]) => name)).toEqual([
+      'label',
+      'cost',
+      'requests',
+      'failure_rate',
+      'cache_hit',
+    ]);
   });
 });
 

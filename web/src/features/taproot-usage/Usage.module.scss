@@ -16,6 +16,14 @@
   gap: var(--pg-space-2) var(--pg-space-3);
 }
 
+// Two tiles in a row: the cost, whose note is long, takes a row, and so does the last one, so that no
+// place is left empty.
+.kpis :global(.pg-stat):is(:first-child, :last-child) {
+  @container pg-stats (max-width: 479.98px) {
+    grid-column: 1 / -1;
+  }
+}
+
 // Phone: the view menu beside the Options button.
 .phoneControls {
   display: grid;

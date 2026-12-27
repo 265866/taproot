@@ -16,31 +16,33 @@ export function KpiTiles({ totals }: { totals: UsageTotals }) {
 
   return (
     <>
-      <StatTiles label={t('taproot_usage.kpi.label')}>
-        <StatTile
-          label={t('taproot_usage.kpi.cost')}
-          value={formatUSD(totals.costUSD)}
-          note={`${t('taproot_usage.kpi.cost_hint')} ${unpricedHint(t, totals)}`}
-        />
-        <StatTile
-          label={t('taproot_usage.kpi.requests')}
-          value={totals.requests.toLocaleString()}
-          note={t('taproot_usage.kpi.failures', { count: totals.failures })}
-        />
-        <StatTile
-          label={t('taproot_usage.kpi.failure_rate')}
-          value={formatRatio(failureRate(totals), 2)}
-          note={t('taproot_usage.kpi.failure_rate_hint', {
-            failures: totals.failures.toLocaleString(),
-            requests: totals.requests.toLocaleString(),
-          })}
-        />
-        <StatTile
-          label={t('taproot_usage.kpi.cache_hit')}
-          value={formatRatio(cacheHitRatio(totals))}
-          note={t('taproot_usage.kpi.cache_hit_hint')}
-        />
-      </StatTiles>
+      <div className={styles.kpis}>
+        <StatTiles label={t('taproot_usage.kpi.label')}>
+          <StatTile
+            label={t('taproot_usage.kpi.cost')}
+            value={formatUSD(totals.costUSD)}
+            note={`${t('taproot_usage.kpi.cost_hint')} ${unpricedHint(t, totals)}`}
+          />
+          <StatTile
+            label={t('taproot_usage.kpi.requests')}
+            value={totals.requests.toLocaleString()}
+            note={t('taproot_usage.kpi.failures', { count: totals.failures })}
+          />
+          <StatTile
+            label={t('taproot_usage.kpi.failure_rate')}
+            value={formatRatio(failureRate(totals), 2)}
+            note={t('taproot_usage.kpi.failure_rate_hint', {
+              failures: totals.failures.toLocaleString(),
+              requests: totals.requests.toLocaleString(),
+            })}
+          />
+          <StatTile
+            label={t('taproot_usage.kpi.cache_hit')}
+            value={formatRatio(cacheHitRatio(totals))}
+            note={t('taproot_usage.kpi.cache_hit_hint')}
+          />
+        </StatTiles>
+      </div>
 
       <Section
         title={t('taproot_usage.kpi.tokens')}
