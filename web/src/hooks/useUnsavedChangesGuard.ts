@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { BlockerFunction, Location } from 'react-router';
 import { NavigationType, useBlocker, useLocation, useNavigate } from 'react-router';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
-import { useNotificationStore } from '@/stores';
+import { usePageConfirmation } from '@/hooks/usePageConfirmation';
 
 type ConfirmationVariant = 'danger' | 'primary' | 'secondary';
 
@@ -63,8 +63,7 @@ const OUTSIDE_APP: Location = { pathname: '', search: '', hash: '', state: null,
 
 export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
   const { enabled = true, shouldBlock, dialog } = options;
-  const { showConfirmation } = useNotificationStore();
-  const lastBlockedRef = useRef<string>('');
+  const askConfirmation = usePageConfirmation();
   const allowNextNavigationUntilRef = useRef(0);
   const allowNextNavigationKeyRef = useRef('');
   const location = useLocation();
@@ -79,16 +78,6 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
       isHereRef.current = false;
     };
   }, [isCurrentLayer]);
-
-  /** Leaves the page once its changes are saved, unless the user has left it already. */
-  const leaveAfterSave = useCallback((leave: () => void) => {
-    if (!isHereRef.current) return;
-    // Allow one navigation: the page still counts as changed until it is gone.
-    // A short window is used to avoid stale flags lingering when no navigation happens.
-    allowNextNavigationUntilRef.current = Date.now() + 2_000;
-    allowNextNavigationKeyRef.current = '';
-    leave();
-  }, []);
 
   const allowNavigationTo = useCallback((nextLocationKey: string) => {
     allowNextNavigationUntilRef.current = Date.now() + 2_000;
@@ -126,32 +115,48 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
     allowNextNavigationKeyRef.current = '';
   }, [location.key]);
 
-  const blockedKey = useMemo(() => {
-    if (blocker.state !== 'blocked' || !blocker.location) return '';
-    return `${blocker.location.pathname}${blocker.location.search}${blocker.location.hash}`;
-  }, [blocker.location, blocker.state]);
-
+  const blockerRef = useRef(blocker);
+  const dialogRef = useRef(dialog);
   useEffect(() => {
-    if (blocker.state !== 'blocked') {
-      lastBlockedRef.current = '';
+    blockerRef.current = blocker;
+    dialogRef.current = dialog;
+  }, [blocker, dialog]);
+
+  /** Leaves the page once its changes are saved, unless the user has left it already. */
+  const leaveAfterSave = useCallback((leave: () => void) => {
+    if (!isHereRef.current) return;
+    if (blockerRef.current.state === 'blocked') {
+      // The user is being asked about leaving for elsewhere, and nothing is unsaved any more.
+      blockerRef.current.proceed();
       return;
     }
+    // Allow one navigation: the page still counts as changed until it is gone.
+    // A short window is used to avoid stale flags lingering when no navigation happens.
+    allowNextNavigationUntilRef.current = Date.now() + 2_000;
+    allowNextNavigationKeyRef.current = '';
+    leave();
+  }, []);
 
-    if (!blockedKey || lastBlockedRef.current === blockedKey) {
-      return;
-    }
-    lastBlockedRef.current = blockedKey;
-
-    showConfirmation({
-      title: dialog.title,
-      message: dialog.message,
-      confirmText: dialog.confirmText,
-      cancelText: dialog.cancelText,
-      variant: dialog.variant ?? 'danger',
-      onConfirm: () => blocker.proceed(),
-      onCancel: () => blocker.reset(),
+  // One question for as long as the router holds a navigation. A second one, such as the browser's
+  // Back, only changes where the held navigation goes, and the answer is about that one.
+  const isBlocked = blocker.state === 'blocked';
+  useEffect(() => {
+    if (!isBlocked) return;
+    const { title, message, confirmText, cancelText, variant = 'danger' } = dialogRef.current;
+    return askConfirmation({
+      title,
+      message,
+      confirmText,
+      cancelText,
+      variant,
+      onConfirm: () => {
+        if (blockerRef.current.state === 'blocked') blockerRef.current.proceed();
+      },
+      onCancel: () => {
+        if (blockerRef.current.state === 'blocked') blockerRef.current.reset();
+      },
     });
-  }, [blockedKey, blocker, dialog, showConfirmation]);
+  }, [askConfirmation, isBlocked]);
 
   const blocksLeavingApp =
     enabled &&
@@ -194,7 +199,7 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
       if (!blocked) return false;
       window.history.replaceState(previous.state, '', previous.href);
       const target = `${nextLocation.pathname}${nextLocation.search}${nextLocation.hash}`;
-      showConfirmation({
+      askConfirmation({
         title: dialog.title,
         message: dialog.message,
         confirmText: dialog.confirmText,
@@ -213,12 +218,12 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
     };
   }, [
     allowNavigationTo,
+    askConfirmation,
     dialog,
     enabled,
     location,
     navigate,
     shouldBlockFunction,
-    showConfirmation,
   ]);
 
   return { leaveAfterSave, allowNavigationTo };
