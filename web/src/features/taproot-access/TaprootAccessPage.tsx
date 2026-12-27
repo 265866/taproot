@@ -82,6 +82,7 @@ import {
   matchesQuery,
   newAddress,
   openQuestions,
+  openRequest,
   ownDeviceId,
   proxyLock,
   questionCount,
@@ -123,6 +124,8 @@ type SetDraft = (update: (draft: AccessDraft) => AccessDraft) => void;
 
 /** A write that was not sent, and why. */
 class NotSent extends Error {}
+/** Not sent, because the request is not as somebody was asked about it. */
+class AskedChanged extends NotSent {}
 
 /** Only taproot's own answer says that a save changed nothing. */
 function saveFailure(error: unknown): SaveFailure {
@@ -293,13 +296,34 @@ export function TaprootAccessPage() {
     }
   };
 
-  const askedChanged = t('taproot_access.request_changed', {
-    defaultValue:
-      'This request or its device changed after the page showed it, so nothing was done. Check it and decide again.',
-  });
+  /** Says why a request was not answered: it changed, or somebody else answered it, and how. */
+  const askedChanged = ({ request, device }: AskedRequest): string => {
+    const lists = latest.current?.data;
+    if (!lists || openRequest(lists, request.nodeId)) {
+      return t('taproot_access.request_changed', {
+        defaultValue:
+          'This request or its device changed after the page showed it, so nothing was done. Check it and decide again.',
+      });
+    }
+    const now = lists.devices.find(({ id }) => id === request.nodeId);
+    const has = (['proxy', 'admin'] as const).filter((key) => now?.[key]);
+    const name = requestName({ request, device: now ?? device }, t);
+    // Without a permission it did not have before, it was turned down.
+    return has.some((key) => !device?.[key])
+      ? t('taproot_access.request_allowed', {
+          defaultValue:
+            'Somebody else already allowed {{name}}, which has {{permissions}} now. You changed nothing.',
+          name,
+          permissions: has.map((key) => t(`taproot_access.${key}`)).join(', '),
+        })
+      : t('taproot_access.request_denied', {
+          defaultValue: 'Somebody else already denied {{name}}. You changed nothing.',
+          name,
+        });
+  };
 
-  /** Saves one request's grant; returns the message to show in its form, or null. */
-  const allow = async (asked: AskedRequest, form: AllowForm): Promise<string | null> => {
+  /** Saves one request's grant; returns what to show in its form when that failed. */
+  const allow = async (asked: AskedRequest, form: AllowForm): Promise<AllowFailure | null> => {
     const { nodeId } = asked.request;
     const update = (data: AccessDevices) => {
       const result = allowUpdate(data, asked.request, form);
@@ -312,7 +336,7 @@ export function TaprootAccessPage() {
       save: async () => {
         if (latest.current) update(latest.current.data);
         const data = await readAgain();
-        if (!stillStands(data, asked)) throw new NotSent(askedChanged);
+        if (!stillStands(data, asked)) throw new AskedChanged();
         loadSeq.current++;
         // With the version, the server refuses when something changed after that read.
         const access = update(data);
@@ -328,9 +352,15 @@ export function TaprootAccessPage() {
     });
     switch (outcome.kind) {
       case 'save_failed': {
-        const failure = saveFailure(outcome.error);
+        const { error } = outcome;
+        const failure = saveFailure(error);
         if (failure !== 'refused') await reload();
-        return failure === 'outdated' ? askedChanged : getErrorMessage(outcome.error);
+        const changed = failure === 'outdated' || error instanceof AskedChanged;
+        const message = changed ? askedChanged(asked) : getErrorMessage(error);
+        const now = latest.current && openRequest(latest.current.data, nodeId);
+        // The form goes with its request, or went with the page.
+        if (!now || left.current) showNotification(message, 'error');
+        return { message, now };
       }
       case 'saved_not_closed':
         showNotification(
@@ -346,18 +376,19 @@ export function TaprootAccessPage() {
 
   const deny = async (asked: AskedRequest) => {
     try {
-      if (!stillStands(await readAgain(), asked)) throw new NotSent(askedChanged);
+      if (!stillStands(await readAgain(), asked)) throw new AskedChanged();
       loadSeq.current++;
       const answer = await taprootApi.dismissRequest(asked.request.nodeId);
       if (answer?.dismissed !== true) throw new UnclearAnswer(t);
       showNotification(t('taproot_access.denied'), 'success');
+      await reload();
     } catch (err: unknown) {
-      showNotification(getErrorMessage(err), 'error');
       // Somebody else closed it first, so the page is out of date.
       const closed = err instanceof TaprootApiError && err.code === 'not_found';
-      if (!closed && saveFailure(err) === 'refused') return;
+      if (closed || saveFailure(err) !== 'refused') await reload();
+      const changed = closed || err instanceof AskedChanged;
+      showNotification(changed ? askedChanged(asked) : getErrorMessage(err), 'error');
     }
-    await reload();
   };
 
   const loading = !data && !loadError;
@@ -446,6 +477,7 @@ function MaskedTextField({
   value,
   onValueChange,
   onBlur,
+  readOnly = false,
   'aria-describedby': describedBy,
   ...props
 }: Omit<TextFieldProps, 'value' | 'onValueChange'> & {
@@ -462,7 +494,7 @@ function MaskedTextField({
       <TextField
         {...props}
         value={hidden ? mask(value) : value}
-        readOnly={hidden}
+        readOnly={hidden || readOnly}
         aria-describedby={hidden ? hintId : describedBy}
         onValueChange={(next) => {
           if (hidden) return;
@@ -483,6 +515,12 @@ function MaskedTextField({
   );
 }
 
+/** Why Allow did not go through, and the request as it is now: null when it is gone. */
+export interface AllowFailure {
+  message: string;
+  now: AskedRequest | null;
+}
+
 export interface AccessViewProps {
   data: AccessDevices;
   me: TaprootMe | null;
@@ -496,7 +534,7 @@ export interface AccessViewProps {
   saveError: string;
   onSave: () => void;
   onReset: () => void;
-  onAllow: (asked: AskedRequest, form: AllowForm) => Promise<string | null>;
+  onAllow: (asked: AskedRequest, form: AllowForm) => Promise<AllowFailure | null>;
   onDeny: (asked: AskedRequest) => Promise<void>;
   /** Starts with the folded devices shown, for tests. */
   initiallyUnfolded?: boolean;
@@ -759,6 +797,21 @@ function relativeTime(iso: string | null, now: number): string {
   return format.format(seconds, 'second');
 }
 
+/** What a request calls its device. */
+const requestName = ({ request, device }: AskedRequest, t: Translate) =>
+  nameText(
+    deviceName({
+      label: device?.label ?? '',
+      name: request.name,
+      ownerName: request.ownerName,
+      login: request.login,
+      id: request.nodeId,
+      // The device entry from the same read; none when the read did not list it.
+      addresses: device?.addresses ?? [],
+    }),
+    t
+  );
+
 function RequestRow({
   request,
   device,
@@ -781,15 +834,9 @@ function RequestRow({
   const { t } = useTranslation();
   const { mask } = useEmailMask();
   const [form, setForm] = useState<AllowForm | null>(null);
-  const showNotification = useNotificationStore((state) => state.showNotification);
   const shown: AskedRequest = { request, device };
-  const latest = useRef(shown);
-  useEffect(() => {
-    latest.current = shown;
-  });
   // What the form was opened on, which its answer is about.
   const [asked, setAsked] = useState(shown);
-  const left = useLeftPage();
   const [pending, setPending] = useState<'allow' | 'deny' | null>(null);
   const [error, setError] = useState('');
   const nameRef = useRef<HTMLSpanElement>(null);
@@ -799,20 +846,7 @@ function RequestRow({
   useEffect(() => {
     if (editing) fieldRef.current?.focus();
   }, [editing]);
-  const name = mask(
-    nameText(
-      deviceName({
-        label: device?.label ?? '',
-        name: request.name,
-        ownerName: request.ownerName,
-        login: request.login,
-        id: request.nodeId,
-        // The device entry from the same read; none when the read did not list it.
-        addresses: device?.addresses ?? [],
-      }),
-      t
-    )
-  );
+  const name = mask(requestName(shown, t));
   // A device may name itself anything, so the request also shows what Tailscale says it is.
   const selfNamed = !!device && !device.label && !!request.name && request.name !== device.name;
   const facts = [
@@ -830,13 +864,11 @@ function RequestRow({
     if (!form || pending) return;
     setPending('allow');
     const failure = await onAllow(asked, form);
-    // The form is gone with its request, or with the page.
-    if (failure && left.current) showNotification(failure, 'error');
     setPending(null);
     if (!failure) return;
-    setError(failure);
-    const now = latest.current;
-    if (sameQuestion(asked, now)) return;
+    setError(failure.message);
+    const { now } = failure;
+    if (!now || sameQuestion(asked, now)) return;
     // The device has something else now, and so does the form, except for a name that was typed.
     const typed = form.name !== allowDefaults(asked.request, asked.device).name;
     setAsked(now);
@@ -925,18 +957,21 @@ function RequestRow({
                 aria-label={t('taproot_access.name_label')}
                 placeholder={t('taproot_access.name_label')}
                 autoComplete="off"
+                readOnly={pending !== null}
                 maxLength={64}
               />
             </span>
             <Switch
               size="sm"
               checked={form.proxy}
+              busy={pending === 'allow'}
               onChange={(proxy) => setForm({ ...form, proxy })}
               label={t('taproot_access.proxy')}
             />
             <Switch
               size="sm"
               checked={form.admin}
+              busy={pending === 'allow'}
               onChange={(admin) => setForm({ ...form, admin })}
               label={t('taproot_access.admin')}
             />

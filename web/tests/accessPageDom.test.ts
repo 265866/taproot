@@ -11,6 +11,7 @@ const { createRoot } = await import('react-dom/client');
 await import('@/i18n');
 const { taprootApi, TaprootApiError } = await import('@/services/api/taproot');
 const { TaprootAccessPage } = await import('@/features/taproot-access/TaprootAccessPage');
+const { useNotificationStore } = await import('@/stores');
 const { triggerHeaderRefresh } = await import('@/hooks/useHeaderRefresh');
 const { createApp } = await import('./helpers/withAppRouter');
 
@@ -224,16 +225,41 @@ const submit = (name: string) => act(async () => formOf(name).requestSubmit());
 const text = () => document.body.textContent!;
 const CHANGED = 'changed after the page showed it, so nothing was done';
 
-test('Allow is not sent when the request was answered meanwhile', async () => {
+test('Allow and Deny are not sent when somebody else answered, and say what was decided', async () => {
+  const notices: unknown[][] = [];
+  const { showNotification } = useNotificationStore.getState();
+  useNotificationStore.setState({ showNotification: (...notice) => void notices.push(notice) });
+  cleanups.push(() => useNotificationStore.setState({ showNotification }));
   const server = serve(twoRequests);
   await mount();
   await press("Allow Dana's PC");
+  await press('Allow Work');
+  // One was turned down, and the other one allowed.
   server.change((lists) => (lists.requests = [workRequest]));
   await submit("Dana's PC");
-  expect(server.calls).toEqual([]);
-  // Its row and form are gone, so a notice says it.
   expect(formOf("Dana's PC")).toBeNull();
-  expect(text()).toContain(CHANGED);
+  server.change((lists) => {
+    lists.requests = [];
+    device(lists, 'nWORKCNTRL').proxy = true;
+  });
+  await submit('Work');
+  expect(notices).toEqual([
+    ["Somebody else already denied Dana's PC. You changed nothing.", 'error'],
+    ['Somebody else already allowed Work, which has Proxy now. You changed nothing.', 'error'],
+  ]);
+  // Deny says it too, also when the server is the first to know.
+  notices.length = 0;
+  server.change((lists) => (lists.requests = [danaRequest]));
+  await refresh();
+  server.afterNextRead(() => server.change((lists) => (lists.requests = [])));
+  spyOn(taprootApi, 'dismissRequest').mockRejectedValueOnce(
+    new TaprootApiError(404, 'not_found', 'no open request from that device')
+  );
+  await press("Deny Dana's PC");
+  expect(notices).toEqual([
+    ["Somebody else already denied Dana's PC. You changed nothing.", 'error'],
+  ]);
+  expect(server.calls).toEqual([]);
 });
 
 test('Allow does not take away what the device got while its form was open', async () => {

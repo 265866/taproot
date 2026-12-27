@@ -584,10 +584,14 @@ export const sameQuestion = (a: AskedRequest, b: AskedRequest) => askedAbout(a) 
 
 /** Whether a request is still open and its device still has what it had when somebody was asked. */
 export function stillStands(data: AccessDevices, asked: AskedRequest): boolean {
-  const id = asked.request.nodeId;
-  const request = data.requests.find(({ nodeId }) => nodeId === id);
-  const device = data.devices.find((d) => d.id === id);
-  return request !== undefined && sameQuestion(asked, { request, device });
+  const now = openRequest(data, asked.request.nodeId);
+  return now !== null && sameQuestion(asked, now);
+}
+
+/** A device's open request with its row, or null when there is none. */
+export function openRequest(data: AccessDevices, nodeId: string): AskedRequest | null {
+  const request = data.requests.find((r) => r.nodeId === nodeId);
+  return request ? { request, device: data.devices.find((d) => d.id === nodeId) } : null;
 }
 
 /** An address as its bytes (4 or 16) and a prefix length. */
