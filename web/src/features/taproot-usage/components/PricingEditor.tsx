@@ -147,7 +147,10 @@ export function PricingEditor({ models, onSaved }: Props) {
     setSaving(true);
     try {
       const result = await taprootApi.putPrices(draftsToPrices(drafts));
-      if (!isPriceList(result?.prices)) throw new UnclearAnswer(t);
+      // The whole table was written, so a row that is not in the answer was left out of it.
+      if (!isPriceList(result?.prices) || draftsChanged(drafts, result.prices)) {
+        throw new UnclearAnswer(t);
+      }
       setSaved(result.prices);
       // What was typed while the save ran stays an unsaved change.
       if (latest.current === drafts) setDrafts(toDrafts(result.prices));

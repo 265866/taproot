@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { TaprootSettings, TaprootSettingsUpdate } from '@/services/api/taproot';
 import { onDesktop } from './fixtures/accessDevices';
+import { settings as start } from './fixtures/settings';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -25,30 +26,6 @@ afterAll(() => {
   delete actGlobal.IS_REACT_ACT_ENVIRONMENT;
   GlobalRegistrator.unregister();
 });
-
-const start: TaprootSettings = {
-  access: { enabled: true, version: 'v1', devices: [], addresses: [] },
-  requestLogs: { maxDays: 14, maxBytes: 20 * 1024 ** 3, excludePaths: [], keepUnrouted404: false },
-  backups: { dailyAt: '00:00', keep: 14 },
-  ingest: { pollInterval: '15m', activePollInterval: '15m', restartRequired: false },
-  alerts: {
-    enabled: true,
-    webhookSet: true,
-    webhookHint: '…a1B2c3',
-    webhookInvalid: false,
-    active: true,
-  },
-  info: {
-    configPath: '/data/config.yaml',
-    dataDir: '/data',
-    version: '1.0.0',
-    commit: 'none',
-    buildDate: 'unknown',
-    timeZone: 'Etc/UTC',
-    utcOffsetSeconds: 0,
-    zoneAbbreviation: 'UTC',
-  },
-};
 
 async function mount() {
   let stored = structuredClone(start);

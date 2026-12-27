@@ -148,12 +148,14 @@ export function TaprootSettingsPage() {
 
   const putSettings = useCallback(
     async (update: TaprootSettingsUpdate) => {
+      // What the page showed as Save was pressed. A refresh can bring something else before the answer.
+      const shown = latest.current;
       loads.invalidate();
       const now = await taprootApi.settings();
       if (!isSettings(now)) {
         throw unreadable(t);
       }
-      if (latest.current && !isAsShown(now, latest.current, update)) {
+      if (shown && !isAsShown(now, shown, update)) {
         applySettings(now, update);
         throw new ChangedMeanwhile(t);
       }

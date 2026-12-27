@@ -72,7 +72,16 @@ export function isSettings(answer: unknown): answer is TaprootSettings {
         webhookInvalid: 'boolean',
         active: 'boolean',
       })) &&
-    hasFields(info, { version: 'string', dataDir: 'string', configPath: 'string' })
+    hasFields(info, {
+      configPath: 'string',
+      dataDir: 'string',
+      version: 'string',
+      commit: 'string',
+      buildDate: 'string',
+      timeZone: 'string',
+      utcOffsetSeconds: 'number',
+      zoneAbbreviation: 'string',
+    })
   );
 }
 
