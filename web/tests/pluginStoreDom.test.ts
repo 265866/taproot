@@ -237,6 +237,64 @@ describe('a store that changes while it asks', () => {
   });
 });
 
+describe('an update', () => {
+  const old = {
+    ...stranger,
+    installed: true,
+    installed_version: '1.2.0',
+    configured: true,
+    registered: true,
+    enabled: true,
+    effective_enabled: true,
+    update_available: true,
+  };
+  /** Runs the half seconds between reads at once, so waiting for the new state takes no time. */
+  const skipWaits = () => {
+    const realTimeout = window.setTimeout;
+    const realNow = Date.now;
+    let skipped = 0;
+    window.setTimeout = ((run: () => void, ms = 0) => {
+      const isWait = ms > 0 && ms <= 500;
+      if (isWait) skipped += ms;
+      return realTimeout.call(window, run, isWait ? 0 : ms);
+    }) as never;
+    Date.now = () => realNow() + skipped;
+    cleanups.push(() => {
+      window.setTimeout = realTimeout;
+      Date.now = realNow;
+    });
+  };
+  const update = async (page: Element) => {
+    await press(buttonIn(card(page, 'Usage Export'), 'Update'));
+    await press(await answerAll('example/usage-export', 'Update'));
+    for (let i = 0; i < 40 && asked().length > 0; i++) await settle();
+  };
+
+  test('that brought the new version says so', async () => {
+    store = [old];
+    const page = await open();
+    await update(page);
+    expect(sent).toHaveLength(1);
+    expect(document.body.textContent).toContain('Plugin updated');
+  });
+
+  test('that left the old version is not reported as done', async () => {
+    store = [old];
+    const page = await open();
+    skipWaits();
+    apiClient.post = (async (url: string) => {
+      sent.push(url);
+      return { status: 'installed', id: 'export', version: '1.2.0' };
+    }) as never;
+    await update(page);
+    expect(sent).toHaveLength(1);
+    expect(asked()).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('Plugin updated');
+    expect(document.body.textContent).toContain('the local status has not refreshed yet');
+    expect(buttonIn(card(page, 'Usage Export'), 'Update')).toBeDefined();
+  });
+});
+
 test('an answer that comes late never replaces a newer one', async () => {
   let release!: (answer: Answer) => void;
   nextReads = [() => new Promise((resolve) => (release = resolve))];

@@ -1,4 +1,4 @@
-import type { PluginListEntry, PluginStoreEntry } from '@/types';
+import type { PluginListEntry, PluginStoreEntry, PluginStoreInstallResult } from '@/types';
 import { isOfficialPlugin } from './pluginResources';
 
 /** Whether the store's button for this entry updates an installed plugin. */
@@ -32,3 +32,35 @@ export const isSamePlugin = (asked: PluginListEntry, now: PluginListEntry): bool
   asked.metadata?.author === now.metadata?.author &&
   asked.metadata?.version === now.metadata?.version &&
   asked.metadata?.githubRepository === now.metadata?.githubRepository;
+
+const normalizePluginVersion = (version: string) => version.trim().replace(/^v/i, '');
+export const pluginVersionMatches = (left: string, right: string): boolean =>
+  normalizePluginVersion(left) === normalizePluginVersion(right);
+
+/**
+ * Whether the store now reports what an install or update should have brought. An installed plugin
+ * was there before an update too, so an update also needs a new version that leaves none to offer.
+ */
+export const isInstalledVersion = (
+  now: PluginStoreEntry,
+  {
+    asked,
+    isUpdate,
+    version,
+    result,
+  }: {
+    asked: PluginStoreEntry;
+    isUpdate: boolean;
+    /** The version that was picked, or empty for the latest. */
+    version: string;
+    result: Pick<PluginStoreInstallResult, 'version'>;
+  }
+): boolean => {
+  if (version) return pluginVersionMatches(now.installedVersion, version);
+  if (!isUpdate) return true;
+  return (
+    !now.updateAvailable &&
+    !pluginVersionMatches(now.installedVersion, asked.installedVersion) &&
+    pluginVersionMatches(now.installedVersion, result.version || asked.version)
+  );
+};

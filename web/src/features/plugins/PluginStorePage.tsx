@@ -49,7 +49,13 @@ import {
   supportsPluginVersionSelection,
   type PluginReleaseVersion,
 } from './pluginReleaseVersions';
-import { isSameStoreOffer, isStoreOffer, isStoreUpdate } from './pluginIdentity';
+import {
+  isInstalledVersion,
+  isSameStoreOffer,
+  isStoreOffer,
+  isStoreUpdate,
+  pluginVersionMatches,
+} from './pluginIdentity';
 import { isPollAbort, waitForPluginStoreState } from './pluginPolling';
 import { createReadOrder } from './readOrder';
 import styles from './PluginStorePage.module.scss';
@@ -76,14 +82,11 @@ const getErrorDetailMessage = (error: unknown): string => {
 
 const getStoreEntryTitle = (entry: PluginStoreEntry) => entry.name || entry.id;
 const getStoreEntryKey = (entry: PluginStoreEntry) => entry.storeId || entry.id;
-const normalizePluginVersion = (version: string) => version.trim().replace(/^v/i, '');
 const formatPluginVersion = (version: string) => {
   const trimmed = version.trim();
   if (!trimmed) return '';
   return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
 };
-const pluginVersionMatches = (left: string, right: string) =>
-  normalizePluginVersion(left) === normalizePluginVersion(right);
 const formatInstallType = (installType: string) =>
   installType
     .trim()
@@ -659,14 +662,14 @@ export function PluginStorePage() {
           version: version || undefined,
         });
         clearConfigCache();
-        const sourceId = result.sourceId || entry.sourceId;
+        const sourceId = entry.sourceId || result.sourceId;
         const installedState = await waitForPluginStoreState(
           entry.id,
           sourceId,
           (plugin) =>
             plugin.installed &&
             plugin.configured &&
-            (!version || pluginVersionMatches(plugin.installedVersion, version)),
+            isInstalledVersion(plugin, { asked: entry, isUpdate, version, result }),
           undefined,
           undefined,
           pollAbort.current?.signal
