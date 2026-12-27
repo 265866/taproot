@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { IconPlus, IconUpload } from '@/components/ui/icons';
+import { Button, IconPlus, IconUpload, Spinner } from 'pergola';
 import { OAuthFlowDialog, type DialogHeading } from '@/features/oauth/components/OAuthFlowDialog';
 import { ProviderTile } from '@/features/oauth/components/ProviderTile';
 import {
@@ -18,6 +17,7 @@ import {
 } from '@/features/oauth/providers';
 import { useAuthStore, useThemeStore } from '@/stores';
 import { moveFocusWithArrows, usePopover } from '@/hooks/usePopover';
+import tile from '@/features/oauth/components/ProviderTile.module.scss';
 import styles from './AddAccount.module.scss';
 
 interface AddAccountProps {
@@ -61,6 +61,7 @@ export function AddAccount({
   const apiBase = useAuthStore((state) => state.apiBase);
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const panelId = useId();
+  const uploadHintId = useId();
   const { open, setOpen, close, rootRef, triggerRef, panelRef } = usePopover({
     defaultOpen,
     open: openProp,
@@ -145,7 +146,6 @@ export function AddAccount({
   }, [startProvider]);
 
   const closeDialog = () => {
-    if (dialogId) flows.dismissSuccess(dialogId);
     focusedRef.current = null;
     setDialogOpen(false);
   };
@@ -155,23 +155,23 @@ export function AddAccount({
 
   return (
     <div className={styles.root} ref={rootRef}>
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
-        className={`btn btn-primary btn-sm ${styles.trigger}`}
+        variant="primary"
+        icon={<IconPlus size={15} />}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={compact ? t('accounts.add.button') : undefined}
         onClick={() => setOpen(!open)}
       >
-        <IconPlus size={15} />
         {t(compact ? 'accounts.add.button_short' : 'accounts.add.button')}
+        {waiting > 0 ? ' ' : null}
         {waiting > 0 && (
           <span className={styles.badge} aria-label={t('accounts.add.waiting', { count: waiting })}>
             {waiting}
           </span>
         )}
-      </button>
+      </Button>
       {open && (
         <div
           id={panelId}
@@ -183,7 +183,7 @@ export function AddAccount({
         >
           <p className={styles.heading}>{t('accounts.add.oauth')}</p>
           <div className={styles.grid}>
-            {providerCards.map((card, index) => {
+            {providerCards.map((card) => {
               const status = flows.states[card.id]?.status;
               return (
                 <ProviderTile
@@ -191,7 +191,6 @@ export function AddAccount({
                   label={labelOf(card)}
                   caption={captionOf(card)}
                   icon={iconOf(card)}
-                  index={index}
                   status={status}
                   statusLabel={tileStatusLabel(status)}
                   onOpen={() => openProvider(card)}
@@ -200,23 +199,28 @@ export function AddAccount({
             })}
           </div>
           <p className={styles.heading}>{t('accounts.add.file')}</p>
-          <button
-            type="button"
-            className={styles.upload}
-            disabled={disableControls || uploading}
-            onClick={() => {
-              close(true);
-              onUpload();
-            }}
-          >
-            <span className={styles.uploadGlyph} aria-hidden="true">
-              {uploading ? <LoadingSpinner size={16} /> : <IconUpload size={18} />}
+          <div className={tile.tile} data-blocked={disableControls || uploading || undefined}>
+            <span className={tile.glyph} aria-hidden="true">
+              {uploading ? <Spinner size={16} /> : <IconUpload size={18} />}
             </span>
-            <span className={styles.uploadText}>
-              <span className={styles.uploadLabel}>{t('accounts.add.upload')}</span>
-              <span className={styles.uploadCaption}>{t('accounts.add.upload_hint')}</span>
+            <span className={tile.text}>
+              <button
+                type="button"
+                className={tile.main}
+                aria-describedby={uploadHintId}
+                disabled={disableControls || uploading}
+                onClick={() => {
+                  close(true);
+                  onUpload();
+                }}
+              >
+                {t('accounts.add.upload')}
+              </button>
+              <span className={tile.caption} id={uploadHintId}>
+                {t('accounts.add.upload_hint')}
+              </span>
             </span>
-          </button>
+          </div>
         </div>
       )}
 
@@ -234,6 +238,7 @@ export function AddAccount({
           onCallbackSubmit={() => void flows.submitCallback(dialogCard.id)}
           onDone={closeDialog}
           onClose={closeDialog}
+          onClosed={() => flows.dismissSuccess(dialogCard.id)}
         />
       )}
     </div>
