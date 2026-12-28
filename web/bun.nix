@@ -789,9 +789,9 @@
     url = "https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.16.0.tgz";
     hash = "sha512-y5rN/uOsadFT/JfYwhxRS5R7Qce+g3zG97+JrtFZlC9klX/W5hD7iiLzScI4nZqUS7DNUdhPgw4xI8W2LuXlUw==";
   };
-  "form-data@4.0.6" = fetchurl {
-    url = "https://registry.npmjs.org/form-data/-/form-data-4.0.6.tgz";
-    hash = "sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==";
+  "form-data@4.0.7" = fetchurl {
+    url = "https://registry.npmjs.org/form-data/-/form-data-4.0.7.tgz";
+    hash = "sha512-ih1mhUKO67ZUiadFzRnVmvt++G5h/Cvz2+NBUrxB9ll8z89J3sTnvxRWFXPNttCUE0+XYUnWm8zrBx2xJ89J5g==";
   };
   "framer-motion@14.11.0" = fetchurl {
     url = "https://registry.npmjs.org/framer-motion/-/framer-motion-14.11.0.tgz";
